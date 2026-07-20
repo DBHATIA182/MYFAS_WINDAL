@@ -1,12 +1,15 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
 import { generatePDF, sharePdfWithWhatsApp } from '../utils/pdfgenerator';
 import { downloadExcelRows } from '../utils/excelExport';
 import { toInputDateString, toOracleDate, toDisplayDate, formatLedgerDateDisplay } from '../utils/dateFormat';
 import { formatApiOrigin } from '../utils/apiLabel';
+import { advanceReportFormOnEnter, handleReportDateEnter } from '../utils/reportFormFocus';
 import PurchaseBillPrintModal from '../components/PurchaseBillPrintModal';
 import SaleBillPrintModal from '../components/SaleBillPrintModal';
-import SessionInfoLine, { SessionLineText } from '../components/SessionInfoLine';
+import SessionInfoLine from '../components/SessionInfoLine';
+import '../styles/stockSumEntry.css';
+import '../styles/stockSumMobile.css';
 
 /** Maps Oracle SALE.TYPE (1–9) to print/API letter bucket (same as Slide13). */
 const SALE_LIST_NUMTYPE_TO_PRINT = {
@@ -106,7 +109,32 @@ function isStockLedgerHeaderLikeRow(r) {
   );
 }
 
-export default function Slide9({ apiBase, formData, onPrev, onReset }) {
+function Metric({ label, value, full, tone }) {
+  const n = typeof value === 'number' ? value : parseFloat(String(value).replace(/,/g, ''));
+  const neg = Number.isFinite(n) && n < 0;
+  return (
+    <div className={`stock-sum-card__metric${full ? ' stock-sum-card__metric--full' : ''}`}>
+      <span className="stock-sum-card__metric-label">{label}</span>
+      <span
+        className={`stock-sum-card__metric-val${neg ? ' stock-sum-card__metric-val--neg' : ''}${
+          tone === 'close' ? ' stock-sum-card__metric-val--close' : ''
+        }`}
+      >
+        {typeof value === 'string' ? value : fmtWt(value)}
+      </span>
+    </div>
+  );
+}
+
+export default function Slide9({ apiBase, formData, onPrev, onReset, reportMode: reportModeProp }) {
+  const reportMode =
+    reportModeProp === 'register' || String(formData?.reportType ?? '').toLowerCase() === 'stock-register'
+      ? 'register'
+      : 'summary';
+  const isRegister = reportMode === 'register';
+  const screenTitle = isRegister ? 'Stock Register' : 'Stock sum';
+  const helpReportId = isRegister ? 'stock-register' : 'stock-sum';
+
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [itemCode, setItemCode] = useState('');
@@ -120,7 +148,7 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
   const [error, setError] = useState('');
   const [showReport, setShowReport] = useState(false);
   /** summary → item-wise stock sum; ledger → vouchers for one item; ledgerDetail → prod/jobwork drill-down */
-  const [stockPanel, setStockPanel] = useState('summary');
+  const [stockPanel, setStockPanel] = useState(isRegister ? 'ledger' : 'summary');
   const [ledgerRows, setLedgerRows] = useState([]);
   const [ledgerLoading, setLedgerLoading] = useState(false);
   const [ledgerError, setLedgerError] = useState('');
@@ -136,6 +164,7 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
   const [purchaseBillParams, setPurchaseBillParams] = useState(null);
   const [saleBillOpen, setSaleBillOpen] = useState(false);
   const [saleBillParams, setSaleBillParams] = useState(null);
+  const formRef = useRef(null);
 
   const compCode = formData.comp_code ?? formData.COMP_CODE;
   const compUid = formData.comp_uid ?? formData.COMP_UID;
@@ -303,33 +332,64 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
     setLoading(true);
     setError('');
     try {
-      const { data } = await axios.get(`${apiBase}/api/stock-sum`, {
-        params: {
-          comp_code: compCode,
-          comp_uid: compUid,
-          s_date: sOracle,
-          e_date: eOracle,
-          item_code: itemCode.trim(),
-          plant_code: plantCode.trim(),
-          cat_code: catCode.trim(),
-          r_f: rf.trim(),
-        },
-        withCredentials: true,
-        timeout: 120000,
-      });
-      setRows(Array.isArray(data) ? data : []);
-      setStockPanel('summary');
-      setShowReport(true);
+      if (isRegister) {
+        const iCode = itemCode.trim();
+        const pCode = plantCode.trim();
+        const hit = items.find((x) => String(x.ITEM_CODE ?? x.item_code ?? '') === iCode);
+        setLedgerMeta({
+          itemCode: iCode,
+          itemName: hit ? String(hit.ITEM_NAME ?? hit.item_name ?? '').trim() : iCode ? '' : 'All items',
+          plantCode: pCode,
+        });
+        setLedgerLoading(true);
+        setLedgerError('');
+        setLedgerRows([]);
+        const { data } = await axios.get(`${apiBase}/api/stock-sum-ledger`, {
+          params: {
+            comp_code: compCode,
+            comp_uid: compUid,
+            s_date: sOracle,
+            e_date: eOracle,
+            item_code: iCode,
+            plant_code: pCode,
+          },
+          withCredentials: true,
+          timeout: 120000,
+        });
+        setLedgerRows(Array.isArray(data) ? data : []);
+        setStockPanel('ledger');
+        setShowReport(true);
+      } else {
+        const { data } = await axios.get(`${apiBase}/api/stock-sum`, {
+          params: {
+            comp_code: compCode,
+            comp_uid: compUid,
+            s_date: sOracle,
+            e_date: eOracle,
+            item_code: itemCode.trim(),
+            plant_code: plantCode.trim(),
+            cat_code: catCode.trim(),
+            r_f: rf.trim(),
+          },
+          withCredentials: true,
+          timeout: 120000,
+        });
+        setRows(Array.isArray(data) ? data : []);
+        setStockPanel('summary');
+        setShowReport(true);
+      }
     } catch (err) {
       console.error(err);
       const st = err.response?.status;
+      const apiName = isRegister ? '/api/stock-sum-ledger' : '/api/stock-sum';
       setError(
         st === 404
-          ? `No /api/stock-sum on ${formatApiOrigin(apiBase)}. Restart the API server with the latest server.cjs.`
+          ? `No ${apiName} on ${formatApiOrigin(apiBase)}. Restart the API server with the latest server.cjs.`
           : err.response?.data?.error || err.message || 'Request failed'
       );
     } finally {
       setLoading(false);
+      setLedgerLoading(false);
     }
   };
 
@@ -388,8 +448,9 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
       itemCode: ledgerMeta?.itemCode || '',
       itemName: ledgerMeta?.itemName || '',
       plantCode: ledgerMeta?.plantCode || '',
+      reportTitle: isRegister ? 'Stock Register' : 'Stock ledger',
     }),
-    [compName, startDate, endDate, ledgerMeta]
+    [compName, startDate, endDate, ledgerMeta, isRegister]
   );
 
   const ledgerPdfData = useMemo(() => ({ rows: ledgerRows }), [ledgerRows]);
@@ -402,7 +463,9 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
       'stock-sum-ledger',
       ledgerPdfData,
       ledgerPdfMeta,
-      ['Stock ledger', ledgerMeta?.itemCode, ledgerMeta?.itemName, compName].filter(Boolean).join('\n')
+      [isRegister ? 'Stock Register' : 'Stock ledger', ledgerMeta?.itemCode, ledgerMeta?.itemName, compName]
+        .filter(Boolean)
+        .join('\n')
     ).catch((err) => alert(String(err?.message || err)));
 
   const goBackFromLedgerDetail = () => {
@@ -557,7 +620,7 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
   if (showReport) {
     return (
       <div className="slide slide-report slide-9">
-        <SessionInfoLine formData={formData} helpReportId="stock-sum" />
+        <SessionInfoLine formData={formData} helpReportId={helpReportId} />
         <PurchaseBillPrintModal
           open={purchaseBillOpen}
           onClose={() => {
@@ -588,7 +651,7 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
         {stockPanel === 'summary' ? (
           <>
         <div className="report-toolbar">
-          <h2>Stock sum</h2>
+          <h2>{screenTitle}</h2>
           <div className="toolbar-actions">
             
             <button type="button" className="btn btn-toolbar-back" onClick={() => setShowReport(false)}>
@@ -618,15 +681,17 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
 
         <div className="report-info">
           <p>
-            <strong>Date</strong> {toDisplayDate(startDate)} – {toDisplayDate(endDate)} · <strong>Item</strong> {itemLabel}
+            <strong>Date</strong> {toDisplayDate(startDate)} – {toDisplayDate(endDate)}
           </p>
           <p>
-            <SessionLineText formData={formData} /> · <strong>Plant</strong> {plantCode || 'All'} · <strong>Cat</strong> {catCode || 'All'} ·{' '}
-            <strong>R/F</strong> {rf || 'All'}
+            <strong>Item</strong> {itemLabel} · <strong>Plant</strong> {plantCode || 'All'}
+          </p>
+          <p>
+            <strong>Cat</strong> {catCode || 'All'} · <strong>R/F</strong> {rf || 'All'}
           </p>
         </div>
 
-        <div className="report-display table-responsive">
+        <div className="report-display table-responsive stock-sum-table-wrap">
           <table className="report-table stock-sum-table">
             <thead>
               <tr>
@@ -759,6 +824,78 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
           {cleanSummaryRows.length === 0 ? <p className="stock-sum-empty">No rows returned.</p> : null}
         </div>
 
+        <div className="stock-sum-cards" aria-label="Stock summary cards">
+          {itemWiseDisplayRows.map((x, i) =>
+            x.kind === 'row' ? (
+              <button
+                key={`c-${i}`}
+                type="button"
+                className="stock-sum-card"
+                onClick={() => openStockLedger(x.row)}
+              >
+                <div className="stock-sum-card__head">
+                  <div className="stock-sum-card__title">
+                    {x.row.ITEM_NAME ?? x.row.item_name ?? '—'} ({x.row.ITEM_CODE ?? x.row.item_code ?? '—'})
+                  </div>
+                  <span className="stock-sum-card__badge">
+                    Plant {x.row.PLANT_CODE ?? x.row.plant_code ?? '—'} · {x.row.R_F ?? x.row.r_f ?? '—'}
+                  </span>
+                </div>
+                <div className="stock-sum-card__sub">
+                  MC {x.row.MAIN_CAT ?? x.row.main_cat ?? '—'} · Cat {x.row.CAT_CODE ?? x.row.cat_code ?? '—'}
+                </div>
+                <div className="stock-sum-card__metrics">
+                  <Metric label="Op bal" value={num(x.row, 'OP_BALANCE', 'op_balance')} />
+                  <Metric label="Pur wt" value={num(x.row, 'PUR_WT', 'pur_wt')} />
+                  <Metric label="Prod wt" value={num(x.row, 'PROD_WT', 'prod_wt')} />
+                  <Metric label="JB wt" value={num(x.row, 'JB_WT', 'jb_wt')} />
+                  <Metric label="JI wt" value={num(x.row, 'JI_WT', 'ji_wt')} />
+                  <Metric label="Milling" value={num(x.row, 'MILLING_WT', 'milling_wt')} />
+                  <Metric label="Sale wt" value={num(x.row, 'SALE_WT', 'sale_wt')} />
+                  <Metric label="CNote" value={num(x.row, 'CNOTE_WT', 'cnote_wt')} />
+                  <Metric label="Closing" value={num(x.row, 'CL_WT', 'cl_wt')} full tone="close" />
+                </div>
+              </button>
+            ) : (
+              <div key={`ct-${i}`} className="stock-sum-card stock-sum-card--total">
+                <div className="stock-sum-card__head">
+                  <div className="stock-sum-card__title">Item total ({x.itemCode || '—'})</div>
+                </div>
+                <div className="stock-sum-card__metrics">
+                  <Metric label="Op bal" value={x.opBal} />
+                  <Metric label="Pur wt" value={x.purWt} />
+                  <Metric label="Prod wt" value={x.prodWt} />
+                  <Metric label="JB wt" value={x.jbWt} />
+                  <Metric label="JI wt" value={x.jiWt} />
+                  <Metric label="Milling" value={x.millingWt} />
+                  <Metric label="Sale wt" value={x.saleWt} />
+                  <Metric label="CNote" value={x.cnoteWt} />
+                  <Metric label="Closing" value={x.clWt} full tone="close" />
+                </div>
+              </div>
+            )
+          )}
+          {cleanSummaryRows.length > 0 ? (
+            <div className="stock-sum-card stock-sum-card--grand">
+              <div className="stock-sum-card__head">
+                <div className="stock-sum-card__title">Grand total</div>
+              </div>
+              <div className="stock-sum-card__metrics">
+                <Metric label="Op bal" value={summaryTotals.opBal} />
+                <Metric label="Pur wt" value={summaryTotals.purWt} />
+                <Metric label="Prod wt" value={summaryTotals.prodWt} />
+                <Metric label="JB wt" value={summaryTotals.jbWt} />
+                <Metric label="JI wt" value={summaryTotals.jiWt} />
+                <Metric label="Milling" value={summaryTotals.millingWt} />
+                <Metric label="Sale wt" value={summaryTotals.saleWt} />
+                <Metric label="CNote" value={summaryTotals.cnoteWt} />
+                <Metric label="Closing" value={summaryTotals.clWt} full tone="close" />
+              </div>
+            </div>
+          ) : null}
+          {cleanSummaryRows.length === 0 ? <p className="stock-sum-empty">No rows returned.</p> : null}
+        </div>
+
         <div className="button-group">
           <button type="button" className="btn btn-secondary" onClick={() => setShowReport(false)}>
             ← Back
@@ -771,13 +908,21 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
           <>
             <div className="report-toolbar">
               <h2 className="stock-panel-title">
-                Stock ledger — {ledgerMeta?.itemCode || ''} {ledgerMeta?.itemName ? `· ${ledgerMeta.itemName}` : ''}{' '}
+                {isRegister ? 'Stock Register' : 'Stock ledger'} — {ledgerMeta?.itemCode || 'All'}{' '}
+                {ledgerMeta?.itemName ? `· ${ledgerMeta.itemName}` : ''}{' '}
                 {ledgerMeta?.plantCode ? `· Plant ${ledgerMeta.plantCode}` : ''}
               </h2>
               <div className="toolbar-actions">
             
-                <button type="button" className="btn btn-toolbar-back" onClick={() => setStockPanel('summary')}>
-                  ← Stock sum
+                <button
+                  type="button"
+                  className="btn btn-toolbar-back"
+                  onClick={() => {
+                    if (isRegister) setShowReport(false);
+                    else setStockPanel('summary');
+                  }}
+                >
+                  {isRegister ? '← Back' : '← Stock sum'}
                 </button>
                 <button type="button" className="btn btn-export" onClick={downloadLedgerPdf}>
                   Pdf
@@ -808,9 +953,7 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
               <p>
                 <strong>Period</strong> {toDisplayDate(startDate)} – {toDisplayDate(endDate)}
               </p>
-              <p>
-                <SessionLineText formData={formData} /> · Tap a row for voucher detail or purchase/sale bill.
-              </p>
+              <p>Tap a card for voucher detail or purchase/sale bill.</p>
             </div>
             {ledgerLoading ? <p>Loading…</p> : null}
             {ledgerError ? (
@@ -819,10 +962,18 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
               </p>
             ) : null}
             {!ledgerLoading && !ledgerError ? (
-              <div className="report-display table-responsive">
+              <>
+              <div className="report-display table-responsive stock-sum-table-wrap">
                 <table className="report-table stock-sum-detail-table">
                   <thead>
                     <tr>
+                      {(isRegister || !ledgerMeta?.itemCode) ? (
+                        <>
+                          <th>Item</th>
+                          <th>Name</th>
+                          <th>Plant</th>
+                        </>
+                      ) : null}
                       <th>VR Date</th>
                       <th>VR No</th>
                       <th>Type</th>
@@ -852,6 +1003,13 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
                           }
                         }}
                       >
+                        {(isRegister || !ledgerMeta?.itemCode) ? (
+                          <>
+                            <td>{lr.ITEM_CODE ?? lr.item_code ?? '—'}</td>
+                            <td>{lr.ITEM_NAME ?? lr.item_name ?? '—'}</td>
+                            <td>{lr.PLANT_CODE ?? lr.plant_code ?? '—'}</td>
+                          </>
+                        ) : null}
                         <td>{formatLedgerDateDisplay(lr.VR_DATE ?? lr.vr_date)}</td>
                         <td>{lr.VR_NO ?? lr.vr_no ?? '—'}</td>
                         <td>{lr.TYPE ?? lr.type ?? '—'}</td>
@@ -868,7 +1026,7 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
                     ))}
                     {cleanLedgerRows.length > 0 ? (
                       <tr className="stock-sum-grand">
-                        <td colSpan={4}>
+                        <td colSpan={(isRegister || !ledgerMeta?.itemCode) ? 7 : 4}>
                           <strong>Grand total</strong>
                         </td>
                         <td className="text-right">
@@ -905,10 +1063,76 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
                   </tbody>
                 </table>
               </div>
+
+              <div className="stock-sum-cards" aria-label="Stock register cards">
+                {cleanLedgerRows.map((lr, idx) => {
+                  const typ = String(lr.TYPE ?? lr.type ?? '').trim().toUpperCase();
+                  const showItem = isRegister || !ledgerMeta?.itemCode;
+                  return (
+                    <button
+                      key={`lc-${idx}`}
+                      type="button"
+                      className="stock-sum-card"
+                      onClick={() => onLedgerRowActivate(lr)}
+                    >
+                      <div className="stock-sum-card__head">
+                        <div className="stock-sum-card__title">
+                          {formatLedgerDateDisplay(lr.VR_DATE ?? lr.vr_date)} · {typ || '—'}
+                          {lr.VR_NO ?? lr.vr_no ? ` · ${lr.VR_NO ?? lr.vr_no}` : ''}
+                        </div>
+                        <span className="stock-sum-card__badge">{lr.B_TYPE ?? lr.b_type ?? '—'}</span>
+                      </div>
+                      {showItem ? (
+                        <div className="stock-sum-card__sub">
+                          {lr.ITEM_NAME ?? lr.item_name ?? '—'} ({lr.ITEM_CODE ?? lr.item_code ?? '—'})
+                          {` · Plant ${lr.PLANT_CODE ?? lr.plant_code ?? '—'}`}
+                        </div>
+                      ) : null}
+                      <div className="stock-sum-card__metrics">
+                        <Metric label="Pur" value={num(lr, 'PUR_WT', 'pur_wt')} />
+                        <Metric label="Prod" value={num(lr, 'PROD_WT', 'prod_wt')} />
+                        <Metric label="JB" value={num(lr, 'JB_WT', 'jb_wt')} />
+                        <Metric label="JI" value={num(lr, 'JI_WT', 'ji_wt')} />
+                        <Metric label="Milling" value={num(lr, 'MILLING_WT', 'milling_wt')} />
+                        <Metric label="Sale" value={num(lr, 'SALE_WT', 'sale_wt')} />
+                        <Metric label="CNote" value={num(lr, 'CNOTE_WT', 'cnote_wt')} />
+                        <Metric label="CL bal" value={num(lr, 'CL_BAL', 'cl_bal')} tone="close" />
+                      </div>
+                    </button>
+                  );
+                })}
+                {cleanLedgerRows.length > 0 ? (
+                  <div className="stock-sum-card stock-sum-card--grand">
+                    <div className="stock-sum-card__head">
+                      <div className="stock-sum-card__title">Grand total</div>
+                    </div>
+                    <div className="stock-sum-card__metrics">
+                      <Metric label="Pur" value={ledgerTotals.purWt} />
+                      <Metric label="Prod" value={ledgerTotals.prodWt} />
+                      <Metric label="JB" value={ledgerTotals.jbWt} />
+                      <Metric label="JI" value={ledgerTotals.jiWt} />
+                      <Metric label="Milling" value={ledgerTotals.millingWt} />
+                      <Metric label="Sale" value={ledgerTotals.saleWt} />
+                      <Metric label="CNote" value={ledgerTotals.cnoteWt} />
+                      <Metric label="CL bal" value={ledgerTotals.clBal} tone="close" />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="stock-sum-empty">No stock ledger rows found.</p>
+                )}
+              </div>
+              </>
             ) : null}
             <div className="button-group">
-              <button type="button" className="btn btn-secondary" onClick={() => setStockPanel('summary')}>
-                ← Stock sum
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  if (isRegister) setShowReport(false);
+                  else setStockPanel('summary');
+                }}
+              >
+                {isRegister ? '← Back' : '← Stock sum'}
               </button>
             </div>
           </>
@@ -950,18 +1174,19 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
             </div>
             <div className="report-info">
               <p>
-                <SessionLineText formData={formData} /> · <strong>Item</strong> {ledgerMeta?.itemCode || '—'} · <strong>Plant</strong>{' '}
+                <strong>Item</strong> {ledgerMeta?.itemCode || '—'} · <strong>Plant</strong>{' '}
                 {ledgerMeta?.plantCode || '—'}
               </p>
             </div>
-            <div className="report-display table-responsive">
-              {ledgerEntryLoading ? <p>Loading…</p> : null}
-              {ledgerEntryError ? (
-                <p className="form-api-error" role="alert">
-                  {ledgerEntryError}
-                </p>
-              ) : null}
-              {!ledgerEntryLoading && !ledgerEntryError && ledgerEntryKind === 'prod' ? (
+            {ledgerEntryLoading ? <p>Loading…</p> : null}
+            {ledgerEntryError ? (
+              <p className="form-api-error" role="alert">
+                {ledgerEntryError}
+              </p>
+            ) : null}
+            {!ledgerEntryLoading && !ledgerEntryError && ledgerEntryKind === 'prod' ? (
+              <>
+              <div className="report-display table-responsive stock-sum-table-wrap">
                 <table className="report-table stock-sum-detail-table">
                   <thead>
                     <tr>
@@ -1009,8 +1234,38 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
                     ) : null}
                   </tbody>
                 </table>
-              ) : null}
-              {!ledgerEntryLoading && !ledgerEntryError && ledgerEntryKind === 'jobwork' ? (
+              </div>
+              <div className="stock-sum-cards" aria-label="Production lines">
+                {ledgerEntryRows.map((r, i) => (
+                  <div key={`pc-${i}`} className="stock-sum-card stock-sum-card--static">
+                    <div className="stock-sum-card__head">
+                      <div className="stock-sum-card__title">
+                        {formatLedgerDateDisplay(r.S_DATE ?? r.s_date)} · S {r.S_NO ?? r.s_no ?? '—'}
+                      </div>
+                      <span className="stock-sum-card__badge">{r.M_STATUS ?? r.m_status ?? '—'}</span>
+                    </div>
+                    <div className="stock-sum-card__sub">
+                      In {r.ITEM_NAME_IN ?? r.item_name_in ?? '—'} ({r.ITEM ?? r.item ?? '—'})
+                      {' → '}
+                      {r.ITEM_NAME_CODE ?? r.item_name_code ?? '—'} ({r.ITEM_CODE ?? r.item_code ?? '—'})
+                    </div>
+                    <div className="stock-sum-card__metrics">
+                      <Metric label="M wt" value={num(r, 'M_WEIGHT', 'm_weight')} />
+                      <Metric label="Prod wt" value={num(r, 'PROD_WEIGHT', 'prod_weight')} />
+                      <Metric label="Prod %" value={fmtQty(r.PROD_PER ?? r.prod_per)} />
+                      <Metric label="Short" value={num(r, 'SHORT', 'short')} />
+                    </div>
+                  </div>
+                ))}
+                {ledgerEntryRows.length === 0 ? (
+                  <p className="stock-sum-empty">No production lines for this voucher.</p>
+                ) : null}
+              </div>
+              </>
+            ) : null}
+            {!ledgerEntryLoading && !ledgerEntryError && ledgerEntryKind === 'jobwork' ? (
+              <>
+              <div className="report-display table-responsive stock-sum-table-wrap">
                 <table className="report-table stock-sum-detail-table">
                   <thead>
                     <tr>
@@ -1052,8 +1307,35 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
                     ) : null}
                   </tbody>
                 </table>
-              ) : null}
-            </div>
+              </div>
+              <div className="stock-sum-cards" aria-label="Jobwork lines">
+                {ledgerEntryRows.map((r, i) => (
+                  <div key={`jc-${i}`} className="stock-sum-card stock-sum-card--static">
+                    <div className="stock-sum-card__head">
+                      <div className="stock-sum-card__title">
+                        {formatLedgerDateDisplay(r.R_DATE ?? r.r_date)} · {r.TYPE ?? r.type ?? '—'} ·{' '}
+                        {r.R_NO ?? r.r_no ?? '—'}
+                      </div>
+                      <span className="stock-sum-card__badge">{r.STATUS ?? r.status ?? '—'}</span>
+                    </div>
+                    <div className="stock-sum-card__sub">
+                      {r.ITEM_NAME ?? r.item_name ?? '—'} ({r.ITEM_CODE ?? r.item_code ?? '—'}) · B{' '}
+                      {r.B_TYPE ?? r.b_type ?? '—'}
+                    </div>
+                    <div className="stock-sum-card__metrics">
+                      <Metric label="Qty" value={fmtQty(r.QNTY ?? r.qnty)} />
+                      <Metric label="Weight" value={num(r, 'WEIGHT', 'weight')} />
+                      <Metric label="Rate" value={num(r, 'RATE', 'rate')} />
+                      <Metric label="Amount" value={num(r, 'AMOUNT', 'amount')} full tone="close" />
+                    </div>
+                  </div>
+                ))}
+                {ledgerEntryRows.length === 0 ? (
+                  <p className="stock-sum-empty">No jobwork lines for this voucher.</p>
+                ) : null}
+              </div>
+              </>
+            ) : null}
             <div className="button-group">
               <button type="button" className="btn btn-secondary" onClick={goBackFromLedgerDetail}>
                 ← Stock ledger
@@ -1067,14 +1349,13 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
   }
 
   return (
-    <div className="slide slide-9">
-      <h2>Stock sum</h2>
-      <SessionInfoLine formData={formData} helpReportId="stock-sum">
-        <br />
-        <span className="compdet-date-hint">
-          Item-wise stock movement summary by date range with optional filters.
-        </span>
-      </SessionInfoLine>
+    <div className="slide slide-9 slide-9--form">
+      <div className="slide-9-form__head">
+        <div className="slide-9-form__title-row">
+          <h2>{screenTitle}</h2>
+          <SessionInfoLine formData={formData} helpReportId={helpReportId} className="slide-9-form__session" />
+        </div>
+      </div>
 
       {error ? (
         <div className="form-api-error" role="alert">
@@ -1082,91 +1363,93 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="report-form">
-        <div className="button-group button-group--form-top">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? 'Loading…' : 'Run'}
-          </button>
-        </div>
-        <div className="form-group">
-          <label htmlFor="ss-start">Starting date</label>
-          <input
-            id="ss-start"
-            type="date"
-            lang="en-GB"
-            className="form-input"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            required
-          />
-        </div>
-        <div className="form-group">
-          <label htmlFor="ss-end">Ending date</label>
-          <input
-            id="ss-end"
-            type="date"
-            lang="en-GB"
-            className="form-input"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            required
-          />
-        </div>
-        <div className="form-group">
-          <label htmlFor="ss-item">Item code</label>
-          <select id="ss-item" className="form-select" value={itemCode} onChange={(e) => setItemCode(e.target.value)}>
-            <option value="">All items</option>
-            {items.map((x) => {
-              const code = String(x.ITEM_CODE ?? x.item_code ?? '');
-              const name = String(x.ITEM_NAME ?? x.item_name ?? '');
-              return (
-                <option key={code} value={code}>
-                  {name} ({code})
-                </option>
-              );
-            })}
-          </select>
-        </div>
-        <div className="form-group">
-          <label htmlFor="ss-plant">Plant code</label>
-          <select id="ss-plant" className="form-select" value={plantCode} onChange={(e) => setPlantCode(e.target.value)}>
-            <option value="">All plants</option>
-            {plants.map((x, i) => {
-              const v = String(x.PLANT_CODE ?? x.plant_code ?? '').trim();
-              const n = String(x.PLANT_NAME ?? x.plant_name ?? '').trim();
-              return (
-                <option key={`${v}-${i}`} value={v}>
-                  {n ? `${n} (${v})` : v}
-                </option>
-              );
-            })}
-          </select>
-        </div>
-        <div className="form-group">
-          <label htmlFor="ss-cat">Cat code</label>
-          <input
-            id="ss-cat"
-            type="text"
-            className="form-input"
-            placeholder="Leave blank for all categories"
-            value={catCode}
-            onChange={(e) => setCatCode(e.target.value.toUpperCase())}
-            autoComplete="off"
-          />
-        </div>
-        <div className="form-group">
-          <label htmlFor="ss-rf">R/F</label>
-          <select id="ss-rf" className="form-select" value={rf} onChange={(e) => setRf(e.target.value)}>
-            <option value="">All</option>
-            <option value="R">R</option>
-            <option value="F">F</option>
-          </select>
+      <form
+        ref={formRef}
+        onSubmit={handleSubmit}
+        className="report-form report-form--stock-sum"
+        autoComplete="off"
+        onKeyDown={(e) => advanceReportFormOnEnter(e, formRef.current)}
+      >
+        <div className="slide-9-form__grid">
+          <div className="form-group">
+            <label htmlFor="ss-start">Starting date</label>
+            <input
+              id="ss-start"
+              type="date"
+              lang="en-GB"
+              className="form-input"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              onKeyDown={(e) => handleReportDateEnter(e, formRef.current)}
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label htmlFor="ss-end">Ending date</label>
+            <input
+              id="ss-end"
+              type="date"
+              lang="en-GB"
+              className="form-input"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              onKeyDown={(e) => handleReportDateEnter(e, formRef.current)}
+              required
+            />
+          </div>
+          <div className="form-group slide-9-form__span2">
+            <label htmlFor="ss-item">Item code</label>
+            <select id="ss-item" className="form-select" value={itemCode} onChange={(e) => setItemCode(e.target.value)}>
+              <option value="">All items</option>
+              {items.map((x) => {
+                const code = String(x.ITEM_CODE ?? x.item_code ?? '');
+                const name = String(x.ITEM_NAME ?? x.item_name ?? '');
+                return (
+                  <option key={code} value={code}>
+                    {name} ({code})
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+          <div className="form-group slide-9-form__span2">
+            <label htmlFor="ss-plant">Plant code</label>
+            <select id="ss-plant" className="form-select" value={plantCode} onChange={(e) => setPlantCode(e.target.value)}>
+              <option value="">All plants</option>
+              {plants.map((x, i) => {
+                const v = String(x.PLANT_CODE ?? x.plant_code ?? '').trim();
+                const n = String(x.PLANT_NAME ?? x.plant_name ?? '').trim();
+                return (
+                  <option key={`${v}-${i}`} value={v}>
+                    {n ? `${n} (${v})` : v}
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+          <div className="form-group">
+            <label htmlFor="ss-cat">Cat code</label>
+            <input
+              id="ss-cat"
+              type="text"
+              className="form-input"
+              placeholder="Blank = all"
+              value={catCode}
+              onChange={(e) => setCatCode(e.target.value.toUpperCase())}
+              autoComplete="off"
+            />
+          </div>
+          <div className="form-group">
+            <label htmlFor="ss-rf">R/F</label>
+            <select id="ss-rf" className="form-select" value={rf} onChange={(e) => setRf(e.target.value)}>
+              <option value="">All</option>
+              <option value="R">R</option>
+              <option value="F">F</option>
+            </select>
+          </div>
         </div>
 
-        <div className="button-group">
+        <div className="button-group button-group--form-actions">
           <button type="button" className="btn btn-secondary" onClick={onPrev}>
             ← Back
           </button>

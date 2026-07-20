@@ -5018,6 +5018,56 @@ td.sale-list-total-pad {
   line-height: 1.25;
 }
 
+.sale-bill-print-modal .sale-bill-modal-head__title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.sale-bill-bulk-badge {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #1e3a8a;
+  background: #dbeafe;
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+  white-space: nowrap;
+}
+
+.sale-bill-bulk-bar {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid rgba(15, 30, 60, 0.08);
+}
+
+.sale-bill-bulk-bar__hint {
+  font-size: 0.72rem;
+  color: #64748b;
+  line-height: 1.35;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.sale-bill-bulk-bar__next {
+  flex-shrink: 0;
+  font-size: 0.78rem !important;
+  padding: 0.4rem 0.75rem !important;
+}
+
+.sale-bill-bulk-bar__done {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #15803d;
+}
+
 .sale-bill-print-modal .sale-bill-print-actions {
   flex-wrap: wrap;
   gap: 0.35rem;
@@ -6203,6 +6253,8 @@ td.sale-list-total-pad {
 .stock-sum-detail-table td.text-right {
   text-align: right !important;
 }
+
+/* Stock sum / register entry card — see SRC/styles/stockSumEntry.css */
 
 /* Stock sum (slide 9): full-screen ledger / detail panels — long titles wrap cleanly */
 .slide-9.slide-report .report-toolbar h2.stock-panel-title {
@@ -9025,6 +9077,15 @@ body.force-desktop-view .app--desktop {
   margin-top: 1rem;
   box-shadow: 0 -4px 14px rgba(37, 99, 235, 0.12);
 }
+
+/* List/print screens: sticky bottom bar overlaps the report table mid-scroll — keep in document flow */
+.dc-list-screen > .dc-action-bar--bottom,
+.dc-print-screen > .dc-action-bar--bottom {
+  position: relative;
+  bottom: auto;
+  z-index: 1;
+  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.14);
+}
 .dc-action-bar__inner {
   display: flex;
   flex-wrap: wrap;
@@ -9154,16 +9215,107 @@ body.force-desktop-view .app--desktop {
 }
 
 .dc-list-screen .dc-list-table-wrap {
-  overflow-x: auto;
+  overflow: auto;
   -webkit-overflow-scrolling: touch;
   max-width: 100%;
+  max-height: min(58vh, calc(100dvh - 16rem));
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   background: #fff;
 }
 
+/* Mobile view mode: checklist / list / print must scroll (app-main defaults to overflow:hidden) */
+.app--mobile .app-main:has(> .dc-list-screen),
+.app--mobile .app-main:has(> .dc-print-screen),
+.app--mobile .app-main:has(> .slide-22-dispatch-challan-list),
+.app--mobile .app-main:has(> .slide-22-dispatch-challan-print) {
+  overflow-x: hidden;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  align-items: stretch;
+  justify-content: flex-start;
+  touch-action: pan-y;
+}
+
+.app--mobile .app-main > .dc-list-screen,
+.app--mobile .app-main > .dc-print-screen,
+.app--mobile .app-main > .slide-22-dispatch-challan-list,
+.app--mobile .app-main > .slide-22-dispatch-challan-print {
+  max-width: 100% !important;
+  width: 100% !important;
+  min-width: 0;
+  flex: 0 0 auto;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+  margin-bottom: 1rem;
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px)) !important;
+}
+
+.app--mobile .dc-list-screen .dc-list-table-wrap {
+  max-height: none;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+.app--mobile .dc-list-screen .dc-list-table-wrap--desktop-only {
+  display: none !important;
+}
+
+.app--mobile .dc-list-screen .dc-list-mobile-cards {
+  display: flex !important;
+}
+
+@media (max-width: 768px) {
+  .app-main:has(> .dc-list-screen),
+  .app-main:has(> .dc-print-screen),
+  .app-main:has(> .slide-22-dispatch-challan-list),
+  .app-main:has(> .slide-22-dispatch-challan-print) {
+    overflow-x: hidden;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    align-items: stretch;
+    justify-content: flex-start;
+    touch-action: pan-y;
+  }
+
+  .app-main > .dc-list-screen,
+  .app-main > .dc-print-screen,
+  .app-main > .slide-22-dispatch-challan-list,
+  .app-main > .slide-22-dispatch-challan-print {
+    max-width: 100% !important;
+    width: 100% !important;
+    min-width: 0;
+    flex: 0 0 auto;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .dc-list-screen .dc-list-table-wrap {
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: visible;
+  }
+
+  .dc-list-screen .dc-list-table-wrap--desktop-only {
+    display: none !important;
+  }
+
+  .dc-list-screen .dc-list-mobile-cards {
+    display: flex !important;
+  }
+}
+
+.dc-list-screen .dc-list-results.sale-bill-section--card {
+  overflow: visible;
+  min-width: 0;
+}
+
 .dc-list-screen .dc-list-table {
-  min-width: 42rem;
+  min-width: 52rem;
   font-size: 0.78rem;
 }
 
@@ -9382,6 +9534,20 @@ body.force-desktop-view .app--desktop {
   vertical-align: top;
 }
 
+.dc-list-screen .dc-list-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.dc-list-screen .dc-list-row-actions .btn-sm {
+  padding: 0.2rem 0.45rem;
+  font-size: 0.72rem;
+  min-height: 0;
+  line-height: 1.2;
+}
+
 .dc-list-screen .dc-list-row-clickable {
   cursor: pointer;
 }
@@ -9463,9 +9629,31 @@ body.force-desktop-view .app--desktop {
   color: #64748b;
 }
 
-.dc-list-mobile-card__meta strong {
-  color: #0f172a;
-  font-weight: 700;
+.dc-list-mobile-card--static {
+  cursor: default;
+  padding: 0;
+  overflow: hidden;
+}
+
+.dc-list-mobile-card--static:hover {
+  border-color: #cbd5e1;
+  background: #fff;
+}
+
+.dc-list-mobile-card__main {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.65rem 0.75rem 0.35rem;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.dc-list-mobile-card__actions {
+  padding: 0 0.75rem 0.65rem;
 }
 
 .slide-22-dispatch-challan-print.dc-print-screen,
@@ -9528,11 +9716,46 @@ body.force-desktop-view .app--desktop {
   width: 100%;
   max-width: 100%;
   min-height: 36rem;
-  height: min(82vh, 920px);
+  height: min(78vh, calc(100dvh - 12rem));
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   background: #e2e8f0;
   box-sizing: border-box;
+}
+
+.dc-print-swipe-hint {
+  display: none;
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.app--mobile .slide-22-dispatch-challan-print .dc-print-preview-frame,
+.app--mobile .slide-23-sales-order-print .dc-print-preview-frame,
+.app--mobile .slide-24-purchase-order-print .dc-print-preview-frame,
+.app--mobile .slide-29-grn-print .dc-print-preview-frame {
+  min-height: 28rem;
+  height: min(70vh, calc(100dvh - 14rem));
+  touch-action: pan-x pan-y pinch-zoom;
+}
+
+.app--mobile .dc-print-swipe-hint {
+  display: block;
+}
+
+@media (max-width: 768px) {
+  .slide-22-dispatch-challan-print .dc-print-preview-frame,
+  .slide-23-sales-order-print .dc-print-preview-frame,
+  .slide-24-purchase-order-print .dc-print-preview-frame,
+  .slide-29-grn-print .dc-print-preview-frame {
+    min-height: 28rem;
+    height: min(70vh, calc(100dvh - 14rem));
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+
+  .dc-print-swipe-hint {
+    display: block;
+  }
 }
 
 /* Scale A4 preview to readable size inside iframe */

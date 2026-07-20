@@ -11,6 +11,7 @@ import { signedQrCodeToDataUrl, dataUrlToObjectUrl } from '../utils/qrDataUrl';
 import { buildReportHtml, generatePDF, sharePdfWithWhatsApp } from '../utils/pdfgenerator';
 import { showSaleBillLessBrokerage } from '../utils/saleBillBroker';
 import { downloadExcelWorkbook } from '../utils/excelExport';
+import { runWindalSaleBillPrint } from '../utils/windalBrowserPrint';
 import {
   rowFieldCI,
   rowFieldAny,
@@ -140,6 +141,8 @@ export default function SaleBillPrintModal({
   companyName = '',
   /** When other stacked UI (e.g. stock ledger panel) is open, raise above it. */
   backdropZIndex,
+  /** Multi-bill queue from Sale Bill Printing list — preview each bill before Print / PDF / WhatsApp. */
+  bulkQueue = null,
 }) {
   const [header, setHeader] = useState(null);
   const [lines, setLines] = useState([]);
@@ -564,6 +567,11 @@ export default function SaleBillPrintModal({
     }
   }, [lines, header, compDisplayName]);
 
+  const handleBrowserPrint = useCallback(() => {
+    if (!lines.length) return;
+    runWindalSaleBillPrint();
+  }, [lines.length]);
+
   const buildWhatsAppShareText = useCallback(() => {
     const refNo = first
       ? isCreditNoteSale
@@ -766,8 +774,18 @@ export default function SaleBillPrintModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="sale-bill-modal-head no-print">
-          <h3 id="sale-bill-print-title">{billParams.label || 'Sale bill'}</h3>
+          <div className="sale-bill-modal-head__title-row">
+            <h3 id="sale-bill-print-title">{billParams.label || 'Sale bill'}</h3>
+            {bulkQueue ? (
+              <span className="sale-bill-bulk-badge">
+                Bill {bulkQueue.current} of {bulkQueue.total}
+              </span>
+            ) : null}
+          </div>
           <div className="sale-bill-print-actions">
+            <button type="button" className="btn btn-secondary" disabled={!lines.length} onClick={handleBrowserPrint}>
+              Print
+            </button>
             <button
               type="button"
               className="btn btn-export"
@@ -824,6 +842,25 @@ export default function SaleBillPrintModal({
               ×
             </button>
           </div>
+          {bulkQueue ? (
+            <div className="sale-bill-bulk-bar">
+              <span className="sale-bill-bulk-bar__hint">
+                Preview on screen — use Print, Pdf, or WhatsApp, then continue to the next bill.
+              </span>
+              {bulkQueue.hasNext ? (
+                <button
+                  type="button"
+                  className="btn btn-primary sale-bill-bulk-bar__next"
+                  disabled={loading || !lines.length}
+                  onClick={bulkQueue.onNext}
+                >
+                  Next bill → ({bulkQueue.current + 1}/{bulkQueue.total})
+                </button>
+              ) : (
+                <span className="sale-bill-bulk-bar__done">Last bill in queue</span>
+              )}
+            </div>
+          ) : null}
         </div>
 
         <div className="sale-bill-modal-body sale-bill-print-body">

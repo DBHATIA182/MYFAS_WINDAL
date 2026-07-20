@@ -1,10 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import axios from 'axios';
 import SaleBillPrintModal from '../components/SaleBillPrintModal';
 import { toDisplayDate, toInputDateString, toOracleDate } from '../utils/dateFormat';
 import { formatApiOrigin } from '../utils/apiLabel';
 import SessionInfoLine, { SessionLineText } from '../components/SessionInfoLine';
-import { filterCodeNameCityRows, SEARCH_NO_MATCH, SEARCH_TYPE_HINT } from '../utils/masterSearchFilter';
+import FasReportHeader from '../components/FasReportHeader';
+import ReportHelpButton from '../components/ReportHelpButton';
+import TrialBalanceSessionCard from '../components/TrialBalanceSessionCard';
+import { filterCodeNameCityRows, SEARCH_NO_MATCH } from '../utils/masterSearchFilter';
+import {
+  fetchSaleBillBulkPayloads,
+  bulkPrintSelectedSaleBills,
+  bulkPdfSelectedSaleBills,
+  bulkWhatsAppSelectedSaleBills,
+} from '../utils/saleBillBulkActions';
 
 /** Maps Oracle SALE.TYPE (1–9) to print/API letter bucket (same as sale list / Slide8). */
 const SALE_LIST_NUMTYPE_TO_PRINT = {
@@ -32,6 +41,15 @@ const SALE_BILL_PRINT_PTYPE_OPTIONS = [
   { value: '9', label: '9 — Reverse charge invoice' },
 ];
 
+function saleBillRowKey(row, idx) {
+  const typ = row.TYPE ?? row.type ?? '';
+  const billNo = row.BILL_NO ?? row.bill_no ?? '';
+  const bType = row.B_TYPE ?? row.b_type ?? '';
+  const dt = toInputDateString(row.BILL_DATE ?? row.bill_date) ?? '';
+  const key = `${typ}|${billNo}|${bType}|${dt}`;
+  return key || `row-${idx}`;
+}
+
 function highlightMatch(text, q) {
   if (text == null) return null;
   const s = String(text);
@@ -49,7 +67,41 @@ function highlightMatch(text, q) {
   );
 }
 
-export default function Slide13({ apiBase, formData, onPrev, onReset }) {
+const SBP_FIELD_FOCUS_ORDER = [
+  'sbp-sdt',
+  'sbp-edt',
+  'sbp-sbno',
+  'sbp-ebno',
+  'sbp-saletype',
+  'sbp-pagetype',
+  'sbp-copyno',
+  'sbp-b-type',
+  'sbp-revchg',
+  'sbp-print-gross-dane',
+  'sbp-print-packing',
+  'sbp-party-search',
+  'sbp-broker-search',
+];
+
+function focusNextSbpField(currentId) {
+  const idx = SBP_FIELD_FOCUS_ORDER.indexOf(currentId);
+  if (idx === -1 || idx >= SBP_FIELD_FOCUS_ORDER.length - 1) return;
+  document.getElementById(SBP_FIELD_FOCUS_ORDER[idx + 1])?.focus();
+}
+
+function SaleBillPrintFormShell({ className = '', header, footer = null, children }) {
+  return (
+    <div className={`slide slide-13 fas-tb-host${className ? ` ${className}` : ''}`}>
+      <div className="fas-flow fas-tb-flow fas-tb-flow--form-app">
+        <div className="fas-ledger-sticky-top">{header}</div>
+        <div className="fas-flow-body fas-tb-body fas-tb-body--form-scroll">{children}</div>
+        {footer ? <div className="fas-tb-form-footer-bar">{footer}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode = 'desktop' }) {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [billNoStart, setBillNoStart] = useState('');
@@ -78,6 +130,14 @@ export default function Slide13({ apiBase, formData, onPrev, onReset }) {
 
   const [billPrintOpen, setBillPrintOpen] = useState(false);
   const [billPrintParams, setBillPrintParams] = useState(null);
+  const [selectedBillKeys, setSelectedBillKeys] = useState(() => new Set());
+  const [printQueue, setPrintQueue] = useState([]);
+  const [bulkPrinting, setBulkPrinting] = useState(false);
+  const [bulkPrintTotal, setBulkPrintTotal] = useState(0);
+  const [bulkPrintDone, setBulkPrintDone] = useState(0);
+  const [bulkActionBusy, setBulkActionBusy] = useState(false);
+  const [bulkActionLabel, setBulkActionLabel] = useState('');
+  const selectAllRef = useRef(null);
 
   const compCode = formData.comp_code ?? formData.COMP_CODE;
   const compUid = formData.comp_uid ?? formData.COMP_UID;
@@ -145,7 +205,7 @@ export default function Slide13({ apiBase, formData, onPrev, onReset }) {
     return SALE_LIST_NUMTYPE_TO_PRINT[num] || 'SL';
   };
 
-  const openSaleBill = (row) => {
+  const buildBillPrintParams = (row) => {
     const typ = row.TYPE ?? row.type;
     const billNoFromRow = row.BILL_NO ?? row.bill_no;
     const billDt = row.BILL_DATE ?? row.bill_date;
@@ -153,13 +213,14 @@ export default function Slide13({ apiBase, formData, onPrev, onReset }) {
     const ymd = toInputDateString(billDt);
     const oracleDt = toOracleDate(ymd);
     if (typ == null || typ === '' || billNoFromRow == null || !oracleDt) {
-      alert('Cannot open bill: missing type, bill no, or date.');
-      return;
+      if (!bulkPrinting) alert('Cannot open bill: missing type, bill no, or date.');
+      return null;
     }
     const ptypeNum = typeof typ === 'number' ? typ : parseInt(String(typ ?? '').trim(), 10);
-    const printType = Number.isFinite(ptypeNum) && ptypeNum >= 1 && ptypeNum <= 9 ? printTypeForOracleNum(ptypeNum) : String(typ).trim();
+    const printType =
+      Number.isFinite(ptypeNum) && ptypeNum >= 1 && ptypeNum <= 9 ? printTypeForOracleNum(ptypeNum) : String(typ).trim();
 
-    setBillPrintParams({
+    return {
       type: printType,
       ...(Number.isFinite(ptypeNum) && ptypeNum >= 1 && ptypeNum <= 9 ? { oracleTypeNum: ptypeNum } : {}),
       billNo: String(billNoFromRow).trim(),
@@ -172,12 +233,168 @@ export default function Slide13({ apiBase, formData, onPrev, onReset }) {
       copyNo,
       revchg: revchg || undefined,
       label: `Sale bill — ${typ} / ${billNoFromRow} / ${toDisplayDate(ymd)}`,
-    });
+    };
+  };
+
+  const openSaleBill = (row, { previewOnly = true } = {}) => {
+    const params = buildBillPrintParams(row);
+    if (!params) return;
+    if (previewOnly) {
+      setBulkPrinting(false);
+      setPrintQueue([]);
+    }
+    setBillPrintParams(params);
     setBillPrintOpen(true);
   };
 
+  const toggleBillSelection = (key) => {
+    setSelectedBillKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const toggleSelectAllBills = () => {
+    setSelectedBillKeys((prev) => {
+      if (prev.size === rows.length) return new Set();
+      return new Set(rows.map((row, idx) => saleBillRowKey(row, idx)));
+    });
+  };
+
+  const startBulkPrint = (rowsToPrint) => {
+    if (!rowsToPrint.length) {
+      alert('Select at least one bill to print.');
+      return;
+    }
+    if (!window.confirm(`Open ${rowsToPrint.length} bill(s) on screen for Print / Pdf / WhatsApp?`)) return;
+    const [first, ...rest] = rowsToPrint;
+    const params = buildBillPrintParams(first);
+    if (!params) return;
+    setBulkPrinting(true);
+    setBulkPrintTotal(rowsToPrint.length);
+    setBulkPrintDone(1);
+    setPrintQueue(rest);
+    setBillPrintParams(params);
+    setBillPrintOpen(true);
+  };
+
+  const printSelectedBills = () => {
+    const picked = rows.filter((row, idx) => selectedBillKeys.has(saleBillRowKey(row, idx)));
+    startBulkPrint(picked);
+  };
+
+  const printAllBills = () => startBulkPrint(rows);
+
+  const getSelectedBillRows = () =>
+    rows.filter((row, idx) => selectedBillKeys.has(saleBillRowKey(row, idx)));
+
+  const runBulkSelectedAction = async (action, pdfMode = 'single') => {
+    const picked = getSelectedBillRows();
+    if (!picked.length) {
+      alert('Select at least one bill.');
+      return;
+    }
+    const paramsList = picked.map((row) => buildBillPrintParams(row)).filter(Boolean);
+    if (!paramsList.length) return;
+
+    const actionLabel =
+      action === 'print'
+        ? 'Print'
+        : action === 'pdf'
+          ? pdfMode === 'separate'
+            ? 'PDF (separate files)'
+            : 'PDF (one file)'
+          : pdfMode === 'separate'
+            ? 'WhatsApp (separate)'
+            : 'WhatsApp (one PDF)';
+
+    if (!window.confirm(`${actionLabel} for ${paramsList.length} selected bill(s)?`)) return;
+
+    setBulkActionBusy(true);
+    setBulkActionLabel(`Loading 0/${paramsList.length}…`);
+    try {
+      const payloads = await fetchSaleBillBulkPayloads({
+        apiBase,
+        compCode,
+        compUid,
+        companyName: compName,
+        billParamsList: paramsList,
+        onProgress: (current, total) => setBulkActionLabel(`Loading ${current}/${total}…`),
+      });
+      setBulkActionLabel(actionLabel);
+      const pdfProgress = (current, total) => setBulkActionLabel(`Building PDF ${current}/${total}…`);
+      if (action === 'print') {
+        await bulkPrintSelectedSaleBills(payloads, { companyName: compName });
+      } else if (action === 'pdf') {
+        await bulkPdfSelectedSaleBills(payloads, {
+          mode: pdfMode,
+          companyName: compName,
+          onProgress: pdfProgress,
+        });
+      } else if (action === 'whatsapp') {
+        await bulkWhatsAppSelectedSaleBills(payloads, {
+          mode: pdfMode,
+          companyName: compName,
+          onProgress: pdfMode === 'single' ? pdfProgress : undefined,
+        });
+      }
+    } catch (err) {
+      alert(String(err?.response?.data?.error || err?.message || err || 'Bulk action failed'));
+    } finally {
+      setBulkActionBusy(false);
+      setBulkActionLabel('');
+    }
+  };
+
+  const handleBulkPrintAdvance = () => {
+    setPrintQueue((prev) => {
+      if (prev.length === 0) {
+        setBulkPrinting(false);
+        setBulkPrintTotal(0);
+        setBulkPrintDone(0);
+        setBillPrintOpen(false);
+        setBillPrintParams(null);
+        return [];
+      }
+      const [next, ...rest] = prev;
+      const params = buildBillPrintParams(next);
+      if (!params) {
+        setBulkPrinting(false);
+        setBulkPrintTotal(0);
+        setBulkPrintDone(0);
+        setBillPrintOpen(false);
+        setBillPrintParams(null);
+        return [];
+      }
+      setBulkPrintDone((n) => n + 1);
+      setBillPrintParams(params);
+      return rest;
+    });
+  };
+
+  const allBillsSelected = rows.length > 0 && selectedBillKeys.size === rows.length;
+  const someBillsSelected = selectedBillKeys.size > 0 && !allBillsSelected;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someBillsSelected;
+    }
+  }, [someBillsSelected]);
+
+  useEffect(() => {
+    if (showReport && rows.length) {
+      setSelectedBillKeys(new Set());
+      setPrintQueue([]);
+      setBulkPrinting(false);
+      setBulkPrintTotal(0);
+      setBulkPrintDone(0);
+    }
+  }, [showReport, rows]);
+
   const handleSubmit = async (e) => {
-    e.preventDefault();
+    e?.preventDefault?.();
     if (!startDate || !endDate) {
       alert('Please set starting date and ending date.');
       return;
@@ -219,6 +436,18 @@ export default function Slide13({ apiBase, formData, onPrev, onReset }) {
     }
   };
 
+  const handleFormKeyDown = (e) => {
+    if (e.key !== 'Enter' || e.defaultPrevented) return;
+    const target = e.target;
+    if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+    if (target.id === 'sbp-party-search' || target.id === 'sbp-broker-search') return;
+
+    e.preventDefault();
+    focusNextSbpField(target.id);
+  };
+
+  const isDesktopView = viewMode === 'desktop';
+
   if (showReport && rows.length > 0) {
     return (
       <div className="slide slide-report slide-13-report">
@@ -227,12 +456,26 @@ export default function Slide13({ apiBase, formData, onPrev, onReset }) {
           onClose={() => {
             setBillPrintOpen(false);
             setBillPrintParams(null);
+            setBulkPrinting(false);
+            setPrintQueue([]);
+            setBulkPrintTotal(0);
+            setBulkPrintDone(0);
           }}
           apiBase={apiBase}
           compCode={compCode}
           compUid={compUid}
           billParams={billPrintParams}
           companyName={compName}
+          bulkQueue={
+            bulkPrinting && bulkPrintTotal > 0
+              ? {
+                  current: bulkPrintDone,
+                  total: bulkPrintTotal,
+                  hasNext: printQueue.length > 0,
+                  onNext: handleBulkPrintAdvance,
+                }
+              : null
+          }
         />
         <SessionInfoLine formData={formData} helpReportId="sale-bill-printing" />
         <div className="report-toolbar">
@@ -279,8 +522,88 @@ export default function Slide13({ apiBase, formData, onPrev, onReset }) {
           <p>
             <SessionLineText formData={formData} />
             <br />
-            Click a row to open the printable sale bill. (PAGETYPE / COPY NO apply to the Fox-style print stack; values are passed for future PDF parity.)
+            Tick bills below. Use <strong>Print / Pdf / WhatsApp selected</strong> for one-go output, or <strong>Open selected</strong> to preview each bill on screen.
+            {bulkPrinting ? (
+              <>
+                {' '}
+                <strong>
+                  Viewing {bulkPrintDone} of {bulkPrintTotal}
+                </strong>
+              </>
+            ) : null}
           </p>
+        </div>
+
+        <div className="sbp-list-toolbar">
+          <label className="sbp-list-toolbar__select">
+            <input
+              ref={selectAllRef}
+              type="checkbox"
+              checked={allBillsSelected}
+              onChange={toggleSelectAllBills}
+              aria-label="Select all bills"
+              disabled={bulkActionBusy}
+            />
+            <span>
+              Select all ({selectedBillKeys.size}/{rows.length})
+            </span>
+          </label>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={selectedBillKeys.size === 0 || bulkPrinting || bulkActionBusy}
+            onClick={printSelectedBills}
+          >
+            👁 Open selected ({selectedBillKeys.size})
+          </button>
+          <button type="button" className="btn btn-secondary" disabled={bulkPrinting || bulkActionBusy} onClick={printAllBills}>
+            👁 Open all ({rows.length})
+          </button>
+        </div>
+
+        <div className="sbp-list-toolbar sbp-list-toolbar--bulk-actions">
+          <span className="sbp-list-toolbar__heading">Selected bills — one go</span>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={selectedBillKeys.size === 0 || bulkPrinting || bulkActionBusy}
+            onClick={() => void runBulkSelectedAction('print')}
+          >
+            🖨 Print selected
+          </button>
+          <button
+            type="button"
+            className="btn btn-export"
+            disabled={selectedBillKeys.size === 0 || bulkPrinting || bulkActionBusy}
+            onClick={() => void runBulkSelectedAction('pdf', 'single')}
+          >
+            📄 Pdf — one file
+          </button>
+          <button
+            type="button"
+            className="btn btn-export"
+            disabled={selectedBillKeys.size === 0 || bulkPrinting || bulkActionBusy}
+            onClick={() => void runBulkSelectedAction('pdf', 'separate')}
+          >
+            📄 Pdf — separate
+          </button>
+          <button
+            type="button"
+            className="btn btn-whatsapp"
+            disabled={selectedBillKeys.size === 0 || bulkPrinting || bulkActionBusy}
+            onClick={() => void runBulkSelectedAction('whatsapp', 'single')}
+          >
+            💬 WhatsApp — one PDF
+          </button>
+          <button
+            type="button"
+            className="btn btn-whatsapp"
+            disabled={selectedBillKeys.size === 0 || bulkPrinting || bulkActionBusy}
+            onClick={() => void runBulkSelectedAction('whatsapp', 'separate')}
+          >
+            💬 WhatsApp — each bill
+          </button>
+          {bulkActionBusy ? <span className="sbp-bulk-action-status">{bulkActionLabel || 'Working…'}</span> : null}
         </div>
 
         <div className="report-display">
@@ -288,6 +611,9 @@ export default function Slide13({ apiBase, formData, onPrev, onReset }) {
             <table className="report-table report-table--bill-ledger report-table--sale-print-list">
               <thead>
                 <tr>
+                  <th className="sbp-list-col-check" aria-label="Print">
+                    <span className="sbp-list-col-check__label">Print</span>
+                  </th>
                   <th>Type</th>
                   <th>Bill date</th>
                   <th>Bill no</th>
@@ -300,10 +626,13 @@ export default function Slide13({ apiBase, formData, onPrev, onReset }) {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row, idx) => (
+                {rows.map((row, idx) => {
+                  const rowKey = saleBillRowKey(row, idx);
+                  const checked = selectedBillKeys.has(rowKey);
+                  return (
                   <tr
-                    key={idx}
-                    className="clickable-row"
+                    key={rowKey}
+                    className={`clickable-row${checked ? ' sbp-list-row--checked' : ''}`}
                     onClick={() => openSaleBill(row)}
                     onKeyDown={(ev) => {
                       if (ev.key === 'Enter' || ev.key === ' ') {
@@ -314,6 +643,14 @@ export default function Slide13({ apiBase, formData, onPrev, onReset }) {
                     tabIndex={0}
                     role="button"
                   >
+                    <td className="sbp-list-col-check" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        aria-label={`Print bill ${row.BILL_NO ?? row.bill_no ?? idx + 1}`}
+                        onChange={() => toggleBillSelection(rowKey)}
+                      />
+                    </td>
                     <td>{row.TYPE ?? row.type ?? '—'}</td>
                     <td>{toDisplayDate(toInputDateString(row.BILL_DATE ?? row.bill_date))}</td>
                     <td>{row.BILL_NO ?? row.bill_no ?? '—'}</td>
@@ -332,7 +669,8 @@ export default function Slide13({ apiBase, formData, onPrev, onReset }) {
                       })}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -348,332 +686,354 @@ export default function Slide13({ apiBase, formData, onPrev, onReset }) {
   }
 
   return (
-    <div className="slide slide-13">
-      <h2>Sale Bill Printing</h2>
-      <SessionInfoLine formData={formData} helpReportId="sale-bill-printing">
-        <br />
-        <span className="compdet-date-hint">
-          VFP-style filters: <strong>date range</strong>, <strong>bill no range</strong>, <strong>SALETYPE</strong>, <strong>PAGETYPE</strong>,{' '}
-          <strong>COPY NO</strong>, <strong>BTYPE</strong>, <strong>REVCHG</strong>, optional party and broker.
-        </span>
-      </SessionInfoLine>
-
-      {lookupError ? (
-        <div className="form-api-error" role="alert">
-          <strong>Could not load lookups.</strong> {lookupError}
-        </div>
-      ) : null}
-
-      <form onSubmit={handleSubmit} className="report-form">
-        <div className="button-group button-group--form-top">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
+    <SaleBillPrintFormShell
+      className="fas-tb-host--form fas-sbp-host--form"
+      footer={
+        isDesktopView ? (
+          <button
+            type="button"
+            className="fas-btn fas-btn-primary fas-tb-run-bottom"
+            disabled={loading}
+            onClick={() => void handleSubmit()}
+          >
+            {loading ? 'Loading…' : '▶ Show Bills'}
           </button>
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? 'Loading...' : 'Run'}
-          </button>
-        </div>
-
-        <div className="form-row-broker">
-          <div className="form-group">
-            <label htmlFor="sbp-sdt">Starting date</label>
-            <input
-              id="sbp-sdt"
-              type="date"
-              lang="en-GB"
-              className="form-input"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="sbp-edt">Ending date</label>
-            <input
-              id="sbp-edt"
-              type="date"
-              lang="en-GB"
-              className="form-input"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              required
-            />
-          </div>
-        </div>
-
-        <div className="form-row-broker">
-          <div className="form-group">
-            <label htmlFor="sbp-sbno">Starting bill no</label>
-            <input
-              id="sbp-sbno"
-              type="text"
-              inputMode="numeric"
-              className="form-input"
-              value={billNoStart}
-              onChange={(e) => setBillNoStart(e.target.value)}
-              placeholder="Optional"
-            />
-          </div>
-          <div className="form-group">
-            <label htmlFor="sbp-ebno">Ending bill no</label>
-            <input
-              id="sbp-ebno"
-              type="text"
-              inputMode="numeric"
-              className="form-input"
-              value={billNoEnd}
-              onChange={(e) => setBillNoEnd(e.target.value)}
-              placeholder="Optional"
-            />
-          </div>
-        </div>
-
-        <div className="form-row-broker">
-          <div className="form-group">
-            <label htmlFor="sbp-saletype">SALETYPE</label>
-            <select id="sbp-saletype" value={salePtype} onChange={(e) => setSalePtype(e.target.value)}>
-              {SALE_BILL_PRINT_PTYPE_OPTIONS.map((o) => (
-                <option key={o.value || 'mix'} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="form-group">
-            <label htmlFor="sbp-pagetype">PAGETYPE</label>
-            <select id="sbp-pagetype" value={pageType} onChange={(e) => setPageType(e.target.value)} title="Fox: 1 = standard, 2 = line padding">
-              <option value="1">1 — Standard page</option>
-              <option value="2">2 — Line padding (Fox PAGETYPE 2)</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="form-row-broker">
-          <div className="form-group">
-            <label htmlFor="sbp-copyno">COPY NO</label>
-            <select id="sbp-copyno" value={copyNo} onChange={(e) => setCopyNo(e.target.value)} title="Fox: 0 = original+duplicate+triplicate">
-              <option value="0">0 — All copies (Original + Duplicate + Triplicate)</option>
-              <option value="1">1 — Original for buyer</option>
-              <option value="2">2 — Duplicate</option>
-              <option value="3">3 — Triplicate</option>
-              <option value="4">4 — Quadruplicate</option>
-            </select>
-          </div>
-          <div className="form-group">
-            <label htmlFor="sbp-b-type">BTYPE</label>
-            <input
-              id="sbp-b-type"
-              type="text"
-              className="form-input"
-              value={bType}
-              onChange={(e) => setBType(e.target.value)}
-              placeholder="Optional bill branch / godown type"
-            />
-          </div>
-        </div>
-
-        <div className="form-row-broker">
-          <div className="form-group">
-            <label htmlFor="sbp-revchg">REVCHG</label>
-            <select id="sbp-revchg" value={revchg} onChange={(e) => setRevchg(e.target.value)} title="Y = only TYPE 9; N = exclude TYPE 9">
-              <option value="">— All (no filter)</option>
-              <option value="Y">Y — Reverse charge only (TYPE 9)</option>
-              <option value="N">N — Exclude reverse charge</option>
-            </select>
-          </div>
-          <div className="form-group">
-            <label htmlFor="sbp-print-gross-dane">Print Gross Weight &amp; Dane Weight</label>
-            <select id="sbp-print-gross-dane" value={printGrossDane} onChange={(e) => setPrintGrossDane(e.target.value)}>
-              <option value="N">No</option>
-              <option value="Y">Yes</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="form-row-broker">
-          <div className="form-group">
-            <label htmlFor="sbp-print-packing">Print Packing</label>
-            <select id="sbp-print-packing" value={printPacking} onChange={(e) => setPrintPacking(e.target.value)}>
-              <option value="N">No</option>
-              <option value="Y">Yes</option>
-            </select>
-          </div>
-          <div className="form-group" aria-hidden="true" />
-        </div>
-
-        <div className="form-group account-search-group">
-          <label htmlFor="sbp-party-search">Specific party (optional)</label>
-          <input
-            id="sbp-party-search"
-            type="search"
-            className="form-input"
-            autoComplete="off"
-            placeholder="Search code, name, city…"
-            value={partySearch}
-            onChange={(e) => setPartySearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (selectedMcode) return;
-              const max = Math.max(0, filteredParties.length - 1);
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                if (filteredParties.length === 0) return;
-                setPartyHi((h) => Math.min(max, h + 1));
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                setPartyHi((h) => Math.max(0, h - 1));
-              } else if (e.key === 'Enter') {
-                const r = filteredParties[safePartyHi];
-                if (r) {
-                  e.preventDefault();
-                  setSelectedMcode(String(r.CODE ?? r.code ?? '').trim());
-                  setPartySearch('');
-                }
-              }
-            }}
-          />
-          {selectedMcode ? (
-            <p className="account-selected-hint">
-              Selected: <strong>{selectedPartyRow?.NAME ?? '—'}</strong> (<code>{selectedMcode}</code>)
+        ) : null
+      }
+      header={
+        <FasReportHeader
+          title="Sale Bill Printing"
+          onBack={onPrev}
+          rightSlot={
+            isDesktopView ? (
+              <ReportHelpButton reportId="sale-bill-printing" />
+            ) : (
               <button
                 type="button"
-                className="btn-text-clear"
-                onClick={() => {
-                  setSelectedMcode('');
-                  setPartySearch('');
-                }}
+                className="fas-report-header__run"
+                disabled={loading}
+                onClick={() => void handleSubmit()}
               >
-                Clear
+                {loading ? 'Loading…' : '▶ Run'}
               </button>
-            </p>
-          ) : partySearch.trim() ? (
-            <div className="account-search-results party-search-results" role="listbox">
-              <div className="account-search-header party-search-header" aria-hidden="true">
-                <span>CODE</span>
-                <span>NAME</span>
-                <span>CITY</span>
-              </div>
-              {filteredParties.length === 0 ? (
-                <div className="account-search-empty">{SEARCH_NO_MATCH}</div>
-              ) : (
-                filteredParties.map((row, index) => {
-                  const code = row.CODE ?? row.code;
-                  const rowHi = safePartyHi === index;
-                  return (
-                    <button
-                      key={String(code)}
-                      type="button"
-                      role="option"
-                      className={`account-search-row party-search-row${rowHi ? ' is-highlight' : ''}`}
-                      onMouseEnter={() => setPartyHi(index)}
-                      onClick={() => {
-                        setSelectedMcode(String(code).trim());
-                        setPartySearch('');
-                      }}
-                    >
-                      <span className="account-search-code">{highlightMatch(code, partySearch)}</span>
-                      <span className="account-search-name">{highlightMatch(row.NAME ?? row.name, partySearch)}</span>
-                      <span className="account-search-city">{row.CITY ?? row.city ?? '—'}</span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          ) : (
-            <p className="sale-bill-section__hint dc-party-search-hint">{SEARCH_TYPE_HINT}</p>
-          )}
-        </div>
+            )
+          }
+        />
+      }
+    >
+      <form
+        id="sbp-params-form"
+        onSubmit={handleSubmit}
+        onKeyDown={handleFormKeyDown}
+        className="fas-tb-form-shell fas-sbp-form-shell"
+      >
+        <TrialBalanceSessionCard compact formData={formData} helpReportId="sale-bill-printing" />
 
-        <div className="form-group account-search-group">
-          <label htmlFor="sbp-broker-search">Specific broker (optional)</label>
-          <input
-            id="sbp-broker-search"
-            type="search"
-            className="form-input"
-            autoComplete="off"
-            placeholder="Search broker code, name, city…"
-            value={brokerSearch}
-            onChange={(e) => setBrokerSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (selectedBk) return;
-              const max = Math.max(0, filteredBrokers.length - 1);
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                if (filteredBrokers.length === 0) return;
-                setBrokerHi((h) => Math.min(max, h + 1));
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                setBrokerHi((h) => Math.max(0, h - 1));
-              } else if (e.key === 'Enter') {
-                const r = filteredBrokers[safeBrokerHi];
-                if (r) {
-                  e.preventDefault();
-                  setSelectedBk(String(r.CODE ?? r.code ?? '').trim());
-                  setBrokerSearch('');
-                }
-              }
-            }}
-          />
-          {selectedBk ? (
-            <p className="account-selected-hint">
-              Broker: <strong>{selectedBrokerRow?.NAME ?? '—'}</strong> (<code>{selectedBk}</code>)
-              <button
-                type="button"
-                className="btn-text-clear"
-                onClick={() => {
-                  setSelectedBk('');
-                  setBrokerSearch('');
-                }}
+        {lookupError ? (
+          <div className="form-api-error fas-sbp-form__lookup-error" role="alert">
+            <strong>Lookups:</strong> {lookupError}
+          </div>
+        ) : null}
+
+        <div className="fas-sbp-form__grid">
+          <div className="fas-field-group">
+            <div className="fas-field-label">From date</div>
+            <div className="fas-field-input fas-tb-date-field">
+              <span className="fas-field-icon" aria-hidden="true">
+                📅
+              </span>
+              <input
+                id="sbp-sdt"
+                type="date"
+                lang="en-GB"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+          <div className="fas-field-group">
+            <div className="fas-field-label">To date</div>
+            <div className="fas-field-input fas-tb-date-field">
+              <span className="fas-field-icon" aria-hidden="true">
+                📅
+              </span>
+              <input
+                id="sbp-edt"
+                type="date"
+                lang="en-GB"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="fas-field-group">
+            <div className="fas-field-label">Start bill no</div>
+            <div className="fas-field-input">
+              <input
+                id="sbp-sbno"
+                type="text"
+                inputMode="numeric"
+                value={billNoStart}
+                onChange={(e) => setBillNoStart(e.target.value)}
+                placeholder="Optional"
+              />
+            </div>
+          </div>
+          <div className="fas-field-group">
+            <div className="fas-field-label">End bill no</div>
+            <div className="fas-field-input">
+              <input
+                id="sbp-ebno"
+                type="text"
+                inputMode="numeric"
+                value={billNoEnd}
+                onChange={(e) => setBillNoEnd(e.target.value)}
+                placeholder="Optional"
+              />
+            </div>
+          </div>
+
+          <div className="fas-field-group">
+            <div className="fas-field-label">SALETYPE</div>
+            <div className="fas-field-input fas-select-wrap">
+              <select id="sbp-saletype" value={salePtype} onChange={(e) => setSalePtype(e.target.value)}>
+                {SALE_BILL_PRINT_PTYPE_OPTIONS.map((o) => (
+                  <option key={o.value || 'mix'} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="fas-field-group">
+            <div className="fas-field-label">PAGETYPE</div>
+            <div className="fas-field-input fas-select-wrap">
+              <select
+                id="sbp-pagetype"
+                value={pageType}
+                onChange={(e) => setPageType(e.target.value)}
+                title="Fox: 1 = standard, 2 = line padding"
               >
-                Clear
-              </button>
-            </p>
-          ) : brokerSearch.trim() ? (
-            <div className="account-search-results party-search-results" role="listbox">
-              <div className="account-search-header party-search-header" aria-hidden="true">
-                <span>CODE</span>
-                <span>NAME</span>
-                <span>CITY</span>
-              </div>
-              {filteredBrokers.length === 0 ? (
-                <div className="account-search-empty">{SEARCH_NO_MATCH}</div>
-              ) : (
-                filteredBrokers.map((row, index) => {
-                  const code = row.CODE ?? row.code;
-                  const rowHi = safeBrokerHi === index;
-                  return (
-                    <button
-                      key={`b-${code}`}
-                      type="button"
-                      role="option"
-                      className={`account-search-row party-search-row${rowHi ? ' is-highlight' : ''}`}
-                      onMouseEnter={() => setBrokerHi(index)}
-                      onClick={() => {
-                        setSelectedBk(String(code).trim());
-                        setBrokerSearch('');
-                      }}
-                    >
-                      <span className="account-search-code">{highlightMatch(code, brokerSearch)}</span>
-                      <span className="account-search-name">{highlightMatch(row.NAME ?? row.name, brokerSearch)}</span>
-                      <span className="account-search-city">{row.CITY ?? row.city ?? '—'}</span>
-                    </button>
-                  );
-                })
-              )}
+                <option value="1">1 — Standard page</option>
+                <option value="2">2 — Line padding</option>
+              </select>
             </div>
-          ) : (
-            <p className="sale-bill-section__hint dc-party-search-hint">{SEARCH_TYPE_HINT}</p>
-          )}
-        </div>
+          </div>
 
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? '⏳ Loading…' : '📄 Show Bills'}
-          </button>
+          <div className="fas-field-group">
+            <div className="fas-field-label">COPY NO</div>
+            <div className="fas-field-input fas-select-wrap">
+              <select id="sbp-copyno" value={copyNo} onChange={(e) => setCopyNo(e.target.value)}>
+                <option value="0">0 — All copies</option>
+                <option value="1">1 — Original</option>
+                <option value="2">2 — Duplicate</option>
+                <option value="3">3 — Triplicate</option>
+                <option value="4">4 — Quadruplicate</option>
+              </select>
+            </div>
+          </div>
+          <div className="fas-field-group">
+            <div className="fas-field-label">BTYPE</div>
+            <div className="fas-field-input">
+              <input
+                id="sbp-b-type"
+                type="text"
+                value={bType}
+                onChange={(e) => setBType(e.target.value)}
+                placeholder="Optional branch / godown"
+              />
+            </div>
+          </div>
+
+          <div className="fas-field-group">
+            <div className="fas-field-label">REVCHG</div>
+            <div className="fas-field-input fas-select-wrap">
+              <select id="sbp-revchg" value={revchg} onChange={(e) => setRevchg(e.target.value)}>
+                <option value="">— All</option>
+                <option value="Y">Y — Reverse charge only</option>
+                <option value="N">N — Exclude reverse charge</option>
+              </select>
+            </div>
+          </div>
+          <div className="fas-field-group">
+            <div className="fas-field-label">Gross / Dane weight</div>
+            <div className="fas-field-input fas-select-wrap">
+              <select id="sbp-print-gross-dane" value={printGrossDane} onChange={(e) => setPrintGrossDane(e.target.value)}>
+                <option value="N">No</option>
+                <option value="Y">Yes</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="fas-field-group">
+            <div className="fas-field-label">Print packing</div>
+            <div className="fas-field-input fas-select-wrap">
+              <select id="sbp-print-packing" value={printPacking} onChange={(e) => setPrintPacking(e.target.value)}>
+                <option value="N">No</option>
+                <option value="Y">Yes</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="fas-field-group fas-sbp-form__party">
+            <div className="fas-field-label">Party code</div>
+            <div className="fas-field-input">
+              <input
+                id="sbp-party-search"
+                type="search"
+                autoComplete="off"
+                placeholder="Code, name, city…"
+                value={partySearch}
+                onChange={(e) => setPartySearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (selectedMcode) return;
+                  const max = Math.max(0, filteredParties.length - 1);
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (filteredParties.length === 0) return;
+                    setPartyHi((h) => Math.min(max, h + 1));
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setPartyHi((h) => Math.max(0, h - 1));
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const r = filteredParties[safePartyHi];
+                    if (r) {
+                      setSelectedMcode(String(r.CODE ?? r.code ?? '').trim());
+                      setPartySearch('');
+                      focusNextSbpField('sbp-party-search');
+                    } else {
+                      focusNextSbpField('sbp-party-search');
+                    }
+                  }
+                }}
+              />
+            </div>
+            {selectedMcode ? (
+              <p className="account-selected-hint">
+                <strong>{selectedPartyRow?.NAME ?? '—'}</strong> (<code>{selectedMcode}</code>)
+                <button
+                  type="button"
+                  className="btn-text-clear"
+                  onClick={() => {
+                    setSelectedMcode('');
+                    setPartySearch('');
+                  }}
+                >
+                  Clear
+                </button>
+              </p>
+            ) : partySearch.trim() ? (
+              <div className="account-search-results party-search-results" role="listbox">
+                {filteredParties.length === 0 ? (
+                  <div className="account-search-empty">{SEARCH_NO_MATCH}</div>
+                ) : (
+                  filteredParties.map((row, index) => {
+                    const code = row.CODE ?? row.code;
+                    const rowHi = safePartyHi === index;
+                    return (
+                      <button
+                        key={String(code)}
+                        type="button"
+                        role="option"
+                        className={`account-search-row party-search-row${rowHi ? ' is-highlight' : ''}`}
+                        onMouseEnter={() => setPartyHi(index)}
+                        onClick={() => {
+                          setSelectedMcode(String(code).trim());
+                          setPartySearch('');
+                        }}
+                      >
+                        <span className="account-search-code">{highlightMatch(code, partySearch)}</span>
+                        <span className="account-search-name">{highlightMatch(row.NAME ?? row.name, partySearch)}</span>
+                        <span className="account-search-city">{row.CITY ?? row.city ?? '—'}</span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="fas-field-group fas-sbp-form__party">
+            <div className="fas-field-label">Broker code</div>
+            <div className="fas-field-input">
+              <input
+                id="sbp-broker-search"
+                type="search"
+                autoComplete="off"
+                placeholder="Broker code, name…"
+                value={brokerSearch}
+                onChange={(e) => setBrokerSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (selectedBk) return;
+                  const max = Math.max(0, filteredBrokers.length - 1);
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (filteredBrokers.length === 0) return;
+                    setBrokerHi((h) => Math.min(max, h + 1));
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setBrokerHi((h) => Math.max(0, h - 1));
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const r = filteredBrokers[safeBrokerHi];
+                    if (r) {
+                      setSelectedBk(String(r.CODE ?? r.code ?? '').trim());
+                      setBrokerSearch('');
+                    }
+                  }
+                }}
+              />
+            </div>
+            {selectedBk ? (
+              <p className="account-selected-hint">
+                <strong>{selectedBrokerRow?.NAME ?? '—'}</strong> (<code>{selectedBk}</code>)
+                <button
+                  type="button"
+                  className="btn-text-clear"
+                  onClick={() => {
+                    setSelectedBk('');
+                    setBrokerSearch('');
+                  }}
+                >
+                  Clear
+                </button>
+              </p>
+            ) : brokerSearch.trim() ? (
+              <div className="account-search-results party-search-results" role="listbox">
+                {filteredBrokers.length === 0 ? (
+                  <div className="account-search-empty">{SEARCH_NO_MATCH}</div>
+                ) : (
+                  filteredBrokers.map((row, index) => {
+                    const code = row.CODE ?? row.code;
+                    const rowHi = safeBrokerHi === index;
+                    return (
+                      <button
+                        key={`b-${code}`}
+                        type="button"
+                        role="option"
+                        className={`account-search-row party-search-row${rowHi ? ' is-highlight' : ''}`}
+                        onMouseEnter={() => setBrokerHi(index)}
+                        onClick={() => {
+                          setSelectedBk(String(code).trim());
+                          setBrokerSearch('');
+                        }}
+                      >
+                        <span className="account-search-code">{highlightMatch(code, brokerSearch)}</span>
+                        <span className="account-search-name">{highlightMatch(row.NAME ?? row.name, brokerSearch)}</span>
+                        <span className="account-search-city">{row.CITY ?? row.city ?? '—'}</span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            ) : null}
+          </div>
         </div>
       </form>
-    </div>
+    </SaleBillPrintFormShell>
   );
 }

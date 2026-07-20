@@ -1,13 +1,11 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import axios from 'axios';
 import ReportTable from '../components/ReportTable';
-import SaleBillPrintModal from '../components/SaleBillPrintModal';
-import LedgerReportContextCard from '../components/LedgerReportContextCard';
 import FasReportHeader from '../components/FasReportHeader';
+import TrialDrillLedgerView from '../components/TrialDrillLedgerView';
 import TrialBalanceSessionCard from '../components/TrialBalanceSessionCard';
 import TrialReportExportBar from '../components/TrialReportExportBar';
 import FlexAmount from '../components/FlexAmount';
-import { computeLedgerSummary } from '../utils/ledgerSummary';
 import { toInputDateString, toOracleDate, toDisplayDate } from '../utils/dateFormat';
 import {
   generatePDF,
@@ -20,16 +18,21 @@ import { printHtmlDocument } from '../utils/openPrintPreviewWindow';
 import { sortTrialBalanceRows, computeTrialTopSummary, trialBalanceRowKind } from '../utils/trialBalanceSort';
 import { useTrialLedgerDrilldown } from '../utils/useTrialLedgerDrilldown';
 import SessionInfoLine from '../components/SessionInfoLine';
+import ReportHelpButton from '../components/ReportHelpButton';
 
 const VIEW = { FORM: 'form', SUMMARY: 'summary', DETAIL: 'detail', LEDGER: 'ledger', VOUCHER: 'voucher' };
 
-function TrialShell({ className = '', header, exportBar = null, children }) {
+function TrialShell({ className = '', header, exportBar = null, footer = null, children }) {
+  const isForm = className.includes('fas-tb-host--form');
   return (
     <div className={`slide slide-30-tb-summary fas-tb-host${className ? ` ${className}` : ''}`}>
-      <div className="fas-flow fas-tb-flow">
-        {header}
-        {exportBar}
-        <div className="fas-flow-body fas-tb-body">{children}</div>
+      <div className={`fas-flow fas-tb-flow${isForm ? ' fas-tb-flow--form-app' : ''}`}>
+        <div className="fas-ledger-sticky-top">
+          {header}
+          {!isForm ? exportBar : null}
+        </div>
+        <div className={`fas-flow-body fas-tb-body${isForm ? ' fas-tb-body--form-scroll' : ''}`}>{children}</div>
+        {isForm && footer ? <div className="fas-tb-form-footer-bar">{footer}</div> : null}
       </div>
     </div>
   );
@@ -40,7 +43,7 @@ function formatIndianAmount(val) {
   return num.toLocaleString('en-IN', { minimumFractionDigits: 2 });
 }
 
-export default function Slide30TrialBalanceSummary({ apiBase, formData, onPrev, onReset }) {
+export default function Slide30TrialBalanceSummary({ apiBase, formData, onPrev, onReset, viewMode: appViewMode = 'desktop' }) {
   const [viewMode, setViewMode] = useState(VIEW.FORM);
   const [loading, setLoading] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -228,10 +231,11 @@ export default function Slide30TrialBalanceSummary({ apiBase, formData, onPrev, 
     accountNameOverride: drill.ledgerTitle,
     accountCodeOverride: ledgerAccountCode,
   });
-  const ledgerTotals = useMemo(() => computeLedgerSummary(drill.ledgerRows), [drill.ledgerRows]);
   const ledgerFyLine = [compYear ? `FY ${compYear}` : '', periodStartLabel && periodEndLabel ? `${periodStartLabel} – ${periodEndLabel}` : '']
     .filter(Boolean)
     .join(' · ');
+
+  const isDesktopView = appViewMode === 'desktop';
 
   if (viewMode === VIEW.VOUCHER) {
     return (
@@ -250,75 +254,37 @@ export default function Slide30TrialBalanceSummary({ apiBase, formData, onPrev, 
 
   if (viewMode === VIEW.LEDGER) {
     return (
-      <TrialShell
-        header={
-          <FasReportHeader title={`Ledger — ${drill.ledgerTitle}`} onBack={() => setViewMode(VIEW.DETAIL)} />
-        }
-        exportBar={
-          <TrialReportExportBar
-            pdfBusy={pdfBusy}
-            onPdf={() =>
-              runPdfAction(() => generatePDF('ledger', drill.ledgerRows, ledgerPdfMeta)).catch((e) =>
-                alert(e?.message || String(e))
-              )
-            }
-            onExcel={() =>
-              downloadExcelRows(drill.ledgerRows, 'Ledger', `${compName}_Ledger_${ledgerAccountCode}`)
-            }
-            onWhatsApp={() =>
-              runPdfAction(() =>
-                sharePdfWithWhatsApp('ledger', drill.ledgerRows, ledgerPdfMeta, `Ledger — ${drill.ledgerTitle}`)
-              ).catch((e) => alert(e?.message || String(e)))
-            }
-          />
-        }
-      >
-        <LedgerReportContextCard
-          compHeader={compLedgerHeader}
-          companyNameFallback={compName}
-          account={drill.ledgerRows[0]}
-          accountNameFallback={drill.ledgerTitle}
-          accountCodeFallback={ledgerAccountCode}
-          fyLine={ledgerFyLine}
-        />
-        <div className="fas-ledger-totals">
-          <div className="fas-tb-total-card">
-            <div className="fas-tb-total-card__label">Opening</div>
-            <FlexAmount className="fas-tb-total-card__value" value={formatIndianAmount(ledgerTotals.opening)} prefix="₹" />
-          </div>
-          <div className="fas-tb-total-card fas-tb-total-card--debit">
-            <div className="fas-tb-total-card__label">Total Dr</div>
-            <FlexAmount className="fas-tb-total-card__value" value={formatIndianAmount(ledgerTotals.sumDr)} prefix="₹" />
-          </div>
-          <div className="fas-tb-total-card fas-tb-total-card--credit">
-            <div className="fas-tb-total-card__label">Total Cr</div>
-            <FlexAmount className="fas-tb-total-card__value" value={formatIndianAmount(ledgerTotals.sumCr)} prefix="₹" />
-          </div>
-        </div>
-        <ReportTable
-          data={drill.ledgerRows}
-          type="ledger"
-          onVoucherClick={async (row) => {
-            const ok = await drill.runLedgerVoucher(row);
-            if (ok) setViewMode(VIEW.VOUCHER);
-          }}
-          onLedgerSaleBillClick={drill.openLedgerSaleBill}
-        />
-        <div className="fas-ledger-footer">
-          <button type="button" className="fas-btn fas-btn--outline" onClick={() => setViewMode(VIEW.DETAIL)}>
-            ← Annexure detail
-          </button>
-        </div>
-        <SaleBillPrintModal
-          open={drill.billPrintOpen}
-          onClose={() => drill.setBillPrintOpen(false)}
-          apiBase={apiBase}
-          compCode={compCode}
-          compUid={compUid}
-          billParams={drill.billPrintParams}
-          companyName={compName}
-        />
-      </TrialShell>
+      <TrialDrillLedgerView
+        appViewMode={appViewMode}
+        slideClassName="slide-30-tb-summary"
+        onBack={() => setViewMode(VIEW.DETAIL)}
+        helpReportId="trial-balance-summary"
+        formData={formData}
+        compName={compName}
+        compYear={compYear}
+        compLedgerHeader={compLedgerHeader}
+        ledgerRows={drill.ledgerRows}
+        ledgerTitle={drill.ledgerTitle}
+        ledgerAccountCode={ledgerAccountCode}
+        ledgerPdfMeta={ledgerPdfMeta}
+        fyLine={ledgerFyLine}
+        pdfBusy={pdfBusy}
+        runPdfAction={runPdfAction}
+        onVoucherClick={async (row) => {
+          const ok = await drill.runLedgerVoucher(row);
+          if (ok) setViewMode(VIEW.VOUCHER);
+          return ok;
+        }}
+        onLedgerSaleBillClick={drill.openLedgerSaleBill}
+        apiBase={apiBase}
+        compCode={compCode}
+        compUid={compUid}
+        billPrintOpen={drill.billPrintOpen}
+        setBillPrintOpen={drill.setBillPrintOpen}
+        billPrintParams={drill.billPrintParams}
+        secondaryBackLabel="← Annexure detail"
+        onSecondaryBack={() => setViewMode(VIEW.DETAIL)}
+      />
     );
   }
 
@@ -386,32 +352,62 @@ export default function Slide30TrialBalanceSummary({ apiBase, formData, onPrev, 
   return (
     <TrialShell
       className="fas-tb-host--form"
+      footer={
+        isDesktopView ? (
+          <button
+            type="button"
+            className="fas-btn fas-btn-primary fas-tb-run-bottom"
+            onClick={() => void runSummary()}
+            disabled={loading}
+          >
+            {loading ? 'Running…' : '▶ Run Report'}
+          </button>
+        ) : null
+      }
       header={
         <FasReportHeader
           title="Trial Balance Summary"
           onBack={onPrev}
           rightSlot={
-            <button type="button" className="fas-report-header__run" onClick={runSummary} disabled={loading}>
-              {loading ? 'Running…' : '▶ Run'}
-            </button>
+            isDesktopView ? (
+              <ReportHelpButton reportId="trial-balance-summary" />
+            ) : (
+              <button type="button" className="fas-report-header__run" onClick={runSummary} disabled={loading}>
+                {loading ? 'Running…' : '▶ Run'}
+              </button>
+            )
           }
         />
       }
     >
-      <TrialBalanceSessionCard formData={formData} />
-      <div className="fas-field-group">
-        <div className="fas-field-label">Ending date — as-of</div>
-        <div className="fas-field-input fas-tb-date-field">
-          <input type="date" lang="en-GB" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+      <div className="fas-tb-form-shell">
+        <TrialBalanceSessionCard compact formData={formData} helpReportId="trial-balance-summary" />
+        <div className="fas-field-group">
+          <div className="fas-field-label">Ending date — as-of</div>
+          <div className="fas-field-input fas-tb-date-field">
+            <span className="fas-field-icon" aria-hidden="true">
+              📅
+            </span>
+            <input
+              id="tbs-end-date"
+              type="date"
+              lang="en-GB"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              required
+            />
+          </div>
         </div>
-      </div>
-      <div className="fas-info-tip">
-        Shows annexure (schedule) totals first. Tap a row to drill into accounts, then tap an account for ledger.
-      </div>
-      <div className="fas-tb-form-footer">
-        <button type="button" className="fas-btn fas-btn-primary" onClick={runSummary} disabled={loading}>
-          {loading ? 'Running…' : '▶ Run Report'}
-        </button>
+        <div className="fas-info-tip">
+          Shows annexure (schedule) totals first. Tap a row to drill into accounts, then tap an account for ledger.
+        </div>
+        {!isDesktopView ? (
+          <div className="fas-tb-form-footer">
+            <button type="button" className="fas-btn fas-btn-primary fas-tb-run-bottom" onClick={runSummary} disabled={loading}>
+              {loading ? 'Running…' : '▶ Run Report'}
+            </button>
+          </div>
+        ) : null}
       </div>
     </TrialShell>
   );

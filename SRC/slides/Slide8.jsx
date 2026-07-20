@@ -7,12 +7,13 @@ import { downloadExcelRows } from '../utils/excelExport';
 import { toInputDateString, toOracleDate, toDisplayDate } from '../utils/dateFormat';
 import { formatApiOrigin } from '../utils/apiLabel';
 import SessionInfoLine, { SessionLineText } from '../components/SessionInfoLine';
+import FasReportHeader from '../components/FasReportHeader';
+import ReportHelpButton from '../components/ReportHelpButton';
+import TrialBalanceSessionCard from '../components/TrialBalanceSessionCard';
 import {
   filterCodeNameCityRows,
   filterItemCodeNameRows,
-  SEARCH_ITEM_TYPE_HINT,
   SEARCH_NO_MATCH,
-  SEARCH_TYPE_HINT,
 } from '../utils/masterSearchFilter';
 
 /** VFP9 PTYPE: Oracle SALE.TYPE is NUMBER 1–9 (not SL/CN text). */
@@ -55,7 +56,39 @@ function highlightMatch(text, q) {
   );
 }
 
-export default function Slide8({ apiBase, formData, onPrev, onReset }) {
+const SL_FIELD_FOCUS_ORDER = [
+  'sl-ptype',
+  'sl-start',
+  'sl-end',
+  'sl-bill-start',
+  'sl-bill-end',
+  'sl-plant',
+  'sl-marka',
+  'sl-btype',
+  'sl-party-search',
+  'sl-broker-search',
+  'sl-item-search',
+];
+
+function focusNextSlField(currentId) {
+  const idx = SL_FIELD_FOCUS_ORDER.indexOf(currentId);
+  if (idx === -1 || idx >= SL_FIELD_FOCUS_ORDER.length - 1) return;
+  document.getElementById(SL_FIELD_FOCUS_ORDER[idx + 1])?.focus();
+}
+
+function SaleListFormShell({ className = '', header, footer = null, children }) {
+  return (
+    <div className={`slide slide-8 fas-tb-host${className ? ` ${className}` : ''}`}>
+      <div className="fas-flow fas-tb-flow fas-tb-flow--form-app">
+        <div className="fas-ledger-sticky-top">{header}</div>
+        <div className="fas-flow-body fas-tb-body fas-tb-body--form-scroll">{children}</div>
+        {footer ? <div className="fas-tb-form-footer-bar">{footer}</div> : null}
+      </div>
+    </div>
+  );
+}
+
+export default function Slide8({ apiBase, formData, onPrev, onReset, viewMode = 'desktop' }) {
   const [parties, setParties] = useState([]);
   const [brokers, setBrokers] = useState([]);
   const [items, setItems] = useState([]);
@@ -310,7 +343,7 @@ export default function Slide8({ apiBase, formData, onPrev, onReset }) {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
+    e?.preventDefault?.();
     setLoading(true);
     try {
       await runSaleListQuery();
@@ -320,6 +353,23 @@ export default function Slide8({ apiBase, formData, onPrev, onReset }) {
       setLoading(false);
     }
   };
+
+  const handleFormKeyDown = (e) => {
+    if (e.key !== 'Enter' || e.defaultPrevented) return;
+    const target = e.target;
+    if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+    if (
+      target.id === 'sl-party-search' ||
+      target.id === 'sl-broker-search' ||
+      target.id === 'sl-item-search'
+    ) {
+      return;
+    }
+    e.preventDefault();
+    focusNextSlField(target.id);
+  };
+
+  const isDesktopView = viewMode === 'desktop';
 
   useEffect(() => {
     const d = formData.saleChartDrilldown;
@@ -516,423 +566,434 @@ export default function Slide8({ apiBase, formData, onPrev, onReset }) {
   }
 
   return (
-    <div
-      className="slide slide-8"
-      style={{ width: '100%', maxWidth: '100%', minWidth: 0, flex: '1 1 auto', alignSelf: 'stretch' }}
+    <SaleListFormShell
+      className="fas-tb-host--form"
+      footer={
+        isDesktopView ? (
+          <button
+            type="button"
+            className="fas-btn fas-btn-primary fas-tb-run-bottom"
+            disabled={loading}
+            onClick={() => void handleSubmit()}
+          >
+            {loading ? 'Loading…' : '▶ Run'}
+          </button>
+        ) : null
+      }
+      header={
+        <FasReportHeader
+          title="Sale bill list"
+          onBack={onPrev}
+          rightSlot={
+            isDesktopView ? (
+              <ReportHelpButton reportId="sale-list" />
+            ) : (
+              <button
+                type="button"
+                className="fas-report-header__run"
+                disabled={loading}
+                onClick={() => void handleSubmit()}
+              >
+                {loading ? 'Loading…' : '▶ Run'}
+              </button>
+            )
+          }
+        />
+      }
     >
-      <h2>Sale bill list</h2>
-      <SessionInfoLine formData={formData} helpReportId="sale-list">
-        <br />
-        <span className="compdet-date-hint">
-          Same as VFP9 <code>MVAR</code>: <code>SALE.TYPE</code> is a <strong>number</strong> (1–9) matching the document list; filter is{' '}
-          <code>A.TYPE = ptype</code> or <code>A.TYPE BETWEEN 1 AND 9</code> when Mixed. Dates, bill range, party, broker (
-          <code>MASTER</code> schedule ≈ 11.20), item, <code>PLANT</code>, marka, B type. Item is <code>LEFT JOIN</code>. Row click maps
-          numeric type to SL / CH / SE / CN / RC for print where supported.
-        </span>
-      </SessionInfoLine>
+      <form
+        id="sl-params-form"
+        onSubmit={handleSubmit}
+        onKeyDown={handleFormKeyDown}
+        className="fas-tb-form-shell fas-slb-form-shell"
+      >
+        <TrialBalanceSessionCard compact formData={formData} helpReportId="sale-list" />
 
-      {lookupError ? (
-        <div className="form-api-error" role="alert">
-          <strong>Could not load help lists.</strong> {lookupError}
-        </div>
-      ) : null}
-
-      <form onSubmit={handleSubmit} className="report-form">
-        <div className="button-group button-group--form-top">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? '⏳ Loading…' : 'Run'}
-          </button>
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="sl-ptype">Document list (VFP PTYPE)</label>
-          <select
-            id="sl-ptype"
-            className="form-input"
-            value={salePtype}
-            onChange={(e) => setSalePtype(e.target.value)}
-          >
-            {SALE_LIST_PTYPE_OPTIONS.map((o) => (
-              <option key={o.value || 'legacy'} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="sl-start">Starting date</label>
-          <input
-            id="sl-start"
-            type="date"
-            lang="en-GB"
-            className="form-input"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
-        </div>
-        <div className="form-group">
-          <label htmlFor="sl-end">Ending date</label>
-          <input
-            id="sl-end"
-            type="date"
-            lang="en-GB"
-            className="form-input"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-          />
-        </div>
-
-        <div className="form-row-broker">
-          <div className="form-group">
-            <label htmlFor="sl-bill-start">Starting bill no (optional)</label>
-            <input
-              id="sl-bill-start"
-              type="text"
-              inputMode="numeric"
-              className="form-input"
-              autoComplete="off"
-              value={billNoStart}
-              onChange={(e) => setBillNoStart(e.target.value)}
-              placeholder="e.g. 1"
-            />
+        {lookupError ? (
+          <div className="form-api-error fas-slb-form__lookup-error" role="alert">
+            <strong>Lookups:</strong> {lookupError}
           </div>
-          <div className="form-group">
-            <label htmlFor="sl-bill-end">Ending bill no (optional)</label>
-            <input
-              id="sl-bill-end"
-              type="text"
-              inputMode="numeric"
-              className="form-input"
-              autoComplete="off"
-              value={billNoEnd}
-              onChange={(e) => setBillNoEnd(e.target.value)}
-              placeholder="e.g. 999999"
-            />
+        ) : null}
+
+        <div className="fas-slb-form__grid">
+          <div className="fas-field-group fas-slb-form__span-full">
+            <div className="fas-field-label">Document list (PTYPE)</div>
+            <div className="fas-field-input fas-select-wrap">
+              <select id="sl-ptype" value={salePtype} onChange={(e) => setSalePtype(e.target.value)}>
+                {SALE_LIST_PTYPE_OPTIONS.map((o) => (
+                  <option key={o.value || 'legacy'} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="fas-field-group">
+            <div className="fas-field-label">From date</div>
+            <div className="fas-field-input fas-tb-date-field">
+              <span className="fas-field-icon" aria-hidden="true">
+                📅
+              </span>
+              <input
+                id="sl-start"
+                type="date"
+                lang="en-GB"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+          <div className="fas-field-group">
+            <div className="fas-field-label">To date</div>
+            <div className="fas-field-input fas-tb-date-field">
+              <span className="fas-field-icon" aria-hidden="true">
+                📅
+              </span>
+              <input
+                id="sl-end"
+                type="date"
+                lang="en-GB"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="fas-field-group">
+            <div className="fas-field-label">Start bill no</div>
+            <div className="fas-field-input">
+              <input
+                id="sl-bill-start"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={billNoStart}
+                onChange={(e) => setBillNoStart(e.target.value)}
+                placeholder="Optional"
+              />
+            </div>
+          </div>
+          <div className="fas-field-group">
+            <div className="fas-field-label">End bill no</div>
+            <div className="fas-field-input">
+              <input
+                id="sl-bill-end"
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                value={billNoEnd}
+                onChange={(e) => setBillNoEnd(e.target.value)}
+                placeholder="Optional"
+              />
+            </div>
+          </div>
+
+          <div className="fas-field-group">
+            <div className="fas-field-label">Godown / plant</div>
+            <div className="fas-field-input fas-select-wrap">
+              <select id="sl-plant" value={selectedPlant} onChange={(e) => setSelectedPlant(e.target.value)}>
+                <option value="">All plants</option>
+                {plants.map((p) => {
+                  const code = String(p.PLANT_CODE ?? p.plant_code ?? '').trim();
+                  const name = String(p.PLANT_NAME ?? p.plant_name ?? '').trim();
+                  return (
+                    <option key={code || name} value={code}>
+                      {name ? `${name} (${code})` : code || '—'}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          </div>
+          <div className="fas-field-group">
+            <div className="fas-field-label">Marka</div>
+            <div className="fas-field-input">
+              <input
+                id="sl-marka"
+                type="text"
+                list="sl-marka-datalist"
+                autoComplete="off"
+                value={markaInput}
+                onChange={(e) => setMarkaInput(e.target.value)}
+                placeholder="Optional"
+              />
+              <datalist id="sl-marka-datalist">
+                {markas.map((r, i) => {
+                  const m = String(r.MARKA ?? r.marka ?? '').trim();
+                  return m ? <option key={`${m}-${i}`} value={m} /> : null;
+                })}
+              </datalist>
+            </div>
+          </div>
+
+          <div className="fas-field-group">
+            <div className="fas-field-label">B type</div>
+            <div className="fas-field-input">
+              <input
+                id="sl-btype"
+                type="text"
+                list="sl-btype-datalist"
+                autoComplete="off"
+                value={bTypeInput}
+                onChange={(e) => setBTypeInput(e.target.value)}
+                placeholder="Optional"
+              />
+              <datalist id="sl-btype-datalist">
+                {bTypes.map((r, i) => {
+                  const t = String(r.B_TYPE ?? r.b_type ?? '').trim();
+                  return t ? <option key={`${t}-${i}`} value={t} /> : null;
+                })}
+              </datalist>
+            </div>
+          </div>
+
+          <div className="fas-field-group fas-slb-form__search">
+            <div className="fas-field-label">Party (MCODE)</div>
+            <div className="fas-field-input">
+              <input
+                id="sl-party-search"
+                type="search"
+                autoComplete="off"
+                placeholder="Code, name, city…"
+                value={partySearch}
+                onChange={(e) => setPartySearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (selectedMcode) return;
+                  const max = Math.max(0, filteredParties.length - 1);
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (filteredParties.length === 0) return;
+                    setPartyHi((h) => Math.min(max, h + 1));
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setPartyHi((h) => Math.max(0, h - 1));
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const r = filteredParties[safePartyHi];
+                    if (r) {
+                      setSelectedMcode(String(r.CODE ?? r.code ?? '').trim());
+                      setPartySearch('');
+                    }
+                    focusNextSlField('sl-party-search');
+                  }
+                }}
+              />
+            </div>
+            {selectedMcode ? (
+              <p className="account-selected-hint">
+                <strong>{selectedPartyRow?.NAME ?? '—'}</strong> (<code>{selectedMcode}</code>)
+                <button
+                  type="button"
+                  className="btn-text-clear"
+                  onClick={() => {
+                    setSelectedMcode('');
+                    setPartySearch('');
+                  }}
+                >
+                  Clear
+                </button>
+              </p>
+            ) : partySearch.trim() ? (
+              <div className="account-search-results party-search-results" role="listbox">
+                {filteredParties.length === 0 ? (
+                  <div className="account-search-empty">{SEARCH_NO_MATCH}</div>
+                ) : (
+                  filteredParties.map((row, index) => {
+                    const code = row.CODE ?? row.code;
+                    const rowHi = safePartyHi === index;
+                    return (
+                      <button
+                        key={String(code)}
+                        type="button"
+                        role="option"
+                        className={`account-search-row party-search-row${rowHi ? ' is-highlight' : ''}`}
+                        onMouseEnter={() => setPartyHi(index)}
+                        onClick={() => {
+                          setSelectedMcode(String(code).trim());
+                          setPartySearch('');
+                        }}
+                      >
+                        <span className="account-search-code">{highlightMatch(code, partySearch)}</span>
+                        <span className="account-search-name">{highlightMatch(row.NAME ?? row.name, partySearch)}</span>
+                        <span className="account-search-city">{row.CITY ?? row.city ?? '—'}</span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="fas-field-group fas-slb-form__search">
+            <div className="fas-field-label">Broker (B_CODE)</div>
+            <div className="fas-field-input">
+              <input
+                id="sl-broker-search"
+                type="search"
+                autoComplete="off"
+                placeholder="Code, name, city…"
+                value={brokerSearch}
+                onChange={(e) => setBrokerSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (selectedBk) return;
+                  const max = Math.max(0, filteredBrokers.length - 1);
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (filteredBrokers.length === 0) return;
+                    setBrokerHi((h) => Math.min(max, h + 1));
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setBrokerHi((h) => Math.max(0, h - 1));
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const r = filteredBrokers[safeBrokerHi];
+                    if (r) {
+                      setSelectedBk(String(r.CODE ?? r.code ?? '').trim());
+                      setBrokerSearch('');
+                    }
+                    focusNextSlField('sl-broker-search');
+                  }
+                }}
+              />
+            </div>
+            {selectedBk ? (
+              <p className="account-selected-hint">
+                <strong>{selectedBrokerRow?.NAME ?? '—'}</strong> (<code>{selectedBk}</code>)
+                <button
+                  type="button"
+                  className="btn-text-clear"
+                  onClick={() => {
+                    setSelectedBk('');
+                    setBrokerSearch('');
+                  }}
+                >
+                  Clear
+                </button>
+              </p>
+            ) : brokerSearch.trim() ? (
+              <div className="account-search-results party-search-results" role="listbox">
+                {filteredBrokers.length === 0 ? (
+                  <div className="account-search-empty">{SEARCH_NO_MATCH}</div>
+                ) : (
+                  filteredBrokers.map((row, index) => {
+                    const code = row.CODE ?? row.code;
+                    const rowHi = safeBrokerHi === index;
+                    return (
+                      <button
+                        key={String(code)}
+                        type="button"
+                        role="option"
+                        className={`account-search-row party-search-row${rowHi ? ' is-highlight' : ''}`}
+                        onMouseEnter={() => setBrokerHi(index)}
+                        onClick={() => {
+                          setSelectedBk(String(code).trim());
+                          setBrokerSearch('');
+                        }}
+                      >
+                        <span className="account-search-code">{highlightMatch(code, brokerSearch)}</span>
+                        <span className="account-search-name">{highlightMatch(row.NAME ?? row.name, brokerSearch)}</span>
+                        <span className="account-search-city">{row.CITY ?? row.city ?? '—'}</span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="fas-field-group fas-slb-form__span-full fas-slb-form__search">
+            <div className="fas-field-label">Item (ITEM_CODE)</div>
+            <div className="fas-field-input">
+              <input
+                id="sl-item-search"
+                type="search"
+                autoComplete="off"
+                placeholder="Item code or name…"
+                value={itemSearch}
+                onChange={(e) => setItemSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (selectedItem) return;
+                  const max = Math.max(0, filteredItems.length - 1);
+                  if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    if (filteredItems.length === 0) return;
+                    setItemHi((h) => Math.min(max, h + 1));
+                  } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    setItemHi((h) => Math.max(0, h - 1));
+                  } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const r = filteredItems[safeItemHi];
+                    if (r) {
+                      setSelectedItem(String(r.ITEM_CODE ?? r.item_code ?? '').trim());
+                      setItemSearch('');
+                    }
+                  }
+                }}
+              />
+            </div>
+            {selectedItem ? (
+              <p className="account-selected-hint">
+                <strong>{selectedItemRow?.ITEM_NAME ?? selectedItemRow?.item_name ?? '—'}</strong> (
+                <code>{selectedItem}</code>)
+                <button
+                  type="button"
+                  className="btn-text-clear"
+                  onClick={() => {
+                    setSelectedItem('');
+                    setItemSearch('');
+                  }}
+                >
+                  Clear
+                </button>
+              </p>
+            ) : itemSearch.trim() ? (
+              <div className="account-search-results broker-search-results" role="listbox">
+                {filteredItems.length === 0 ? (
+                  <div className="account-search-empty">{SEARCH_NO_MATCH}</div>
+                ) : (
+                  filteredItems.map((row, index) => {
+                    const code = row.ITEM_CODE ?? row.item_code;
+                    const rowHi = safeItemHi === index;
+                    return (
+                      <button
+                        key={String(code)}
+                        type="button"
+                        role="option"
+                        className={`account-search-row broker-search-row${rowHi ? ' is-highlight' : ''}`}
+                        onMouseEnter={() => setItemHi(index)}
+                        onClick={() => {
+                          setSelectedItem(String(code).trim());
+                          setItemSearch('');
+                        }}
+                      >
+                        <span className="account-search-code">{highlightMatch(code, itemSearch)}</span>
+                        <span className="account-search-name">
+                          {highlightMatch(row.ITEM_NAME ?? row.item_name, itemSearch)}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            ) : null}
           </div>
         </div>
 
-        {/* Party MCODE */}
-        <div className="form-group account-search-group">
-          <label htmlFor="sl-party-search">Specific party (MCODE) — optional</label>
-          <input
-            id="sl-party-search"
-            type="search"
-            className="form-input"
-            autoComplete="off"
-            placeholder="Search party name, city, or code…"
-            value={partySearch}
-            onChange={(e) => setPartySearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (selectedMcode) return;
-              const max = Math.max(0, filteredParties.length - 1);
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                if (filteredParties.length === 0) return;
-                setPartyHi((h) => Math.min(max, h + 1));
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                setPartyHi((h) => Math.max(0, h - 1));
-              } else if (e.key === 'Enter') {
-                const r = filteredParties[safePartyHi];
-                if (r) {
-                  e.preventDefault();
-                  setSelectedMcode(String(r.CODE ?? r.code ?? '').trim());
-                  setPartySearch('');
-                }
-              }
-            }}
-          />
-          {selectedMcode ? (
-            <p className="account-selected-hint">
-              Selected: <strong>{selectedPartyRow?.NAME ?? '—'}</strong> (<code>{selectedMcode}</code>)
-              <button
-                type="button"
-                className="btn-text-clear"
-                onClick={() => {
-                  setSelectedMcode('');
-                  setPartySearch('');
-                }}
-              >
-                Clear
-              </button>
-            </p>
-          ) : partySearch.trim() ? (
-            <div className="account-search-results party-search-results" role="listbox">
-              <div className="account-search-header party-search-header" aria-hidden="true">
-                <span>Code</span>
-                <span>Name</span>
-                <span>City</span>
-              </div>
-              {filteredParties.length === 0 ? (
-                <div className="account-search-empty">{SEARCH_NO_MATCH}</div>
-              ) : (
-                filteredParties.map((row, index) => {
-                  const code = row.CODE ?? row.code;
-                  const rowHi = safePartyHi === index;
-                  return (
-                    <button
-                      key={String(code)}
-                      type="button"
-                      role="option"
-                      className={`account-search-row party-search-row${rowHi ? ' is-highlight' : ''}`}
-                      onMouseEnter={() => setPartyHi(index)}
-                      onClick={() => {
-                        setSelectedMcode(String(code).trim());
-                        setPartySearch('');
-                      }}
-                    >
-                      <span className="account-search-code">{highlightMatch(code, partySearch)}</span>
-                      <span className="account-search-name">{highlightMatch(row.NAME ?? row.name, partySearch)}</span>
-                      <span className="account-search-city">{row.CITY ?? row.city ?? '—'}</span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          ) : (
-            <p className="sale-bill-section__hint dc-party-search-hint">{SEARCH_TYPE_HINT}</p>
-          )}
-        </div>
-
-        {/* Broker */}
-        <div className="form-group account-search-group">
-          <label htmlFor="sl-broker-search">Specific broker (SALE.B_CODE); list = MASTER schedule ≈ 11.20 — optional</label>
-          <input
-            id="sl-broker-search"
-            type="search"
-            className="form-input"
-            autoComplete="off"
-            placeholder="Search broker…"
-            value={brokerSearch}
-            onChange={(e) => setBrokerSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (selectedBk) return;
-              const max = Math.max(0, filteredBrokers.length - 1);
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                if (filteredBrokers.length === 0) return;
-                setBrokerHi((h) => Math.min(max, h + 1));
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                setBrokerHi((h) => Math.max(0, h - 1));
-              } else if (e.key === 'Enter') {
-                const r = filteredBrokers[safeBrokerHi];
-                if (r) {
-                  e.preventDefault();
-                  setSelectedBk(String(r.CODE ?? r.code ?? '').trim());
-                  setBrokerSearch('');
-                }
-              }
-            }}
-          />
-          {selectedBk ? (
-            <p className="account-selected-hint">
-              Selected: <strong>{selectedBrokerRow?.NAME ?? '—'}</strong> (<code>{selectedBk}</code>)
-              <button
-                type="button"
-                className="btn-text-clear"
-                onClick={() => {
-                  setSelectedBk('');
-                  setBrokerSearch('');
-                }}
-              >
-                Clear
-              </button>
-            </p>
-          ) : brokerSearch.trim() ? (
-            <div className="account-search-results party-search-results" role="listbox">
-              <div className="account-search-header party-search-header" aria-hidden="true">
-                <span>Code</span>
-                <span>Name</span>
-                <span>City</span>
-              </div>
-              {filteredBrokers.length === 0 ? (
-                <div className="account-search-empty">{SEARCH_NO_MATCH}</div>
-              ) : (
-                filteredBrokers.map((row, index) => {
-                  const code = row.CODE ?? row.code;
-                  const rowHi = safeBrokerHi === index;
-                  return (
-                    <button
-                      key={String(code)}
-                      type="button"
-                      className={`account-search-row party-search-row${rowHi ? ' is-highlight' : ''}`}
-                      onMouseEnter={() => setBrokerHi(index)}
-                      onClick={() => {
-                        setSelectedBk(String(code).trim());
-                        setBrokerSearch('');
-                      }}
-                    >
-                      <span className="account-search-code">{highlightMatch(code, brokerSearch)}</span>
-                      <span className="account-search-name">{highlightMatch(row.NAME ?? row.name, brokerSearch)}</span>
-                      <span className="account-search-city">{row.CITY ?? row.city ?? '—'}</span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          ) : (
-            <p className="sale-bill-section__hint dc-party-search-hint">{SEARCH_TYPE_HINT}</p>
-          )}
-        </div>
-
-        {/* Item */}
-        <div className="form-group account-search-group">
-          <label htmlFor="sl-item-search">Specific item (ITEM_CODE) — optional</label>
-          <input
-            id="sl-item-search"
-            type="search"
-            className="form-input"
-            autoComplete="off"
-            placeholder="Search item name or code…"
-            value={itemSearch}
-            onChange={(e) => setItemSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (selectedItem) return;
-              const max = Math.max(0, filteredItems.length - 1);
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                if (filteredItems.length === 0) return;
-                setItemHi((h) => Math.min(max, h + 1));
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                setItemHi((h) => Math.max(0, h - 1));
-              } else if (e.key === 'Enter') {
-                const r = filteredItems[safeItemHi];
-                if (r) {
-                  e.preventDefault();
-                  setSelectedItem(String(r.ITEM_CODE ?? r.item_code ?? '').trim());
-                  setItemSearch('');
-                }
-              }
-            }}
-          />
-          {selectedItem ? (
-            <p className="account-selected-hint">
-              Selected: <strong>{selectedItemRow?.ITEM_NAME ?? selectedItemRow?.item_name ?? '—'}</strong> (
-              <code>{selectedItem}</code>)
-              <button
-                type="button"
-                className="btn-text-clear"
-                onClick={() => {
-                  setSelectedItem('');
-                  setItemSearch('');
-                }}
-              >
-                Clear
-              </button>
-            </p>
-          ) : itemSearch.trim() ? (
-            <div className="account-search-results broker-search-results" role="listbox">
-              <div className="account-search-header broker-search-header" aria-hidden="true">
-                <span>Code</span>
-                <span>Name</span>
-              </div>
-              {filteredItems.length === 0 ? (
-                <div className="account-search-empty">{SEARCH_NO_MATCH}</div>
-              ) : (
-                filteredItems.map((row, index) => {
-                  const code = row.ITEM_CODE ?? row.item_code;
-                  const rowHi = safeItemHi === index;
-                  return (
-                    <button
-                      key={String(code)}
-                      type="button"
-                      className={`account-search-row broker-search-row${rowHi ? ' is-highlight' : ''}`}
-                      onMouseEnter={() => setItemHi(index)}
-                      onClick={() => {
-                        setSelectedItem(String(code).trim());
-                        setItemSearch('');
-                      }}
-                    >
-                      <span className="account-search-code">{highlightMatch(code, itemSearch)}</span>
-                      <span className="account-search-name">
-                        {highlightMatch(row.ITEM_NAME ?? row.item_name, itemSearch)}
-                      </span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          ) : (
-            <p className="sale-bill-section__hint dc-party-search-hint">{SEARCH_ITEM_TYPE_HINT}</p>
-          )}
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="sl-plant">Specific godown / plant (PLANT_CODE) — optional</label>
-          <select
-            id="sl-plant"
-            className="form-input"
-            value={selectedPlant}
-            onChange={(e) => setSelectedPlant(e.target.value)}
-          >
-            <option value="">All plants</option>
-            {plants.map((p) => {
-              const code = String(p.PLANT_CODE ?? p.plant_code ?? '').trim();
-              const name = String(p.PLANT_NAME ?? p.plant_name ?? '').trim();
-              return (
-                <option key={code || name} value={code}>
-                  {name ? `${name} (${code})` : code || '—'}
-                </option>
-              );
-            })}
-          </select>
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="sl-marka">Specific marka — optional</label>
-          <input
-            id="sl-marka"
-            type="text"
-            className="form-input"
-            list="sl-marka-datalist"
-            autoComplete="off"
-            value={markaInput}
-            onChange={(e) => setMarkaInput(e.target.value)}
-            placeholder="Type or pick from list"
-          />
-          <datalist id="sl-marka-datalist">
-            {markas.map((r, i) => {
-              const m = String(r.MARKA ?? r.marka ?? '').trim();
-              return m ? <option key={`${m}-${i}`} value={m} /> : null;
-            })}
-          </datalist>
-        </div>
-
-        <div className="form-group">
-          <label htmlFor="sl-btype">Specific B type — optional</label>
-          <input
-            id="sl-btype"
-            type="text"
-            className="form-input"
-            list="sl-btype-datalist"
-            autoComplete="off"
-            value={bTypeInput}
-            onChange={(e) => setBTypeInput(e.target.value)}
-            placeholder="Type or pick from list"
-          />
-          <datalist id="sl-btype-datalist">
-            {bTypes.map((r, i) => {
-              const t = String(r.B_TYPE ?? r.b_type ?? '').trim();
-              return t ? <option key={`${t}-${i}`} value={t} /> : null;
-            })}
-          </datalist>
-        </div>
-
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? '⏳ Loading…' : 'Run'}
-          </button>
-        </div>
+        {!isDesktopView ? (
+          <div className="button-group">
+            <button type="button" className="btn btn-secondary" onClick={onPrev}>
+              ← Back
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              {loading ? 'Loading…' : 'Run'}
+            </button>
+          </div>
+        ) : null}
       </form>
-    </div>
+    </SaleListFormShell>
   );
 }

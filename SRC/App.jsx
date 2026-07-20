@@ -52,11 +52,13 @@ import { getWindalDocumentTitle } from './utils/windalBrand';
 import './saleEntryDesktop.css';
 import './purchaseBillEntry.css';
 import './styles/saleListScreen.css';
+import './styles/saleListForm.css';
 import './styles/ledgerFullBleed.css';
 import './styles/ledgerMobile.css';
 import './styles/trialBalanceMobile.css';
 import './styles/trialBalanceDesktop.css';
 import './styles/ledgerDesktop.css';
+import './styles/saleBillPrinting.css';
 
 // Local: Vite dev uses '' so /api/* is proxied to port 5001 (see vite.config.js). Run `npm run server` in another terminal.
 // Vite preview / static file open on localhost still calls :5001 directly.
@@ -582,7 +584,7 @@ function App() {
     else if (reportType === 'bill-ledger' || reportType === 'customer-ledger' || reportType === 'supplier-ledger') setCurrentSlide(6);
     else if (reportType === 'broker-os') setCurrentSlide(7);
     else if (reportType === 'sale-list') setCurrentSlide(8);
-    else if (reportType === 'stock-sum') setCurrentSlide(9);
+    else if (reportType === 'stock-sum' || reportType === 'stock-register') setCurrentSlide(9);
     else if (reportType === 'purchase-list') setCurrentSlide(11);
     else if (reportType === 'ageing') setCurrentSlide(12);
     else if (reportType === 'sale-bill-printing') setCurrentSlide(13);
@@ -761,6 +763,7 @@ function App() {
         },
         { phrases: ['open sale bill printing', 'sale bill printing', 'open sale bill'], reportType: 'sale-bill-printing', slideNo: 13, title: 'Sale Bill Printing' },
         { phrases: ['open stock summary', 'stock summary', 'open stock sum', 'stock sum'], reportType: 'stock-sum', slideNo: 9, title: 'Stock Summary' },
+        { phrases: ['open stock register', 'stock register'], reportType: 'stock-register', slideNo: 9, title: 'Stock Register' },
         { phrases: ['open ageing report', 'ageing report', 'aging report', 'open aging report'], reportType: 'ageing', slideNo: 12, title: 'Ageing Report' },
         { phrases: ['open purchase list', 'purchase list'], reportType: 'purchase-list', slideNo: 11, title: 'Purchase List' },
         {
@@ -1105,6 +1108,7 @@ function App() {
           <Slide30TrialBalanceSummary
             apiBase={API_BASE}
             formData={formData}
+            viewMode={viewMode}
             onPrev={() => setCurrentSlide(3)}
             onReset={handleReset}
           />
@@ -1113,6 +1117,7 @@ function App() {
           <Slide31TrialDateWise
             apiBase={API_BASE}
             formData={formData}
+            viewMode={viewMode}
             onPrev={() => setCurrentSlide(3)}
             onReset={handleReset}
           />
@@ -1127,10 +1132,16 @@ function App() {
           <Slide7 apiBase={API_BASE} formData={formData} onPrev={() => setCurrentSlide(3)} onReset={handleReset} />
         )}
         {currentSlide === 8 && (
-          <Slide8 apiBase={API_BASE} formData={formData} onPrev={() => setCurrentSlide(3)} onReset={handleReset} />
+          <Slide8 apiBase={API_BASE} formData={formData} viewMode={viewMode} onPrev={() => setCurrentSlide(3)} onReset={handleReset} />
         )}
         {currentSlide === 9 && (
-          <Slide9 apiBase={API_BASE} formData={formData} onPrev={() => setCurrentSlide(3)} onReset={handleReset} />
+          <Slide9
+            apiBase={API_BASE}
+            formData={formData}
+            reportMode={String(formData?.reportType ?? '').toLowerCase() === 'stock-register' ? 'register' : 'summary'}
+            onPrev={() => setCurrentSlide(3)}
+            onReset={handleReset}
+          />
         )}
         {currentSlide === 11 && (
           <Slide11 apiBase={API_BASE} formData={formData} onPrev={() => setCurrentSlide(3)} onReset={handleReset} />
@@ -1139,7 +1150,7 @@ function App() {
           <Slide12 apiBase={API_BASE} formData={formData} onPrev={() => setCurrentSlide(3)} onReset={handleReset} />
         )}
         {currentSlide === 13 && (
-          <Slide13 apiBase={API_BASE} formData={formData} onPrev={() => setCurrentSlide(3)} onReset={handleReset} />
+          <Slide13 apiBase={API_BASE} formData={formData} viewMode={viewMode} onPrev={() => setCurrentSlide(3)} onReset={handleReset} />
         )}
         {currentSlide === 14 && (
           <Slide14 apiBase={API_BASE} formData={formData} onPrev={() => setCurrentSlide(3)} onReset={handleReset} />

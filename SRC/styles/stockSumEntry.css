@@ -1,0 +1,175 @@
+/* Stock Sum / Stock Register entry — compact centered card (beats fas-flow full-bleed) */
+
+.app-main:has(> .slide-9.slide-9--form),
+.app--desktop .app-main:has(> .slide-9.slide-9--form),
+.app--fas-flow .app-main:has(> .slide-9.slide-9--form),
+.app--desktop.app--fas-flow .app-main:has(> .slide-9.slide-9--form) {
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 10px !important;
+  overflow: hidden !important;
+  background: linear-gradient(160deg, #e8eef8 0%, #eef2f7 45%, #f4f6fb 100%) !important;
+}
+
+.app-main > .slide.slide-9.slide-9--form,
+.app--fas-flow .app-main > .slide.slide-9.slide-9--form,
+.app--desktop .app-main > .slide.slide-9.slide-9--form,
+.app--desktop.app--fas-flow .app-main > .slide.slide-9.slide-9--form {
+  flex: 0 0 auto !important;
+  align-self: center !important;
+  width: min(420px, calc(100vw - 20px)) !important;
+  max-width: 420px !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  margin: 0 auto !important;
+  padding: 8px 12px 10px !important;
+  border-radius: 12px !important;
+  box-shadow:
+    0 14px 36px rgba(15, 30, 60, 0.14),
+    0 0 0 1px rgba(15, 30, 60, 0.06) !important;
+  background: #fff !important;
+  overflow: visible !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+}
+
+.slide-9.slide-9--form .slide-9-form__head {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.slide-9.slide-9--form .slide-9-form__title-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.slide-9.slide-9--form .slide-9-form__head > h2,
+.slide-9.slide-9--form .slide-9-form__title-row > h2 {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 1rem !important;
+  line-height: 1.2 !important;
+  text-align: center;
+  font-weight: 700;
+}
+
+.slide-9.slide-9--form .session-info-line {
+  margin: 0 !important;
+  padding: 3px 6px !important;
+  gap: 4px !important;
+  align-items: center !important;
+}
+
+.slide-9.slide-9--form .session-info-line__main {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.slide-9.slide-9--form .session-info-line .company-info,
+.slide-9.slide-9--form .session-info-line .app-session-line__text {
+  margin: 0 !important;
+  font-size: 0.68rem !important;
+  line-height: 1.2 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slide-9.slide-9--form .session-info-line__actions {
+  flex: 0 0 auto;
+  gap: 2px !important;
+}
+
+.slide-9.slide-9--form .session-info-line__actions .btn,
+.slide-9.slide-9--form .session-info-line__actions .toolbar-icon-btn,
+.slide-9.slide-9--form .session-info-line__actions .voice-command-btn,
+.slide-9.slide-9--form .session-info-line__actions .btn-report-help {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+}
+
+.slide-9.slide-9--form .compdet-date-hint,
+.slide-9.slide-9--form .session-info-line br {
+  display: none !important;
+}
+
+.slide-9.slide-9--form .report-form--stock-sum {
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.slide-9.slide-9--form .slide-9-form__grid {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 4px 8px !important;
+  align-items: end;
+}
+
+.slide-9.slide-9--form .slide-9-form__span2 {
+  grid-column: 1 / -1 !important;
+}
+
+/* Force date pair + cat/R-F pair onto one row even if a parent sets single-column */
+.slide-9.slide-9--form .report-form--stock-sum .form-group {
+  margin: 0 !important;
+  margin-bottom: 0 !important;
+  min-width: 0;
+}
+
+.slide-9.slide-9--form .report-form--stock-sum .form-group label {
+  display: block;
+  margin: 0 0 1px !important;
+  font-size: 0.7rem !important;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #475569;
+}
+
+.slide-9.slide-9--form .report-form--stock-sum .form-input,
+.slide-9.slide-9--form .report-form--stock-sum .form-select {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  padding: 0.25rem 0.4rem !important;
+  font-size: 0.8125rem !important;
+  line-height: 1.2 !important;
+  border-radius: 6px !important;
+  border: 1px solid #cbd5e1 !important;
+  min-height: 30px !important;
+  height: 30px !important;
+}
+
+.slide-9.slide-9--form .button-group--form-actions {
+  display: flex !important;
+  gap: 6px !important;
+  margin: 2px 0 0 !important;
+  padding: 0 !important;
+}
+
+.slide-9.slide-9--form .button-group--form-actions .btn {
+  flex: 1 1 0 !important;
+  min-height: 32px !important;
+  height: 32px !important;
+  padding: 0 0.5rem !important;
+  font-size: 0.8125rem !important;
+  border-radius: 8px !important;
+}
+
+.slide-9.slide-9--form .form-api-error {
+  margin: 0 !important;
+  padding: 3px 6px !important;
+  font-size: 0.72rem !important;
+}

@@ -7,14 +7,14 @@
   Uses the same pattern as setup-client.ps1 (ONSTART, SYSTEM, HIGHEST).
   Run from an elevated PowerShell. The task runs run-all-services.cmd in this folder.
 
-  If you already have FAS-<client>-API from setup-client.ps1, disable or delete it to
+  If you already have WinDal-<client>-API from setup-client.ps1, disable or delete it to
   avoid running two API servers.
 
 .PARAMETER AppRoot
   Folder containing run-all-services.cmd and connection.config.json. Default: this script's directory.
 
 .PARAMETER TaskName
-  Scheduled task name. Default: FAS-<clientName>-AllServices from connection.config.json.
+  Scheduled task name. Default: WinDal-<clientName>-AllServices from connection.config.json.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\setup-scheduled-task-all-services.ps1
@@ -53,7 +53,7 @@ if ([string]::IsNullOrWhiteSpace($TaskName)) {
     if ([string]::IsNullOrWhiteSpace($client)) {
         throw "connection.config.json has no clientName or defaultClientKey; pass -TaskName explicitly."
     }
-    $TaskName = "FAS-$client-AllServices"
+    $TaskName = "WinDal-$client-AllServices"
 }
 
 $taskRun = "cmd.exe /c `"$launcher`""

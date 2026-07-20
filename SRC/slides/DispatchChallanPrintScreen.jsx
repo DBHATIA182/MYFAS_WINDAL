@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { buildReportHtml, generatePDF, sharePdfWithWhatsApp } from '../utils/pdfgenerator';
-import { downloadExcelRows } from '../utils/excelExport';
 import { toInputDateString, toOracleDate, toDisplayDate } from '../utils/dateFormat';
 import { DcActionBar } from '../components/DispatchChallanActionBar';
 import { printHtmlDocument } from '../utils/openPrintPreviewWindow';
@@ -60,10 +59,17 @@ function buildDispatchChallanIframeDoc(bodyHtml) {
 <html>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=820, initial-scale=0.48, minimum-scale=0.35, maximum-scale=2, user-scalable=yes" />
     <style>
-      html, body { margin: 0; padding: 0; background: #fff; }
-      body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        background: #e2e8f0;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-x pan-y pinch-zoom;
+      }
+      body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; min-width: 820px; }
     </style>
   </head>
   <body>${bodyHtml}</body>
@@ -96,17 +102,7 @@ export default function DispatchChallanPrintScreen({
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
   const [ran, setRan] = useState(false);
-  const [mobilePdfPreview, setMobilePdfPreview] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth <= 768 : false
-  );
-  const [previewModalOpen, setPreviewModalOpen] = useState(false);
   const previewFrameRef = useRef(null);
-
-  useEffect(() => {
-    const onResize = () => setMobilePdfPreview(window.innerWidth <= 768);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
 
   const challans = useMemo(() => groupDispatchPrintRows(rawRows), [rawRows]);
 
@@ -147,31 +143,6 @@ export default function DispatchChallanPrintScreen({
     if (!previewBodyHtml) return '';
     return buildDispatchChallanIframeDoc(previewBodyHtml);
   }, [previewBodyHtml]);
-
-  const excelRows = useMemo(
-    () =>
-      rawRows.map((r) => ({
-        ChType: r.CH_TYPE ?? r.ch_type,
-        ChNo: r.R_NO ?? r.r_no,
-        ChDate: toDisplayDate(toInputDateString(r.R_DATE ?? r.r_date)),
-        Party: r.NAME ?? r.name,
-        Trn: r.TRN_NO ?? r.trn_no,
-        Item: r.ITEM_CODE ?? r.item_code,
-        ItemName: r.ITEM_NAME ?? r.item_name,
-        Marka: r.MARKA ?? r.marka,
-        HSN: r.HSN_CODE ?? r.hsn_code,
-        Unit: r.STATUS ?? r.status,
-        Qty: r.QNTY ?? r.qnty,
-        Weight: r.WEIGHT ?? r.weight,
-        Rate: r.RATE ?? r.rate,
-        Amount: r.AMOUNT ?? r.amount,
-        Remarks: r.REMARKS ?? r.remarks,
-        TruckNo: r.TRUCK_NO ?? r.truck_no,
-        Tpt: r.TPT ?? r.tpt,
-        GRNo: r.GR_NO ?? r.gr_no,
-      })),
-    [rawRows]
-  );
 
   useEffect(() => {
     let cancelled = false;
@@ -222,23 +193,11 @@ export default function DispatchChallanPrintScreen({
     }
   }, [apiBase, compCode, compUid, sDate, eDate, sNo, eNo, chType]);
 
-  useEffect(() => {
-    if (mobilePdfPreview && ran && challans.length > 0) {
-      setPreviewModalOpen(true);
-    }
-    if (!ran) {
-      setPreviewModalOpen(false);
-    }
-  }, [mobilePdfPreview, ran, challans.length]);
-
   const backToRange = () => {
     setRan(false);
     setRawRows([]);
     setErr('');
-    setPreviewModalOpen(false);
   };
-
-  const closePreviewModal = () => setPreviewModalOpen(false);
 
   const handlePdf = useCallback(() => {
     generatePDF('dispatch-challan-print', pdfData, pdfMeta).catch((e) => alert(e?.message || String(e)));
@@ -257,10 +216,13 @@ export default function DispatchChallanPrintScreen({
   const hasChallans = challans.length > 0;
   const previewReady = !!previewIframeHtml;
 
-  const printActionButtons = (
+  const previewActionButtons = (
     <>
+      <button type="button" className="btn btn-secondary" onClick={backToRange}>
+        ← Change range
+      </button>
       <button type="button" className="btn btn-secondary" onClick={onClose}>
-        ← Back
+        Entry
       </button>
       <button type="button" className="btn btn-secondary" disabled={!previewReady} onClick={handleBrowserPrint}>
         Print
@@ -268,83 +230,76 @@ export default function DispatchChallanPrintScreen({
       <button type="button" className="btn btn-export" disabled={!hasChallans} onClick={handlePdf}>
         Pdf
       </button>
-      <button
-        type="button"
-        className="btn btn-excel"
-        disabled={!rawRows.length}
-        onClick={() => downloadExcelRows(excelRows, 'DispatchChallanPrint', `${compName}_DispatchChallan_Print`)}
-      >
-        Excel
-      </button>
       <button type="button" className="btn btn-whatsapp" disabled={!hasChallans} onClick={handleWhatsApp}>
         WhatsApp
       </button>
     </>
   );
 
-  const previewModal =
-    previewModalOpen && mobilePdfPreview && previewReady ? (
-      <div
-        className="sale-bill-modal-backdrop sale-bill-print-backdrop dc-print-modal-backdrop"
-        role="presentation"
-        onClick={closePreviewModal}
-      >
-        <div
-          className="sale-bill-modal sale-bill-print-modal"
-          role="dialog"
-          aria-labelledby="dc-print-modal-title"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="sale-bill-modal-head no-print">
-            <h3 id="dc-print-modal-title">
-              Dispatch challan · {challans.length} · {rawRows.length} line(s)
-            </h3>
-            <div className="sale-bill-print-actions">
-              <button type="button" className="btn btn-secondary" disabled={!previewReady} onClick={handleBrowserPrint}>
-                Print
-              </button>
-              <button type="button" className="btn btn-export" disabled={!hasChallans} onClick={handlePdf}>
-                Pdf
-              </button>
-              <button
-                type="button"
-                className="btn btn-excel"
-                disabled={!rawRows.length}
-                onClick={() => downloadExcelRows(excelRows, 'DispatchChallanPrint', `${compName}_DispatchChallan_Print`)}
-              >
-                Excel
-              </button>
-              <button type="button" className="btn btn-whatsapp" disabled={!hasChallans} onClick={handleWhatsApp}>
-                WhatsApp
-              </button>
-              <button type="button" className="sale-bill-modal-close" onClick={closePreviewModal} aria-label="Close">
-                ×
-              </button>
-            </div>
+  const filterActionButtons = (
+    <>
+      <button type="button" className="btn btn-secondary" onClick={onClose}>
+        ← Back
+      </button>
+      <button type="button" className="btn btn-primary" disabled={loading} onClick={() => void runReport()}>
+        {loading ? 'Loading…' : 'Show challans'}
+      </button>
+    </>
+  );
+
+  /* Fresh preview screen after Show challans */
+  if (ran) {
+    return (
+      <div className="slide slide-22-dispatch-challan-print dc-print-screen">
+        <header className="dc-print-screen__head">
+          <h2 className="sale-bill-page__title">Dispatch challan print — preview</h2>
+        </header>
+
+        <DcActionBar position="top" label="Print actions">
+          {previewActionButtons}
+        </DcActionBar>
+
+        {err ? <p className="deploy-update-msg deploy-update-msg--err">{err}</p> : null}
+
+        <section className="sale-bill-section sale-bill-section--card dc-print-results">
+          <div className="dc-print-results__toolbar">
+            <p className="sale-bill-totals-summary">
+              {challans.length} challan(s) · {rawRows.length} line(s) · Type {chType} · Ch {sNo || '0'}–{eNo || '0'} ·{' '}
+              {toDisplayDate(sDate)} – {toDisplayDate(eDate)}
+            </p>
+            <p className="sale-bill-section__hint dc-print-swipe-hint">
+              Pinch to zoom · swipe to see full challan. Pdf / Print use full A4 layout.
+            </p>
           </div>
-          <div className="sale-bill-modal-body sale-bill-print-body">
+          {challans.length ? (
             <iframe
               ref={previewFrameRef}
-              title="Dispatch challan mobile preview"
-              className="sale-bill-mobile-pdf-preview"
+              title="Dispatch challan print preview"
+              className="dc-print-preview-frame"
               srcDoc={previewIframeHtml}
             />
-          </div>
-        </div>
-      </div>
-    ) : null;
+          ) : (
+            <p className="sale-bill-section__hint">No challans in the selected range.</p>
+          )}
+        </section>
 
+        <DcActionBar position="bottom" label="Print actions">
+          {previewActionButtons}
+        </DcActionBar>
+      </div>
+    );
+  }
+
+  /* Fresh filter / range screen */
   return (
     <div className="slide slide-22-dispatch-challan-print dc-print-screen">
       <header className="dc-print-screen__head">
         <h2 className="sale-bill-page__title">Dispatch challan print</h2>
       </header>
 
-      {!mobilePdfPreview ? (
-        <DcActionBar position="top" label="Print actions">
-          {printActionButtons}
-        </DcActionBar>
-      ) : null}
+      <DcActionBar position="top" label="Print range">
+        {filterActionButtons}
+      </DcActionBar>
 
       <section className="sale-bill-section sale-bill-section--card dc-print-filters">
         <h3 className="sale-bill-section__title">Print range</h3>
@@ -391,72 +346,19 @@ export default function DispatchChallanPrintScreen({
           <button type="button" className="btn btn-primary" disabled={loading} onClick={() => void runReport()}>
             {loading ? 'Loading…' : 'Show challans'}
           </button>
-          {ran ? (
-            <button type="button" className="btn btn-secondary" disabled={loading} onClick={backToRange}>
-              Change range
-            </button>
-          ) : null}
-          {ran && mobilePdfPreview && !previewModalOpen ? (
-            <button type="button" className="btn btn-secondary" disabled={!previewReady} onClick={() => setPreviewModalOpen(true)}>
-              View challans
-            </button>
-          ) : null}
         </div>
       </section>
 
       {err ? <p className="deploy-update-msg deploy-update-msg--err">{err}</p> : null}
-
-      {!ran && !loading ? (
+      {!loading ? (
         <p className="sale-bill-section__hint dc-print-run-hint">
-          Enter date and challan number range, then click Show challans.
+          Enter date and challan number range, then click Show challans to open the print preview.
         </p>
       ) : null}
 
-      {ran && !mobilePdfPreview ? (
-        <section className="sale-bill-section sale-bill-section--card dc-print-results">
-          <div className="dc-print-results__toolbar">
-            <p className="sale-bill-totals-summary">
-              {challans.length} challan(s) · {rawRows.length} line(s)
-            </p>
-          </div>
-          {challans.length ? (
-            <iframe
-              ref={previewFrameRef}
-              title="Dispatch challan print preview"
-              className="dc-print-preview-frame"
-              srcDoc={previewIframeHtml}
-            />
-          ) : (
-            <p className="sale-bill-section__hint">No challans in the selected range.</p>
-          )}
-        </section>
-      ) : null}
-
-      {ran && mobilePdfPreview && !previewModalOpen ? (
-        <p className="sale-bill-section__hint dc-print-mobile-hint">
-          {challans.length} challan(s) loaded. Tap <strong>View challans</strong> to open preview with Print, Pdf, and
-          WhatsApp.
-        </p>
-      ) : null}
-
-      {!mobilePdfPreview ? (
-        <DcActionBar position="bottom" label="Print actions">
-          {printActionButtons}
-        </DcActionBar>
-      ) : !previewModalOpen ? (
-        <DcActionBar position="bottom" label="Print actions">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
-            ← Back
-          </button>
-          {ran ? (
-            <button type="button" className="btn btn-primary" disabled={!previewReady} onClick={() => setPreviewModalOpen(true)}>
-              View challans
-            </button>
-          ) : null}
-        </DcActionBar>
-      ) : null}
-
-      {previewModal}
+      <DcActionBar position="bottom" label="Print range">
+        {filterActionButtons}
+      </DcActionBar>
     </div>
   );
 }

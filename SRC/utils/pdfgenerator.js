@@ -1,5 +1,6 @@
 import html2pdf from 'html2pdf.js';
 import { jsPDF } from 'jspdf';
+import { mergePdfBlobs, yieldToMain } from './mergePdfBlobs';
 import { formatLedgerDateDisplay } from './dateFormat';
 import { buildBrokerOsDisplayRows, brokerOsBCodeOf, brokerOsCrFirstFromSchedule } from './brokerOsDisplay';
 import { buildSaleListDisplayRows, saleListMeas, isSaleListCn, saleListBrokerName } from './saleListDisplay';
@@ -2654,7 +2655,7 @@ function buildStockSumLedgerReportHtml(data, metadata) {
       <style>${PDF_REPORT_STYLES}</style>
       <div class="report-topbar">
         <div class="kicker">INVENTORY</div>
-        <h1>Stock ledger</h1>
+        <h1>${escHtml(metadata.reportTitle || 'Stock ledger')}</h1>
         <div class="company">${company}</div>
         <div class="report-period">
           Date <strong>${sdt}</strong> – <strong>${edt}</strong> · Item <strong>${itemCode}</strong> ${itemName}<br />
@@ -3191,25 +3192,61 @@ const DISPATCH_CHALLAN_PRINT_STYLES = `
     }
   }
   @media screen and (max-width: 768px) {
+    .dc-pdf-pages-wrap {
+      padding: 6px !important;
+      overflow-x: auto !important;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-x pan-y;
+    }
     .dc-pdf-page {
-      width: 100% !important;
-      max-width: 100% !important;
-      padding: 10px 12px !important;
-      margin: 0 auto 12px !important;
+      /* Keep A4-like width so Qty/Weight columns do not crush/overlap */
+      width: 794px !important;
+      min-width: 794px !important;
+      max-width: none !important;
+      padding: 12px 14px !important;
+      margin: 0 auto 14px !important;
       box-sizing: border-box;
+      box-shadow: 0 1px 6px rgba(15, 23, 42, 0.12);
     }
     .dc-pdf-page-header {
-      grid-template-columns: 56px 1fr;
-      gap: 8px;
+      grid-template-columns: 72px 1fr;
+      gap: 10px;
     }
-    .dc-pdf-logo img { width: 52px; height: 52px; }
-    .dc-pdf-co-name { font-size: 16px; }
+    .dc-pdf-logo img { width: 64px; height: 64px; }
+    .dc-pdf-co-name { font-size: 17px; }
     .dc-pdf-doc-title { font-size: 14px; }
-    table.dc-pdf-grid { font-size: 11px; table-layout: fixed; width: 100%; }
-    table.dc-pdf-grid th, table.dc-pdf-grid td { padding: 4px 5px; word-break: break-word; }
-    table.dc-pdf-grid td.num { white-space: nowrap; }
-    table.dc-pdf-grid th:nth-child(2), table.dc-pdf-grid td:nth-child(2) { width: 22%; }
-    table.dc-pdf-grid th:nth-child(3), table.dc-pdf-grid td:nth-child(3) { width: 14%; }
+    .dc-pdf-grid-wrap {
+      overflow-x: visible;
+    }
+    table.dc-pdf-grid {
+      font-size: 12px;
+      table-layout: fixed;
+      width: 100%;
+      min-width: 0;
+    }
+    table.dc-pdf-grid th,
+    table.dc-pdf-grid td {
+      padding: 5px 6px;
+      word-break: normal;
+      overflow-wrap: anywhere;
+    }
+    table.dc-pdf-grid th {
+      white-space: nowrap;
+      font-size: 11px;
+    }
+    table.dc-pdf-grid td.num {
+      white-space: nowrap !important;
+      overflow: visible;
+    }
+    table.dc-pdf-grid th:nth-child(1), table.dc-pdf-grid td:nth-child(1) { width: 4%; }
+    table.dc-pdf-grid th:nth-child(2), table.dc-pdf-grid td:nth-child(2) { width: 20%; }
+    table.dc-pdf-grid th:nth-child(3), table.dc-pdf-grid td:nth-child(3) { width: 11%; }
+    table.dc-pdf-grid th:nth-child(4), table.dc-pdf-grid td:nth-child(4) { width: 9%; }
+    table.dc-pdf-grid th:nth-child(5), table.dc-pdf-grid td:nth-child(5) { width: 8%; }
+    table.dc-pdf-grid th:nth-child(6), table.dc-pdf-grid td:nth-child(6) { width: 10%; }
+    table.dc-pdf-grid th:nth-child(7), table.dc-pdf-grid td:nth-child(7) { width: 13%; }
+    table.dc-pdf-grid th:nth-child(8), table.dc-pdf-grid td:nth-child(8) { width: 11%; }
+    table.dc-pdf-grid th:nth-child(9), table.dc-pdf-grid td:nth-child(9) { width: 14%; }
   }
   @media print {
     .dc-pdf { font-size: 14px; }
@@ -3909,6 +3946,8 @@ function buildDispatchChallanListReportHtml(data, metadata) {
   const party = escHtml(metadata.partyLabel || 'All parties');
   const item = escHtml(metadata.itemLabel || 'All items');
   const marka = escHtml(metadata.markaLabel || 'All markas');
+  const plant = escHtml(metadata.plantLabel || 'All plants');
+  const plantCat = escHtml(metadata.plantCatLabel || 'All plant cats');
   const generated = escHtml(new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
 
   let tq = 0;
@@ -3932,6 +3971,8 @@ function buildDispatchChallanListReportHtml(data, metadata) {
       <td>${escHtml(String(r.ITEM_CODE ?? ''))}</td>
       <td class="col-name">${escHtml(String(r.ITEM_NAME ?? ''))}</td>
       <td>${escHtml(String(r.MARKA ?? ''))}</td>
+      <td>${escHtml(String(r.PLANT_CODE ?? ''))}</td>
+      <td>${escHtml(String(r.PLANT_CAT ?? ''))}</td>
       <td class="amount">${formatStockPdf(q, 3)}</td>
       <td>${escHtml(String(r.STATUS ?? ''))}</td>
       <td class="amount">${formatStockPdf(w, 3)}</td>
@@ -3941,7 +3982,7 @@ function buildDispatchChallanListReportHtml(data, metadata) {
   });
 
   const grand = `<tr class="report-grand-total">
-    <td colspan="9" class="lbl-total">Grand total</td>
+    <td colspan="11" class="lbl-total">Grand total</td>
     <td class="amount">${formatStockPdf(tq, 3)}</td>
     <td></td>
     <td class="amount">${formatStockPdf(tw, 3)}</td>
@@ -3955,17 +3996,19 @@ function buildDispatchChallanListReportHtml(data, metadata) {
         <h1>${company}</h1>
         <h2>Dispatch challan list</h2>
         <p>Period: ${sdt} to ${edt} · Party: ${party} · Item: ${item} · Marka: ${marka}</p>
+        <p>Plant: ${plant} · Plant cat: ${plantCat}</p>
         <p class="pdf-meta">Generated: ${generated}</p>
       </div>
       <table class="table-report dispatch-challan-list-pdf">
         <thead>
           <tr>
             <th>Tp</th><th>No</th><th>Date</th><th>Code</th><th>Party</th><th>SO</th>
-            <th>Item</th><th>Item name</th><th>Marka</th><th class="amount">Qty</th><th>St</th>
+            <th>Item</th><th>Item name</th><th>Marka</th><th>Plant</th><th>P Cat</th>
+            <th class="amount">Qty</th><th>St</th>
             <th class="amount">Weight</th><th class="amount">Rate</th><th class="amount">Amount</th>
           </tr>
         </thead>
-        <tbody>${body || '<tr><td colspan="14">(No rows)</td></tr>'}${rows.length ? grand : ''}</tbody>
+        <tbody>${body || '<tr><td colspan="16">(No rows)</td></tr>'}${rows.length ? grand : ''}</tbody>
       </table>
     </div>
   `;
@@ -6504,6 +6547,40 @@ function getPdfOptions(metadata, reportType, data) {
 /**
  * @returns {Promise<{ blob: Blob, filename: string }>}
  */
+/** Combine pre-built report HTML fragments into one PDF (e.g. multiple sale bills). */
+export async function getCombinedReportPdfBlob(reportType, htmlFragments, metadata = {}) {
+  return withPdfGenerationGuard(async () => {
+    const fragments = (htmlFragments || []).filter(Boolean);
+    if (!fragments.length) throw new Error('No report content to export.');
+    const options = getPdfOptions(metadata, reportType, null);
+    if (metadata.combinedFilename) options.filename = metadata.combinedFilename;
+    const onProgress = metadata.onProgress;
+
+    if (fragments.length === 1) {
+      const docHtml = wrapReportHtmlForPdf(fragments[0]);
+      const blob = await htmlDocumentToPdfBlob(docHtml, options);
+      return { blob, filename: options.filename };
+    }
+
+    const partBlobs = [];
+    for (let i = 0; i < fragments.length; i++) {
+      onProgress?.(i + 1, fragments.length);
+      await yieldToMain();
+      const docHtml = wrapReportHtmlForPdf(fragments[i]);
+      const blob = await htmlDocumentToPdfBlob(docHtml, options);
+      partBlobs.push(blob);
+    }
+    onProgress?.(fragments.length, fragments.length);
+    const blob = await mergePdfBlobs(partBlobs);
+    return { blob, filename: options.filename };
+  });
+}
+
+export async function downloadCombinedReportPdf(reportType, htmlFragments, metadata = {}) {
+  const { blob, filename } = await getCombinedReportPdfBlob(reportType, htmlFragments, metadata);
+  downloadBlob(blob, filename);
+}
+
 export async function getPdfBlob(reportType, data, metadata) {
   return withPdfGenerationGuard(async () => {
     const options = getPdfOptions(metadata, reportType, data);
@@ -6659,7 +6736,12 @@ export async function sharePdfWithWhatsApp(reportType, data, metadata, shareText
   let blob;
   let filename;
   try {
-    ({ blob, filename } = await getPdfBlob(reportType, data, metadata));
+    if (options.prebuiltBlob && options.prebuiltFilename) {
+      blob = options.prebuiltBlob;
+      filename = options.prebuiltFilename;
+    } else {
+      ({ blob, filename } = await getPdfBlob(reportType, data, metadata));
+    }
   } catch (err) {
     // Final fallback for mobile runtime errors: produce HTML PDF so share flow still works.
     const fallbackOptions = getPdfOptions(metadata, reportType, data);

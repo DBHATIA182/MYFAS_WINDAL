@@ -52,6 +52,7 @@ export const REPORT_MENU = [
     tileColor: '#e67e22',
     items: [
       { id: 'stock-sum', title: 'Stock Sum', shortTitle: 'Stock Summary', description: 'Item movement totals' },
+      { id: 'stock-register', title: 'Stock Register', shortTitle: 'Stock Register', description: 'Item-wise stock ledger with OP opening' },
     ],
   },
   {
@@ -166,6 +167,7 @@ export const QUICK_ACCESS = [
   { reportId: 'broker-os', label: 'Broker OS', icon: '🤝', color: '#7c3aed' },
   { reportId: 'gstr1', label: 'GSTR-1', icon: '📋', color: '#db2777' },
   { reportId: 'stock-sum', label: 'Stock Summary', icon: '📦', color: '#ca8a04' },
+  { reportId: 'stock-register', label: 'Stock Register', icon: '📋', color: '#a16207' },
   { reportId: 'trial-balance', label: 'Trial Balance', icon: '⚖️', color: '#0891b2' },
   { reportId: 'item-master', label: 'Item Master', icon: '📁', color: '#059669' },
 ];

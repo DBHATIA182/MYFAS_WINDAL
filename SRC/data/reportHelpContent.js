@@ -282,9 +282,21 @@ export const REPORT_HELP = {
     summary: 'Item-wise stock movement and totals.',
     sections: [
       section('Drill-down', [
-        'Run with date, godown, and filters.',
-        'Click an item row → item detail / lot movement (where implemented).',
-        'Further clicks may open stock ledger or entry detail screens.',
+        'Run with date, item, plant, and filters.',
+        'Opening balance comes from STOCK TYPE=OP (date = financial year start − 1).',
+        'Click an item row → Stock Register (ledger) for that item.',
+      ]),
+    ],
+  },
+
+  'stock-register': {
+    title: 'Stock Register',
+    summary: 'Item-wise stock ledger including opening (TYPE OP).',
+    sections: [
+      section('Use', [
+        'Same filters as Stock Sum; Run opens the voucher-wise register.',
+        'Includes TYPE=OP opening (typically the day before FY start).',
+        'Format matches the drill-down from a Stock Sum row.',
       ]),
     ],
   },
@@ -605,6 +617,7 @@ const PDF_ORDER = [
   'broker-os',
   'ageing',
   'stock-sum',
+  'stock-register',
   'stock-lot',
   'hsn-sales',
   'hsn-purchase',

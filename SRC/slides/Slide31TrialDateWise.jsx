@@ -1,13 +1,11 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import axios from 'axios';
 import ReportTable from '../components/ReportTable';
-import SaleBillPrintModal from '../components/SaleBillPrintModal';
-import LedgerReportContextCard from '../components/LedgerReportContextCard';
 import FasReportHeader from '../components/FasReportHeader';
+import TrialDrillLedgerView from '../components/TrialDrillLedgerView';
 import TrialBalanceSessionCard from '../components/TrialBalanceSessionCard';
 import TrialReportExportBar from '../components/TrialReportExportBar';
 import FlexAmount from '../components/FlexAmount';
-import { computeLedgerSummary } from '../utils/ledgerSummary';
 import { toInputDateString, toOracleDate, toDisplayDate } from '../utils/dateFormat';
 import {
   generatePDF,
@@ -20,16 +18,21 @@ import { printHtmlDocument } from '../utils/openPrintPreviewWindow';
 import { sortTrialBalanceRows, findTrialGrandRow } from '../utils/trialBalanceSort';
 import { useTrialLedgerDrilldown } from '../utils/useTrialLedgerDrilldown';
 import SessionInfoLine from '../components/SessionInfoLine';
+import ReportHelpButton from '../components/ReportHelpButton';
 
 const VIEW = { FORM: 'form', REPORT: 'report', LEDGER: 'ledger', VOUCHER: 'voucher' };
 
-function TrialShell({ className = '', header, exportBar = null, children }) {
+function TrialShell({ className = '', header, exportBar = null, footer = null, children }) {
+  const isForm = className.includes('fas-tb-host--form');
   return (
     <div className={`slide slide-31-tb-date-wise fas-tb-host${className ? ` ${className}` : ''}`}>
-      <div className="fas-flow fas-tb-flow">
-        {header}
-        {exportBar}
-        <div className="fas-flow-body fas-tb-body">{children}</div>
+      <div className={`fas-flow fas-tb-flow${isForm ? ' fas-tb-flow--form-app' : ''}`}>
+        <div className="fas-ledger-sticky-top">
+          {header}
+          {!isForm ? exportBar : null}
+        </div>
+        <div className={`fas-flow-body fas-tb-body${isForm ? ' fas-tb-body--form-scroll' : ''}`}>{children}</div>
+        {isForm && footer ? <div className="fas-tb-form-footer-bar">{footer}</div> : null}
       </div>
     </div>
   );
@@ -49,12 +52,14 @@ function rowNum(row, ...keys) {
   return 0;
 }
 
-export default function Slide31TrialDateWise({ apiBase, formData, onPrev, onReset }) {
+export default function Slide31TrialDateWise({ apiBase, formData, onPrev, onReset, viewMode: appViewMode = 'desktop' }) {
   const [viewMode, setViewMode] = useState(VIEW.FORM);
   const [loading, setLoading] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
+  /** Schedule filter NUMBER(5,2); 0 = all */
+  const [schedule, setSchedule] = useState('0.00');
   const [rows, setRows] = useState([]);
   const [compLedgerHeader, setCompLedgerHeader] = useState(null);
 
@@ -97,6 +102,13 @@ export default function Slide31TrialDateWise({ apiBase, formData, onPrev, onRese
     };
   }, [apiBase, compCode, compUid]);
 
+  const formatScheduleParam = () => {
+    const raw = String(schedule ?? '').trim().replace(',', '.');
+    if (!raw) return '0';
+    if (raw === '0' || raw === '0.0' || raw === '0.00') return '0';
+    return raw;
+  };
+
   const runReport = async () => {
     if (!startDate || !endDate) {
       alert('Please set starting and ending dates.');
@@ -109,7 +121,7 @@ export default function Slide31TrialDateWise({ apiBase, formData, onPrev, onRese
           comp_code: compCode,
           s_date: toOracleDate(startDate),
           e_date: toOracleDate(endDate),
-          schedule: '0',
+          schedule: formatScheduleParam(),
           comp_uid: compUid,
         },
         withCredentials: true,
@@ -138,8 +150,10 @@ export default function Slide31TrialDateWise({ apiBase, formData, onPrev, onRese
       year: compYear,
       endDate: `From ${toDisplayDate(startDate)} TO ${toDisplayDate(endDate)}`,
       periodLabel: `${toDisplayDate(startDate)} – ${toDisplayDate(endDate)}`,
+      scheduleLabel:
+        formatScheduleParam() === '0' ? 'All schedules' : `Schedule ${formatScheduleParam()}`,
     }),
-    [compName, compYear, startDate, endDate]
+    [compName, compYear, startDate, endDate, schedule]
   );
 
   const runPdfAction = async (fn) => {
@@ -183,7 +197,7 @@ export default function Slide31TrialDateWise({ apiBase, formData, onPrev, onRese
     accountNameOverride: drill.ledgerTitle,
     accountCodeOverride: ledgerAccountCode,
   });
-  const ledgerTotals = useMemo(() => computeLedgerSummary(drill.ledgerRows), [drill.ledgerRows]);
+  const isDesktopView = appViewMode === 'desktop';
 
   if (viewMode === VIEW.VOUCHER) {
     return (
@@ -202,79 +216,38 @@ export default function Slide31TrialDateWise({ apiBase, formData, onPrev, onRese
 
   if (viewMode === VIEW.LEDGER) {
     return (
-      <TrialShell
-        header={
-          <FasReportHeader
-            title={`Ledger — ${drill.ledgerTitle}`}
-            onBack={() => setViewMode(VIEW.REPORT)}
-            rightSlot={
-              <span className="fas-report-header__meta">
-                {toDisplayDate(startDate)} – {toDisplayDate(endDate)}
-              </span>
-            }
-          />
-        }
-        exportBar={
-          <TrialReportExportBar
-            pdfBusy={pdfBusy}
-            onPdf={() =>
-              runPdfAction(() => generatePDF('ledger', drill.ledgerRows, ledgerPdfMeta)).catch((e) =>
-                alert(e?.message || String(e))
-              )
-            }
-            onExcel={() =>
-              downloadExcelRows(drill.ledgerRows, 'Ledger', `${compName}_Ledger_${ledgerAccountCode}`)
-            }
-            onWhatsApp={() =>
-              runPdfAction(() =>
-                sharePdfWithWhatsApp('ledger', drill.ledgerRows, ledgerPdfMeta, `Ledger — ${drill.ledgerTitle}`)
-              ).catch((e) => alert(e?.message || String(e)))
-            }
-          />
-        }
-      >
-        <LedgerReportContextCard
-          compHeader={compLedgerHeader}
-          companyNameFallback={compName}
-          account={drill.ledgerRows[0]}
-          accountNameFallback={drill.ledgerTitle}
-          accountCodeFallback={ledgerAccountCode}
-          fyLine={`${toDisplayDate(startDate)} – ${toDisplayDate(endDate)}`}
-          hint="Ledger for the report date range. Tap a row for voucher detail."
-        />
-        <div className="fas-ledger-totals">
-          <div className="fas-tb-total-card">
-            <div className="fas-tb-total-card__label">Opening</div>
-            <FlexAmount className="fas-tb-total-card__value" value={formatIndianAmount(ledgerTotals.opening)} prefix="₹" />
-          </div>
-          <div className="fas-tb-total-card fas-tb-total-card--debit">
-            <div className="fas-tb-total-card__label">Total Dr</div>
-            <FlexAmount className="fas-tb-total-card__value" value={formatIndianAmount(ledgerTotals.sumDr)} prefix="₹" />
-          </div>
-          <div className="fas-tb-total-card fas-tb-total-card--credit">
-            <div className="fas-tb-total-card__label">Total Cr</div>
-            <FlexAmount className="fas-tb-total-card__value" value={formatIndianAmount(ledgerTotals.sumCr)} prefix="₹" />
-          </div>
-        </div>
-        <ReportTable
-          data={drill.ledgerRows}
-          type="ledger"
-          onVoucherClick={async (row) => {
-            const ok = await drill.runLedgerVoucher(row);
-            if (ok) setViewMode(VIEW.VOUCHER);
-          }}
-          onLedgerSaleBillClick={drill.openLedgerSaleBill}
-        />
-        <SaleBillPrintModal
-          open={drill.billPrintOpen}
-          onClose={() => drill.setBillPrintOpen(false)}
-          apiBase={apiBase}
-          compCode={compCode}
-          compUid={compUid}
-          billParams={drill.billPrintParams}
-          companyName={compName}
-        />
-      </TrialShell>
+      <TrialDrillLedgerView
+        appViewMode={appViewMode}
+        slideClassName="slide-31-tb-date-wise"
+        onBack={() => setViewMode(VIEW.REPORT)}
+        helpReportId="trial-date-wise"
+        formData={formData}
+        compName={compName}
+        compYear={compYear}
+        compLedgerHeader={compLedgerHeader}
+        ledgerRows={drill.ledgerRows}
+        ledgerTitle={drill.ledgerTitle}
+        ledgerAccountCode={ledgerAccountCode}
+        ledgerPdfMeta={ledgerPdfMeta}
+        fyLine={`${toDisplayDate(startDate)} – ${toDisplayDate(endDate)}`}
+        hint="Ledger for the report date range. Tap a row for voucher detail."
+        ledgerStartDate={startDate}
+        ledgerEndDate={endDate}
+        pdfBusy={pdfBusy}
+        runPdfAction={runPdfAction}
+        onVoucherClick={async (row) => {
+          const ok = await drill.runLedgerVoucher(row);
+          if (ok) setViewMode(VIEW.VOUCHER);
+          return ok;
+        }}
+        onLedgerSaleBillClick={drill.openLedgerSaleBill}
+        apiBase={apiBase}
+        compCode={compCode}
+        compUid={compUid}
+        billPrintOpen={drill.billPrintOpen}
+        setBillPrintOpen={drill.setBillPrintOpen}
+        billPrintParams={drill.billPrintParams}
+      />
     );
   }
 
@@ -338,39 +311,96 @@ export default function Slide31TrialDateWise({ apiBase, formData, onPrev, onRese
   return (
     <TrialShell
       className="fas-tb-host--form"
+      footer={
+        isDesktopView ? (
+          <button
+            type="button"
+            className="fas-btn fas-btn-primary fas-tb-run-bottom"
+            onClick={() => void runReport()}
+            disabled={loading}
+          >
+            {loading ? 'Running…' : '▶ Run Report'}
+          </button>
+        ) : null
+      }
       header={
         <FasReportHeader
           title="Trial Balance Date Wise"
           onBack={onPrev}
           rightSlot={
-            <button type="button" className="fas-report-header__run" onClick={runReport} disabled={loading}>
-              {loading ? 'Running…' : '▶ Run'}
-            </button>
+            isDesktopView ? (
+              <ReportHelpButton reportId="trial-date-wise" />
+            ) : (
+              <button type="button" className="fas-report-header__run" onClick={runReport} disabled={loading}>
+                {loading ? 'Running…' : '▶ Run'}
+              </button>
+            )
           }
         />
       }
     >
-      <TrialBalanceSessionCard formData={formData} />
-      <div className="fas-field-group">
-        <div className="fas-field-label">Starting date</div>
-        <div className="fas-field-input fas-tb-date-field">
-          <input type="date" lang="en-GB" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+      <div className="fas-tb-form-shell">
+        <TrialBalanceSessionCard compact formData={formData} helpReportId="trial-date-wise" />
+        <div className="fas-tb-form__date-grid">
+          <div className="fas-field-group">
+            <div className="fas-field-label">From date</div>
+            <div className="fas-field-input fas-tb-date-field">
+              <span className="fas-field-icon" aria-hidden="true">
+                📅
+              </span>
+              <input
+                id="tdw-start"
+                type="date"
+                lang="en-GB"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+          <div className="fas-field-group">
+            <div className="fas-field-label">To date</div>
+            <div className="fas-field-input fas-tb-date-field">
+              <span className="fas-field-icon" aria-hidden="true">
+                📅
+              </span>
+              <input
+                id="tdw-end"
+                type="date"
+                lang="en-GB"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                required
+              />
+            </div>
+          </div>
         </div>
-      </div>
-      <div className="fas-field-group">
-        <div className="fas-field-label">Ending date</div>
-        <div className="fas-field-input fas-tb-date-field">
-          <input type="date" lang="en-GB" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+        <div className="fas-field-group fas-slb-form__span-full">
+          <div className="fas-field-label">Schedule (0.00 = all)</div>
+          <div className="fas-field-input">
+            <input
+              id="tdw-schedule"
+              type="number"
+              step="0.01"
+              min="0"
+              inputMode="decimal"
+              placeholder="0.00"
+              value={schedule}
+              onChange={(e) => setSchedule(e.target.value)}
+            />
+          </div>
         </div>
-      </div>
-      <div className="fas-info-tip">
-        Opening balance is before the starting date. Transactions are between the two dates. Closing balance is as of the
-        ending date.
-      </div>
-      <div className="fas-tb-form-footer">
-        <button type="button" className="fas-btn fas-btn-primary" onClick={runReport} disabled={loading}>
-          {loading ? 'Running…' : '▶ Run Report'}
-        </button>
+        <div className="fas-info-tip">
+          Opening balance is before the starting date. Transactions are between the two dates. Closing balance is as of
+          the ending date.
+        </div>
+        {!isDesktopView ? (
+          <div className="fas-tb-form-footer">
+            <button type="button" className="fas-btn fas-btn-primary fas-tb-run-bottom" onClick={runReport} disabled={loading}>
+              {loading ? 'Running…' : '▶ Run Report'}
+            </button>
+          </div>
+        ) : null}
       </div>
     </TrialShell>
   );

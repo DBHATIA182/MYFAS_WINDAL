@@ -7748,7 +7748,11 @@ app.get('/api/dispatch-challan-lookups', async (req, res) => {
       WHERE M.COMP_CODE = :comp_code
         AND ROUND(NVL(M.SCHEDULE, 0), 2) = :sched
       ORDER BY M.NAME, M.CITY, M.CODE`;
-    const plantSql = `SELECT PLANT_CODE, PLANT_NAME FROM PLANT WHERE COMP_CODE = :comp_code ORDER BY PLANT_CODE`;
+    const plantSql = `
+      SELECT PLANT_CODE, PLANT_NAME, NVL(PLANT_CAT, '') AS PLANT_CAT
+      FROM PLANT
+      WHERE COMP_CODE = :comp_code
+      ORDER BY PLANT_CODE`;
     const markaSql = `SELECT DISTINCT TRIM(MARKA) AS MARKA FROM marka WHERE COMP_CODE = :comp_code ORDER BY 1`;
     const itemSql = `
       SELECT ITEM_CODE, ITEM_NAME, NVL(UNIT_WGT, 0) AS UNIT_WGT
@@ -7819,7 +7823,7 @@ app.get('/api/dispatch-challan-raw', async (req, res) => {
 
 app.get('/api/dispatch-challan-list', async (req, res) => {
   try {
-    const { comp_code, comp_uid, s_date, e_date } = req.query;
+    const { comp_code, comp_uid, s_date, e_date, code } = req.query;
     if (!comp_code || comp_uid == null) {
       return res.status(400).json({ error: 'comp_code and comp_uid are required' });
     }
@@ -7830,17 +7834,25 @@ app.get('/api/dispatch-challan-list', async (req, res) => {
       binds.e_date = String(e_date).trim();
       dateClause = `AND TRUNC(A.R_DATE) BETWEEN TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) AND TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY'))`;
     }
+    let partyClause = '';
+    const partyCode = code != null && String(code).trim() !== '' ? parseMasterCodeForSql(code) : undefined;
+    if (partyCode !== undefined) {
+      binds.party_code = partyCode;
+      partyClause = `AND TRIM(TO_CHAR(A.CODE)) = TRIM(TO_CHAR(:party_code))`;
+    }
     const sql = `
       SELECT A.CH_TYPE, A.R_NO, MAX(A.R_DATE) AS R_DATE, MAX(A.CODE) AS CODE,
         MAX(B.NAME) AS NAME, MAX(A.REMARKS) AS REMARKS,
+        MAX(A.PLANT_CODE) AS PLANT_CODE,
         SUM(NVL(A.QNTY, 0)) AS TOT_QNTY, SUM(NVL(A.WEIGHT, 0)) AS TOT_WEIGHT, SUM(NVL(A.AMOUNT, 0)) AS TOT_AMOUNT
       FROM ISSUE A
       LEFT JOIN MASTER B ON B.COMP_CODE = A.COMP_CODE AND B.CODE = A.CODE
       WHERE A.COMP_CODE = :comp_code
         AND TRIM(TO_CHAR(A.TYPE)) = :mtype
         ${dateClause}
+        ${partyClause}
       GROUP BY A.CH_TYPE, A.R_NO
-      ORDER BY A.R_NO DESC`;
+      ORDER BY MAX(A.R_DATE) DESC, A.CH_TYPE, A.R_NO DESC`;
     const rows = await runQuery(sql, binds, comp_uid);
     res.json(rows || []);
   } catch (err) {
@@ -7895,10 +7907,10 @@ app.get('/api/dispatch-challan-print', async (req, res) => {
   }
 });
 
-/** Dispatch challan list report — line detail with optional date / party / item / marka filters. */
+/** Dispatch challan list report — line detail with optional date / party / item / marka / plant filters. */
 app.get('/api/dispatch-challan-list-report', async (req, res) => {
   try {
-    const { comp_code, comp_uid, s_date, e_date, code, item_code, marka } = req.query;
+    const { comp_code, comp_uid, s_date, e_date, code, item_code, marka, plant_code, plant_cat } = req.query;
     if (!comp_code || comp_uid == null) {
       return res.status(400).json({ error: 'comp_code and comp_uid are required' });
     }
@@ -7927,14 +7939,26 @@ app.get('/api/dispatch-challan-list-report', async (req, res) => {
       binds.marka = markaTrim;
       extra += ` AND TRIM(NVL(A.MARKA, ' ')) = TRIM(:marka)`;
     }
+    const plantTrim = plant_code != null ? String(plant_code).trim() : '';
+    if (plantTrim) {
+      binds.plant_code = plantTrim;
+      extra += ` AND TRIM(NVL(A.PLANT_CODE, ' ')) = TRIM(:plant_code)`;
+    }
+    const plantCatTrim = plant_cat != null ? String(plant_cat).trim() : '';
+    if (plantCatTrim) {
+      binds.plant_cat = plantCatTrim;
+      extra += ` AND TRIM(NVL(P.PLANT_CAT, ' ')) = TRIM(:plant_cat)`;
+    }
     const sql = `
       SELECT A.CH_TYPE, A.R_NO, A.R_DATE, A.CODE, B.NAME AS PARTY_NAME,
         A.SO_NO, A.ITEM_CODE, NVL(C.ITEM_NAME, A.ITEM_CODE) AS ITEM_NAME, A.MARKA,
         A.QNTY, A.STATUS, A.WEIGHT, A.RATE, A.AMOUNT, A.TRN_NO,
-        A.PLANT_CODE, A.REMARKS, A.TRUCK_NO, A.TPT, A.GR_NO
+        A.PLANT_CODE, NVL(P.PLANT_CAT, '') AS PLANT_CAT, NVL(P.PLANT_NAME, '') AS PLANT_NAME,
+        A.REMARKS, A.TRUCK_NO, A.TPT, A.GR_NO
       FROM ISSUE A
       LEFT JOIN MASTER B ON B.COMP_CODE = A.COMP_CODE AND B.CODE = A.CODE
       LEFT JOIN ITEMMAST C ON C.COMP_CODE = A.COMP_CODE AND C.ITEM_CODE = A.ITEM_CODE
+      LEFT JOIN PLANT P ON P.COMP_CODE = A.COMP_CODE AND A.PLANT_CODE = P.PLANT_CODE
       WHERE A.COMP_CODE = :comp_code
         AND TRIM(TO_CHAR(A.TYPE)) = :mtype
         AND TRUNC(A.R_DATE) BETWEEN TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) AND TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY'))
@@ -11810,7 +11834,12 @@ app.get('/api/stock-sum-plants', async (req, res) => {
   }
 });
 
-/** New StockSum report (STOCK + ITEMMAST + CAT) */
+/** New StockSum report (STOCK + ITEMMAST + CAT)
+ * Opening (OP_BALANCE): TYPE='OP' rows (VR_DATE is typically FY start − 1),
+ * plus any other movements strictly before the report start date.
+ * Note: Oracle '' is NULL — never use NVL(col,'') for optional plant/cat filters
+ * or null PLANT_CODE opening rows are excluded.
+ */
 app.get('/api/stock-sum', async (req, res) => {
   try {
     const { comp_code, comp_uid, s_date, e_date, item_code, plant_code, cat_code, r_f } = req.query;
@@ -11818,11 +11847,24 @@ app.get('/api/stock-sum', async (req, res) => {
       comp_code,
       s_date,
       e_date,
-      item_code: String(item_code ?? '').trim(),
-      plant_code: String(plant_code ?? '').trim(),
-      cat_code: String(cat_code ?? '').trim(),
-      r_f: String(r_f ?? '').trim().toUpperCase(),
     };
+    const item = String(item_code ?? '').trim();
+    const plant = String(plant_code ?? '').trim();
+    const cat = String(cat_code ?? '').trim();
+    const rf = String(r_f ?? '').trim().toUpperCase();
+    if (item) binds.item_code = item;
+    if (plant) binds.plant_code = plant;
+    if (cat) binds.cat_code = cat;
+    if (rf) binds.r_f = rf;
+
+    let where = `
+      A.COMP_CODE = :comp_code
+      AND TRUNC(A.VR_DATE) <= TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY'))`;
+    if (item) where += ` AND TRIM(A.ITEM_CODE) = TRIM(:item_code)`;
+    if (plant) where += ` AND TRIM(NVL(A.PLANT_CODE, ' ')) = TRIM(:plant_code)`;
+    if (cat) where += ` AND TRIM(NVL(B.CAT_CODE, ' ')) = TRIM(:cat_code)`;
+    if (rf) where += ` AND UPPER(TRIM(NVL(B.R_F, ' '))) = TRIM(:r_f)`;
+
     const sql = `
       SELECT
         C.MAIN_CAT,
@@ -11831,24 +11873,25 @@ app.get('/api/stock-sum', async (req, res) => {
         B.ITEM_NAME,
         A.PLANT_CODE,
         B.R_F,
-        SUM(CASE WHEN TRUNC(A.VR_DATE) < TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) THEN NVL(A.R_WEIGHT,0) - NVL(A.I_WEIGHT,0) ELSE 0 END) AS OP_BALANCE,
-        SUM(CASE WHEN TRUNC(A.VR_DATE) BETWEEN TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) AND TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY')) AND A.TYPE <> 'JR' AND A.TYPE <> 'PR' AND A.TYPE <> 'W' AND A.TYPE <> 'R' AND NVL(A.R_WEIGHT,0) <> 0 THEN NVL(A.R_WEIGHT,0) ELSE 0 END) AS PUR_WT,
+        SUM(CASE
+              WHEN UPPER(TRIM(A.TYPE)) = 'OP' THEN NVL(A.R_WEIGHT,0) - NVL(A.I_WEIGHT,0)
+              WHEN UPPER(TRIM(NVL(A.TYPE, ' '))) <> 'OP'
+                   AND TRUNC(A.VR_DATE) < TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY'))
+              THEN NVL(A.R_WEIGHT,0) - NVL(A.I_WEIGHT,0)
+              ELSE 0
+            END) AS OP_BALANCE,
+        SUM(CASE WHEN TRUNC(A.VR_DATE) BETWEEN TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) AND TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY')) AND UPPER(TRIM(A.TYPE)) <> 'OP' AND A.TYPE <> 'JR' AND A.TYPE <> 'PR' AND A.TYPE <> 'W' AND A.TYPE <> 'R' AND NVL(A.R_WEIGHT,0) <> 0 THEN NVL(A.R_WEIGHT,0) ELSE 0 END) AS PUR_WT,
         SUM(CASE WHEN TRUNC(A.VR_DATE) BETWEEN TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) AND TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY')) AND A.TYPE = 'PR' AND NVL(A.R_WEIGHT,0) <> 0 THEN NVL(A.R_WEIGHT,0) ELSE 0 END) AS PROD_WT,
         SUM(CASE WHEN TRUNC(A.VR_DATE) BETWEEN TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) AND TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY')) AND (A.TYPE = 'JR' OR A.TYPE = 'RR') AND NVL(A.R_WEIGHT,0) <> 0 THEN NVL(A.R_WEIGHT,0) ELSE 0 END) AS JB_WT,
         SUM(CASE WHEN TRUNC(A.VR_DATE) BETWEEN TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) AND TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY')) AND (A.TYPE = 'JI' OR A.TYPE = 'RI') THEN NVL(A.I_WEIGHT,0) ELSE 0 END) AS JI_WT,
         SUM(CASE WHEN TRUNC(A.VR_DATE) BETWEEN TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) AND TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY')) AND A.TYPE = 'PR' AND NVL(A.I_WEIGHT,0) <> 0 THEN NVL(A.I_WEIGHT,0) ELSE 0 END) AS MILLING_WT,
-        SUM(CASE WHEN TRUNC(A.VR_DATE) BETWEEN TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) AND TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY')) AND A.TYPE <> 'PR' AND A.TYPE <> 'PI' AND A.TYPE <> 'JR' AND A.TYPE <> 'JI' AND A.TYPE <> 'RR' AND A.TYPE <> 'RI' AND NVL(A.I_WEIGHT,0) <> 0 THEN NVL(A.I_WEIGHT,0) ELSE 0 END) AS SALE_WT,
+        SUM(CASE WHEN TRUNC(A.VR_DATE) BETWEEN TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) AND TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY')) AND UPPER(TRIM(A.TYPE)) <> 'OP' AND A.TYPE <> 'PR' AND A.TYPE <> 'PI' AND A.TYPE <> 'JR' AND A.TYPE <> 'JI' AND A.TYPE <> 'RR' AND A.TYPE <> 'RI' AND NVL(A.I_WEIGHT,0) <> 0 THEN NVL(A.I_WEIGHT,0) ELSE 0 END) AS SALE_WT,
         SUM(CASE WHEN TRUNC(A.VR_DATE) BETWEEN TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) AND TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY')) AND A.TYPE = 'W' AND NVL(A.R_WEIGHT,0) <> 0 THEN NVL(A.R_WEIGHT,0) ELSE 0 END) AS CNOTE_WT,
         SUM(CASE WHEN TRUNC(A.VR_DATE) <= TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY')) THEN NVL(A.R_WEIGHT,0) - NVL(A.I_WEIGHT,0) ELSE 0 END) AS CL_WT
       FROM STOCK A
       JOIN ITEMMAST B ON A.COMP_CODE = B.COMP_CODE AND A.ITEM_CODE = B.ITEM_CODE
       LEFT JOIN CAT C ON B.COMP_CODE = C.COMP_CODE AND B.CAT_CODE = C.CAT_CODE
-      WHERE A.COMP_CODE = :comp_code
-        AND TRUNC(A.VR_DATE) <= TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY'))
-        AND A.ITEM_CODE = NVL(NULLIF(:item_code, ''), A.ITEM_CODE)
-        AND NVL(A.PLANT_CODE, '') = NVL(NULLIF(:plant_code, ''), NVL(A.PLANT_CODE, ''))
-        AND NVL(B.CAT_CODE, '') = NVL(NULLIF(:cat_code, ''), NVL(B.CAT_CODE, ''))
-        AND UPPER(NVL(B.R_F, '')) = NVL(NULLIF(:r_f, ''), UPPER(NVL(B.R_F, '')))
+      WHERE ${where}
       GROUP BY C.MAIN_CAT, B.CAT_CODE, A.ITEM_CODE, B.ITEM_NAME, A.PLANT_CODE, B.R_F
       ORDER BY C.MAIN_CAT, B.CAT_CODE, A.ITEM_CODE`;
     const schemaAttempts =
@@ -11865,7 +11908,7 @@ app.get('/api/stock-sum', async (req, res) => {
       if (rows.length === 0) rows = Array.isArray(got) ? got : [];
     }
     console.log(
-      `[stock-sum] comp=${String(comp_code)} s=${String(s_date)} e=${String(e_date)} item=${binds.item_code || '-'} plant=${binds.plant_code || '-'} cat=${binds.cat_code || '-'} rf=${binds.r_f || '-'} rows=${rows.length} schema=${usedSchema == null ? 'hub' : usedSchema}`
+      `[stock-sum] comp=${String(comp_code)} s=${String(s_date)} e=${String(e_date)} item=${item || '-'} plant=${plant || '-'} cat=${cat || '-'} rf=${rf || '-'} rows=${rows.length} schema=${usedSchema == null ? 'hub' : usedSchema}`
     );
     res.json(rows || []);
   } catch (err) {
@@ -11874,7 +11917,7 @@ app.get('/api/stock-sum', async (req, res) => {
   }
 });
 
-/** Stock ledger drill-down for StockSum row click */
+/** Stock ledger / Stock Register — includes TYPE='OP' (FY start − 1) then period rows */
 app.get('/api/stock-sum-ledger', async (req, res) => {
   try {
     const { comp_code, comp_uid, s_date, e_date, item_code, plant_code } = req.query;
@@ -11882,9 +11925,24 @@ app.get('/api/stock-sum-ledger', async (req, res) => {
       comp_code,
       s_date,
       e_date,
-      item_code: String(item_code ?? '').trim(),
-      plant_code: String(plant_code ?? '').trim(),
     };
+    const item = String(item_code ?? '').trim();
+    const plant = String(plant_code ?? '').trim();
+    if (item) binds.item_code = item;
+    if (plant) binds.plant_code = plant;
+
+    let where = `
+      A.COMP_CODE = :comp_code
+      AND (
+        UPPER(TRIM(A.TYPE)) = 'OP'
+        OR TRUNC(A.VR_DATE) BETWEEN TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) AND TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY'))
+      )`;
+    if (item) where += ` AND TRIM(A.ITEM_CODE) = TRIM(:item_code)`;
+    // Opening often has NULL plant — always include TYPE=OP for the item; plant filter applies to movements only.
+    if (plant) {
+      where += ` AND (UPPER(TRIM(A.TYPE)) = 'OP' OR TRIM(NVL(A.PLANT_CODE, ' ')) = TRIM(:plant_code))`;
+    }
+
     const sql = `
       SELECT
         C.MAIN_CAT,
@@ -11899,24 +11957,23 @@ app.get('/api/stock-sum-ledger', async (req, res) => {
         A.B_TYPE,
         NVL(A.R_WEIGHT, 0) AS R_WEIGHT,
         NVL(A.I_WEIGHT, 0) AS I_WEIGHT,
-        CASE WHEN A.TYPE <> 'JR' AND A.TYPE <> 'PR' AND A.TYPE <> 'W' AND A.TYPE <> 'R' AND NVL(A.R_WEIGHT,0) <> 0 THEN NVL(A.R_WEIGHT,0) ELSE 0 END AS PUR_WT,
+        CASE WHEN UPPER(TRIM(A.TYPE)) = 'OP' THEN NVL(A.R_WEIGHT,0) - NVL(A.I_WEIGHT,0)
+             WHEN A.TYPE <> 'JR' AND A.TYPE <> 'PR' AND A.TYPE <> 'W' AND A.TYPE <> 'R' AND NVL(A.R_WEIGHT,0) <> 0 THEN NVL(A.R_WEIGHT,0) ELSE 0 END AS PUR_WT,
         CASE WHEN A.TYPE = 'PR' AND NVL(A.R_WEIGHT,0) <> 0 THEN NVL(A.R_WEIGHT,0) ELSE 0 END AS PROD_WT,
         CASE WHEN (A.TYPE = 'JR' OR A.TYPE = 'RR') AND NVL(A.R_WEIGHT,0) <> 0 THEN NVL(A.R_WEIGHT,0) ELSE 0 END AS JB_WT,
         CASE WHEN (A.TYPE = 'JI' OR A.TYPE = 'RI') THEN NVL(A.I_WEIGHT,0) ELSE 0 END AS JI_WT,
         CASE WHEN A.TYPE = 'PR' AND NVL(A.I_WEIGHT,0) <> 0 THEN NVL(A.I_WEIGHT,0) ELSE 0 END AS MILLING_WT,
-        CASE WHEN A.TYPE <> 'PR' AND A.TYPE <> 'PI' AND A.TYPE <> 'JR' AND A.TYPE <> 'JI' AND A.TYPE <> 'RR' AND A.TYPE <> 'RI' AND NVL(A.I_WEIGHT,0) <> 0 THEN NVL(A.I_WEIGHT,0) ELSE 0 END AS SALE_WT,
+        CASE WHEN UPPER(TRIM(A.TYPE)) <> 'OP' AND A.TYPE <> 'PR' AND A.TYPE <> 'PI' AND A.TYPE <> 'JR' AND A.TYPE <> 'JI' AND A.TYPE <> 'RR' AND A.TYPE <> 'RI' AND NVL(A.I_WEIGHT,0) <> 0 THEN NVL(A.I_WEIGHT,0) ELSE 0 END AS SALE_WT,
         CASE WHEN A.TYPE = 'W' AND NVL(A.R_WEIGHT,0) <> 0 THEN NVL(A.R_WEIGHT,0) ELSE 0 END AS CNOTE_WT,
         SUM(NVL(A.R_WEIGHT,0) - NVL(A.I_WEIGHT,0)) OVER (
+          PARTITION BY A.ITEM_CODE
           ORDER BY A.VR_DATE, A.VR_NO, A.TYPE, NVL(A.B_TYPE, ' ')
           ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
         ) AS CL_BAL
       FROM STOCK A
       JOIN ITEMMAST B ON A.COMP_CODE = B.COMP_CODE AND A.ITEM_CODE = B.ITEM_CODE
       LEFT JOIN CAT C ON B.COMP_CODE = C.COMP_CODE AND B.CAT_CODE = C.CAT_CODE
-      WHERE A.COMP_CODE = :comp_code
-        AND TRUNC(A.VR_DATE) BETWEEN TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) AND TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY'))
-        AND A.ITEM_CODE = NVL(NULLIF(:item_code, ''), A.ITEM_CODE)
-        AND NVL(A.PLANT_CODE, '') = NVL(NULLIF(:plant_code, ''), NVL(A.PLANT_CODE, ''))
+      WHERE ${where}
       ORDER BY C.MAIN_CAT, B.CAT_CODE, A.ITEM_CODE, A.VR_DATE, A.VR_NO`;
     const schemaAttempts =
       comp_uid != null && String(comp_uid).trim() !== '' ? [String(comp_uid).trim(), null] : [null];

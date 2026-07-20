@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { toInputDateString, toOracleDate, toDisplayDate } from '../utils/dateFormat';
 import DispatchChallanListScreen from './DispatchChallanListScreen';
+import DispatchChallanBrowseScreen from './DispatchChallanBrowseScreen';
 import DispatchChallanPrintScreen from './DispatchChallanPrintScreen';
 import { DcActionBar } from '../components/DispatchChallanActionBar';
 import SaleEntryTopBar from '../components/SaleEntryTopBar';
@@ -336,6 +337,7 @@ export default function Slide22DispatchChallan({ apiBase, formData, userName, on
   const [grNo, setGrNo] = useState('');
   const [lines, setLines] = useState([emptyLine()]);
 
+  const [checklistScreenOpen, setChecklistScreenOpen] = useState(false);
   const [listScreenOpen, setListScreenOpen] = useState(false);
   const [printScreenOpen, setPrintScreenOpen] = useState(false);
   const [lineNumEdit, setLineNumEdit] = useState(null);
@@ -802,12 +804,13 @@ export default function Slide22DispatchChallan({ apiBase, formData, userName, on
     }
   };
 
-  const openChallanFromList = async (row) => {
+  const openChallanFromList = async (row, openMode = 'edit') => {
     const ct = normChType(row.CH_TYPE ?? row.ch_type);
     const rn = row.R_NO ?? row.r_no;
+    setChecklistScreenOpen(false);
     setListScreenOpen(false);
     setChType(ct);
-    setMode('edit');
+    setMode(openMode === 'delete' ? 'delete' : 'edit');
     await loadBySlot(rn, ct);
   };
 
@@ -853,6 +856,9 @@ export default function Slide22DispatchChallan({ apiBase, formData, userName, on
       <button type="button" className="btn btn-secondary" onClick={onReset}>
         Home
       </button>
+      <button type="button" className="btn btn-secondary" onClick={() => setChecklistScreenOpen(true)}>
+        Checklist
+      </button>
       <button type="button" className="btn btn-secondary" onClick={() => setListScreenOpen(true)}>
         List
       </button>
@@ -877,14 +883,28 @@ export default function Slide22DispatchChallan({ apiBase, formData, userName, on
     </>
   );
 
-  if (listScreenOpen) {
+  if (checklistScreenOpen) {
     return (
       <DispatchChallanListScreen
         apiBase={apiBase}
         formData={formData}
         lookups={lookups}
+        onClose={() => setChecklistScreenOpen(false)}
+        onOpenChallan={(row) => void openChallanFromList(row, 'edit')}
+      />
+    );
+  }
+
+  if (listScreenOpen) {
+    return (
+      <DispatchChallanBrowseScreen
+        apiBase={apiBase}
+        formData={formData}
+        lookups={lookups}
+        canEdit={!!can.canEdit}
+        canDelete={!!can.canDelete}
         onClose={() => setListScreenOpen(false)}
-        onOpenChallan={(row) => void openChallanFromList(row)}
+        onOpenChallan={(row, openMode) => void openChallanFromList(row, openMode)}
       />
     );
   }
