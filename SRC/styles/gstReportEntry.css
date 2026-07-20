@@ -1,0 +1,177 @@
+/* Compact centered report entry (GST reports: GSTR-1, HSN, State wise) */
+
+.app-main:has(> .slide.report-entry--compact),
+.app--desktop .app-main:has(> .slide.report-entry--compact),
+.app--fas-flow .app-main:has(> .slide.report-entry--compact),
+.app--desktop.app--fas-flow .app-main:has(> .slide.report-entry--compact),
+.app--mobile .app-main:has(> .slide.report-entry--compact) {
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 10px !important;
+  overflow: hidden !important;
+  background: linear-gradient(160deg, #e8eef8 0%, #eef2f7 45%, #f4f6fb 100%) !important;
+}
+
+.app-main > .slide.report-entry--compact,
+.app--fas-flow .app-main > .slide.report-entry--compact,
+.app--desktop .app-main > .slide.report-entry--compact,
+.app--desktop.app--fas-flow .app-main > .slide.report-entry--compact,
+.app--mobile .app-main > .slide.report-entry--compact {
+  flex: 0 0 auto !important;
+  align-self: center !important;
+  width: min(460px, calc(100vw - 20px)) !important;
+  max-width: 460px !important;
+  height: auto !important;
+  max-height: calc(100dvh - 20px) !important;
+  min-height: 0 !important;
+  margin: 0 auto !important;
+  padding: 10px 12px 12px !important;
+  border-radius: 12px !important;
+  box-shadow:
+    0 14px 36px rgba(15, 30, 60, 0.14),
+    0 0 0 1px rgba(15, 30, 60, 0.06) !important;
+  background: #fff !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  box-sizing: border-box !important;
+}
+
+/* GSTR-1 has more fields — slightly wider card */
+.app-main > .slide.report-entry--compact.report-entry--gstr1,
+.app--fas-flow .app-main > .slide.report-entry--compact.report-entry--gstr1 {
+  width: min(520px, calc(100vw - 20px)) !important;
+  max-width: 520px !important;
+}
+
+.slide.report-entry--compact > h2,
+.slide.report-entry--compact .report-toolbar h2 {
+  margin: 0 !important;
+  padding: 0 !important;
+  font-size: 1.05rem !important;
+  line-height: 1.25 !important;
+  text-align: center;
+  font-weight: 700;
+}
+
+.slide.report-entry--compact .session-info-line {
+  margin: 0 !important;
+  padding: 3px 6px !important;
+  gap: 4px !important;
+}
+
+.slide.report-entry--compact .session-info-line .company-info,
+.slide.report-entry--compact .session-info-line .app-session-line__text {
+  margin: 0 !important;
+  font-size: 0.68rem !important;
+  line-height: 1.2 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slide.report-entry--compact .report-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  margin: 0 !important;
+}
+
+.slide.report-entry--compact .report-form {
+  margin: 0 !important;
+  padding: 0 !important;
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 6px 10px !important;
+  align-items: end;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.slide.report-entry--compact .report-form > .form-group {
+  margin: 0 !important;
+  min-width: 0;
+}
+
+.slide.report-entry--compact .report-form > .form-group--span2,
+.slide.report-entry--compact .report-form > .form-row-broker,
+.slide.report-entry--compact .report-form > .form-actions,
+.slide.report-entry--compact .report-form > .button-group,
+.slide.report-entry--compact .report-form > .form-api-error,
+.slide.report-entry--compact .report-form > .button-group--form-top {
+  grid-column: 1 / -1;
+}
+
+.slide.report-entry--compact .report-form > .form-row-broker {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 6px 10px !important;
+  margin: 0 !important;
+}
+
+.slide.report-entry--compact .report-form .form-group label {
+  display: block;
+  margin: 0 0 2px !important;
+  font-size: 0.72rem !important;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #475569;
+}
+
+.slide.report-entry--compact .report-form .form-input,
+.slide.report-entry--compact .report-form .form-select,
+.slide.report-entry--compact .report-form select.form-input {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  margin: 0 !important;
+  min-height: 34px !important;
+  height: 34px !important;
+  padding: 0.25rem 0.45rem !important;
+  font-size: 0.84rem !important;
+}
+
+.slide.report-entry--compact .button-group,
+.slide.report-entry--compact .form-actions {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 4px 0 0 !important;
+  justify-content: stretch;
+}
+
+.slide.report-entry--compact .button-group .btn,
+.slide.report-entry--compact .form-actions .btn {
+  flex: 1 1 auto;
+  min-height: 36px !important;
+  height: 36px !important;
+  font-size: 0.88rem !important;
+}
+
+.slide.report-entry--compact .button-group--form-top {
+  margin-bottom: 2px !important;
+}
+
+.slide.report-entry--compact .form-api-error {
+  margin: 0 !important;
+  font-size: 0.78rem;
+}
+
+.app--mobile .slide.report-entry--compact .session-info-line .company-info,
+.app--mobile .slide.report-entry--compact .session-info-line .app-session-line__text {
+  white-space: normal !important;
+  font-size: 0.65rem !important;
+}
+
+@media (max-width: 420px) {
+  .slide.report-entry--compact .report-form {
+    grid-template-columns: 1fr !important;
+  }
+
+  .slide.report-entry--compact .report-form > .form-row-broker {
+    grid-template-columns: 1fr !important;
+  }
+}

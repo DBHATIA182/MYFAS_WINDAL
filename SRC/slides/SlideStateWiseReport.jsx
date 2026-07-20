@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import SessionInfoLine, { SessionLineText } from '../components/SessionInfoLine';
 import SaleBillPrintModal from '../components/SaleBillPrintModal';
@@ -7,6 +7,8 @@ import { downloadExcelRows } from '../utils/excelExport';
 import { toDisplayDate, toInputDateString, toOracleDate } from '../utils/dateFormat';
 import { buildReportHtml, generatePDF } from '../utils/pdfgenerator';
 import { printHtmlDocument } from '../utils/openPrintPreviewWindow';
+import { advanceReportFormOnEnter, handleReportDateEnter } from '../utils/reportFormFocus';
+import '../styles/gstReportEntry.css';
 
 const SALE_LIST_NUMTYPE_TO_PRINT = {
   1: 'SL',
@@ -193,8 +195,10 @@ export default function SlideStateWiseReport({ apiBase, formData, onPrev, onRese
   const [pdfBusy, setPdfBusy] = useState(false);
   const [billPrintOpen, setBillPrintOpen] = useState(false);
   const [billPrintParams, setBillPrintParams] = useState(null);
+  const formRef = useRef(null);
 
   const slideCls = `slide slide-report ${slideClass}`;
+  const entryCls = `slide ${slideClass} report-entry--compact`;
 
   useEffect(() => {
     const s = toInputDateString(formData.comp_s_dt ?? formData.COMP_S_DT);
@@ -658,44 +662,50 @@ export default function SlideStateWiseReport({ apiBase, formData, onPrev, onRese
   return (
     <>
       {billPrintModal}
-      <div className={slideCls}>
+      <div className={entryCls}>
+        <h2>{cfg.title}</h2>
         <SessionInfoLine formData={formData} helpReportId={cfg.helpId} />
-        <div className="report-toolbar">
-          <h2>{cfg.title}</h2>
-          <div className="toolbar-actions">
-            <button type="button" className="btn btn-toolbar-back" onClick={onPrev}>
+        <form
+          ref={formRef}
+          className="report-form"
+          onSubmit={runReport}
+          onKeyDown={(e) => advanceReportFormOnEnter(e, formRef.current)}
+        >
+          <div className="button-group button-group--form-top">
+            <button type="button" className="btn btn-secondary" onClick={onPrev}>
               ← Back
             </button>
-          </div>
-        </div>
-        <form className="report-form" onSubmit={runReport}>
-          <div className="form-row-broker form-row-broker--dates">
-            <div className="form-group">
-              <label htmlFor={`${formIdPrefix}-start`}>Starting date</label>
-              <input
-                id={`${formIdPrefix}-start`}
-                type="date"
-                lang="en-GB"
-                className="form-input"
-                value={sDate}
-                onChange={(e) => setSDate(e.target.value)}
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label htmlFor={`${formIdPrefix}-end`}>Ending date</label>
-              <input
-                id={`${formIdPrefix}-end`}
-                type="date"
-                lang="en-GB"
-                className="form-input"
-                value={eDate}
-                onChange={(e) => setEDate(e.target.value)}
-                required
-              />
-            </div>
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              {loading ? 'Running…' : 'Run'}
+            </button>
           </div>
           <div className="form-group">
+            <label htmlFor={`${formIdPrefix}-start`}>Starting date</label>
+            <input
+              id={`${formIdPrefix}-start`}
+              type="date"
+              lang="en-GB"
+              className="form-input"
+              value={sDate}
+              onChange={(e) => setSDate(e.target.value)}
+              onKeyDown={(e) => handleReportDateEnter(e, formRef.current)}
+              required
+            />
+          </div>
+          <div className="form-group">
+            <label htmlFor={`${formIdPrefix}-end`}>Ending date</label>
+            <input
+              id={`${formIdPrefix}-end`}
+              type="date"
+              lang="en-GB"
+              className="form-input"
+              value={eDate}
+              onChange={(e) => setEDate(e.target.value)}
+              onKeyDown={(e) => handleReportDateEnter(e, formRef.current)}
+              required
+            />
+          </div>
+          <div className="form-group form-group--span2">
             <label htmlFor={`${formIdPrefix}-state`}>Specific state</label>
             <select
               id={`${formIdPrefix}-state`}
@@ -716,14 +726,6 @@ export default function SlideStateWiseReport({ apiBase, formData, onPrev, onRese
             </select>
           </div>
           {error ? <p className="form-api-error">{error}</p> : null}
-          <div className="form-actions">
-            <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'Running…' : 'Run'}
-            </button>
-            <button type="button" className="btn btn-secondary" onClick={onReset}>
-              Home
-            </button>
-          </div>
         </form>
       </div>
     </>

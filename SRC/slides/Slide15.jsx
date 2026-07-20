@@ -4,6 +4,8 @@ import { toInputDateString, toOracleDate, toDisplayDate } from '../utils/dateFor
 import { downloadExcelWorkbook } from '../utils/excelExport';
 import { generatePDF } from '../utils/pdfgenerator';
 import SessionInfoLine, { SessionLineText } from '../components/SessionInfoLine';
+import { advanceReportFormOnEnter, handleReportDateEnter } from '../utils/reportFormFocus';
+import '../styles/gstReportEntry.css';
 
 function toYesNo(v, defVal = 'Y') {
   const t = String(v ?? '').trim().toUpperCase();
@@ -259,6 +261,7 @@ export default function Slide15({ apiBase, formData, onPrev, onReset }) {
   const topScrollRef = useRef(null);
   const topInnerRef = useRef(null);
   const gridScrollRef = useRef(null);
+  const formRef = useRef(null);
   const detailTopScrollRef = useRef(null);
   const detailTopInnerRef = useRef(null);
   const detailGridScrollRef = useRef(null);
@@ -896,16 +899,21 @@ export default function Slide15({ apiBase, formData, onPrev, onReset }) {
   }
 
   return (
-    <div className="slide slide-11">
+    <div className="slide slide-15 report-entry--compact report-entry--gstr1">
       <h2>GSTR-1 parameters</h2>
       <SessionInfoLine formData={formData} helpReportId="gstr1" />
-      <form onSubmit={runReport} className="report-form">
+      <form
+        ref={formRef}
+        onSubmit={runReport}
+        className="report-form"
+        onKeyDown={(e) => advanceReportFormOnEnter(e, formRef.current)}
+      >
         <div className="button-group button-group--form-top">
           <button type="button" className="btn btn-secondary" onClick={onPrev}>← Back</button>
           <button type="submit" className="btn btn-primary" disabled={loading}>{loading ? 'Loading…' : 'Run'}</button>
         </div>
-        <div className="form-group"><label>Starting date</label><input type="date" className="form-input" value={sDate} onChange={(e) => setSDate(e.target.value)} required /></div>
-        <div className="form-group"><label>Ending date</label><input type="date" className="form-input" value={eDate} onChange={(e) => setEDate(e.target.value)} required /></div>
+        <div className="form-group"><label>Starting date</label><input type="date" className="form-input" value={sDate} onChange={(e) => setSDate(e.target.value)} onKeyDown={(e) => handleReportDateEnter(e, formRef.current)} required /></div>
+        <div className="form-group"><label>Ending date</label><input type="date" className="form-input" value={eDate} onChange={(e) => setEDate(e.target.value)} onKeyDown={(e) => handleReportDateEnter(e, formRef.current)} required /></div>
         <div className="form-group"><label>B.Type in bill printing (Y/N)</label><input className="form-input" value={bTypeYn} maxLength={1} onChange={(e) => setBTypeYn(toUpperOneChar(e.target.value))} /></div>
         <div className="form-group"><label>Zero before bill printing (Y/N)</label><input className="form-input" value={zeroBeforeBillNo} maxLength={1} onChange={(e) => setZeroBeforeBillNo(toUpperOneChar(e.target.value))} /></div>
         <div className="form-group"><label>Bill no. Length</label><input type="number" className="form-input" value={billNoLength} onChange={(e) => setBillNoLength(e.target.value)} /></div>
@@ -914,10 +922,6 @@ export default function Slide15({ apiBase, formData, onPrev, onReset }) {
         <div className="form-group"><label>Include exempted in BTOCL (Y/N)</label><input className="form-input" value={btoclYn} maxLength={1} onChange={(e) => setBtoclYn(toUpperOneChar(e.target.value))} /></div>
         <div className="form-group"><label>Include exempted in BTOCS (Y/N)</label><input className="form-input" value={btocsYn} maxLength={1} onChange={(e) => setBtocsYn(toUpperOneChar(e.target.value))} /></div>
         <div className="form-group"><label>B2CL LIMIT 250000/100000 (1/2)</label><input className="form-input" value={b2clLimitMode} maxLength={1} onChange={(e) => setB2clLimitMode(toUpperOneChar(e.target.value))} /></div>
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>← Back</button>
-          <button type="submit" className="btn btn-primary" disabled={loading}>{loading ? 'Loading…' : 'Run'}</button>
-        </div>
       </form>
     </div>
   );

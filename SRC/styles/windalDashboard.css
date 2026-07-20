@@ -383,10 +383,13 @@
     max(14px, env(safe-area-inset-left, 0px));
   -webkit-overflow-scrolling: touch;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
 }
 
 .windal-dash__welcome {
   margin-bottom: 18px;
+  text-align: center;
 }
 
 .windal-dash__welcome-title {
@@ -402,6 +405,7 @@
   font-size: 14px;
   color: #64748b;
   line-height: 1.45;
+  text-align: center;
 }
 
 .windal-dash__section-title {
@@ -419,6 +423,14 @@
   margin-top: 8px;
   padding-top: 16px;
   border-top: 1px solid #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.windal-dash__module-block .windal-dash__section-title {
+  width: 100%;
+  text-align: center;
 }
 
 .windal-dash__grid {
@@ -437,6 +449,24 @@
   gap: 12px;
   width: 100%;
   max-width: 100%;
+}
+
+/* Module reports (e.g. GST): centered tile row, no left-clump empty space */
+.windal-dash__grid--module {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.windal-dash__grid--module .windal-dash__tile {
+  flex: 0 0 auto;
+  width: 112px;
+  max-width: calc(50% - 6px);
 }
 
 .windal-dash__tile {

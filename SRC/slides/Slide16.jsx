@@ -4,6 +4,8 @@ import { downloadExcelWorkbook } from '../utils/excelExport';
 import { toDisplayDate, toInputDateString, toOracleDate } from '../utils/dateFormat';
 import { generatePDF, sharePdfWithWhatsApp } from '../utils/pdfgenerator';
 import SessionInfoLine, { SessionLineText } from '../components/SessionInfoLine';
+import { advanceReportFormOnEnter, handleReportDateEnter } from '../utils/reportFormFocus';
+import '../styles/gstReportEntry.css';
 
 function num(v) {
   const n = Number(v);
@@ -274,6 +276,7 @@ export default function Slide16({ apiBase, formData, onPrev, onReset, reportMode
   const mainTopScrollRef = useRef(null);
   const mainTopInnerRef = useRef(null);
   const mainGridScrollRef = useRef(null);
+  const formRef = useRef(null);
   const detailTopScrollRef = useRef(null);
   const detailTopInnerRef = useRef(null);
   const detailGridScrollRef = useRef(null);
@@ -997,13 +1000,18 @@ export default function Slide16({ apiBase, formData, onPrev, onReset, reportMode
   }
 
   return (
-    <div className="slide slide-16">
+    <div className="slide slide-16 report-entry--compact">
       <h2>{titleBase}</h2>
       <SessionInfoLine formData={formData} helpReportId={reportMode === 'purchase' ? 'hsn-purchase' : 'hsn-sales'} />
       {lookupError ? <div className="form-api-error">{lookupError}</div> : null}
       {error ? <div className="form-api-error">{error}</div> : null}
 
-      <form onSubmit={runReport} className="report-form">
+      <form
+        ref={formRef}
+        onSubmit={runReport}
+        className="report-form"
+        onKeyDown={(e) => advanceReportFormOnEnter(e, formRef.current)}
+      >
         <div className="button-group button-group--form-top">
           <button type="button" className="btn btn-secondary" onClick={onPrev}>
             ← Back
@@ -1014,11 +1022,11 @@ export default function Slide16({ apiBase, formData, onPrev, onReset, reportMode
         </div>
         <div className="form-group">
           <label>Starting Date</label>
-          <input type="date" className="form-input" value={sDate} onChange={(e) => setSDate(e.target.value)} required />
+          <input type="date" className="form-input" value={sDate} onChange={(e) => setSDate(e.target.value)} onKeyDown={(e) => handleReportDateEnter(e, formRef.current)} required />
         </div>
         <div className="form-group">
           <label>Ending Date</label>
-          <input type="date" className="form-input" value={eDate} onChange={(e) => setEDate(e.target.value)} required />
+          <input type="date" className="form-input" value={eDate} onChange={(e) => setEDate(e.target.value)} onKeyDown={(e) => handleReportDateEnter(e, formRef.current)} required />
         </div>
         <div className="form-group">
           <label>(R)egd / (U)nregd / (C)omplete</label>
@@ -1039,7 +1047,7 @@ export default function Slide16({ apiBase, formData, onPrev, onReset, reportMode
             placeholder="0 for all"
           />
         </div>
-        <div className="form-group">
+        <div className="form-group form-group--span2">
           <label>Specific Party</label>
           <input className="form-input" list={datalistId} value={code} onChange={(e) => setCode(e.target.value)} />
           <datalist id={datalistId}>
@@ -1049,15 +1057,6 @@ export default function Slide16({ apiBase, formData, onPrev, onReset, reportMode
               </option>
             ))}
           </datalist>
-        </div>
-
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? 'Loading…' : runButtonText}
-          </button>
         </div>
       </form>
     </div>
