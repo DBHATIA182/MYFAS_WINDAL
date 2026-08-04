@@ -1,0 +1,5413 @@
+
+
+]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+VERSION =   3.00
+
+
+
+
+
+dataenvironment
+
+
+
+
+
+dataenvironment
+
+
+
+
+
+Dataenvironment
+
+
+
+
+
+_Top = 220
+Left = 1
+Width = 520
+Height = 200
+DataSource = .NULL.
+Name = "Dataenvironment"
+
+
+
+
+
+
+1
+
+
+
+
+
+1
+
+
+
+
+
+form
+
+
+
+
+
+form
+
+
+
+
+
+Form1
+
+
+
+
+
+ScaleMode = 3
+Height = 385
+Width = 685
+DoCreate = .T.
+AutoCenter = .T.
+BorderStyle = 3
+Caption = "Purchase Book"
+Closable = .F.
+TitleBar = 0
+WindowState = 0
+BackColor = 255,255,255
+xtype = .F.
+Name = "Form1"
+
+
+
+
+
+PROCEDURE f1_help
+PARAMETERS tbname,fld1,fld2,FLD3,tagname,FILTVALUE,FILTFLD
+IF !EMPTY(FILTVALUE) .AND. !EMPTY(FILTFLD)
+ MVAR="SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE AND &FILTFLD=?FILTVALUE ORDER BY &FLD1" 
+ELSE
+ MVAR="SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE ORDER BY &FLD1"
+ENDI
+SQLEXEC(GNCONNHANDLE,MVAR,'X0')
+SELECT * FROM X0 INTO CURSOR F1HELP
+DO FORM F1_HELP WITH 'F1HELP'  TO G_XX
+
+ENDPROC
+PROCEDURE Init
+PARAMETERS GFORMTYPE
+THISFORM.RType=GFORMTYPE
+THISFORM.LABEL3.CAPTION='PENDING SALES ORDER ' 
+THISFORM.SDT.VALUE=G_SDATE
+THISFORM.EDT.VALUE=G_EDATE
+thisform.xls=''
+THISFORM.MSC.Value='S'
+ENDPROC
+
+
+
+
+
+{ 
+
+
+b
+
+b
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+G
+C
+GODOWN
+GOD_NAME
+GOD_CODE	
+COMP_CODE
+GODOWN
+
+
+
+
+
+
+
+%
+n
+
+F
+
+T
+
+
+
+
+
+
+C
+
+
+
+
+U
+
+THISFORM
+F1_HELP
+G_XX
+F1HELP
+GODCODE
+VALUE
+GOD_CODE
+SETFOCUS
+Click,
+
+
+
+
+1
+q
+q
+1A
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+b
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+W
+
+
+
+
+
+
+o
+
+
+
+
+
+i
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+KeyPress,
+
+
+
+
+1
+
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+9
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+W
+
+
+
+
+
+
+o
+
+
+
+
+
+i
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+KeyPress,
+
+
+
+
+1
+
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+9
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+CArial, 0, 9, 5, 15, 12, 32, 3, 0
+Tahoma, 0, 8, 5, 13, 11, 27, 2, 0
+
+
+
+
+
+
+Form1
+
+
+
+
+
+godhlp
+
+
+
+
+
+rtype
+xls
+xtype
+*f1_help 
+
+
+
+
+
+
+shape
+
+
+
+
+
+shape
+
+
+
+
+
+Shape3
+
+
+
+
+
+Form1
+
+
+
+
+
+hTop = 325
+Left = 0
+Height = 59
+Width = 684
+Curvature = 0
+BackColor = 216,216,190
+Name = "Shape3"
+
+
+
+
+
+
+shape
+
+
+
+
+
+shape
+
+
+
+
+
+Shape2
+
+
+
+
+
+Form1
+
+
+
+
+
+hTop = 36
+Left = 0
+Height = 288
+Width = 684
+Curvature = 0
+BackColor = 216,216,190
+Name = "Shape2"
+
+
+
+
+
+
+shape
+
+
+
+
+
+shape
+
+
+
+
+
+Shape1
+
+
+
+
+
+Form1
+
+
+
+
+
+fTop = 0
+Left = 0
+Height = 35
+Width = 684
+Curvature = 0
+BackColor = 216,216,190
+Name = "Shape1"
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+proceed
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 336
+Left = 161
+Height = 40
+Width = 109
+Caption = "\<Proceed"
+TabIndex = 12
+ColorSource = 3
+ColorScheme = 24
+ForeColor = 64,0,128
+Name = "proceed"
+
+
+
+
+
+PROCEDURE Click
+rsdt=thisform.sdt.value
+redt=thisform.edt.value
+SCODE=RTRIM(THISFORM.SCODE.VALUE)
+ICODE=THISFORM.ICODE.VALUE
+SET PROC TO SORDER
+DO CASE
+CASE THISFORM.RTYPE=1
+ DO SOPND WITH RSDT,REDT,SCODE,ICODE,THISFORM.MSC.VALUE,;
+ THISFORM.BCODE.VALUE,1,THISFORM.QNty_ignore.VALUE,;
+ THISFORM.M_RAKE_TRUCK.VALUE,THISFORM.D_E.VALUE,THISFORM.GODcode.VALUE
+ GO TOP
+ DO CASE
+ CASE thisform.xls='Y'
+  DO form rptexcel with 'SOPND'
+ CASE THISFORM.XLS='S'
+  DO FORM SOSUM_SCREEN 
+ OTHERWISE
+  DO RPTPRG WITH 'SOPND',''
+ ENDCASE
+CASE THISFORM.RTYPE=3 
+ DO SOPND WITH RSDT,REDT,SCODE,ICODE,THISFORM.MSC.VALUE,;
+ THISFORM.BCODE.VALUE,3,THISFORM.QNty_ignore.VALUE,;
+ THISFORM.M_RAKE_TRUCK.VALUE,THISFORM.D_E.VALUE,THISFORM.GODcode.VALUE
+ GO TOP
+ DO CASE
+ CASE thisform.xls='Y'
+  DO form rptexcel with 'SOPND'
+ CASE THISFORM.XLS='S'
+  DO FORM SOSUM_SCREEN 
+ OTHERWISE
+  DO RPTPRG WITH 'SOPND',''
+ ENDCASE
+CASE THISFORM.RTYPE=4 
+ DO SOPNDDET1 WITH RSDT,REDT,SCODE,ICODE,THISFORM.MSC.VALUE,thisform.sono.value,;
+ THISFORM.BCODE.VALUE,THISFORM.QNTY_ignore.VALUE,;
+ THISFORM.M_RAKE_TRUCK.VALUE,THISFORM.D_E.VALUE,THISFORM.GODcode.VALUE
+ GO TOP
+ DO CASE
+ CASE thisform.xls='Y'
+  DO form rptexcel with 'SOPNDDET1'
+ CASE THISFORM.XLS='S'
+  *DO FORM SOPNDDET_SCREEN 
+ OTHERWISE
+  DO RPTPRG WITH 'SOPNDDET1',''
+ ENDCASE
+ 
+OTHERWISE
+ DO SOPNDDET WITH RSDT,REDT,SCODE,ICODE,THISFORM.MSC.VALUE,thisform.sono.value,;
+ THISFORM.BCODE.VALUE,THISFORM.QNTY_ignore.VALUE,;
+ THISFORM.M_RAKE_TRUCK.VALUE,THISFORM.D_E.VALUE,THISFORM.GODCOde.VALUE
+ GO TOP
+ DO CASE
+ CASE thisform.xls='Y'
+  DO form rptexcel with 'SOPNDDET'
+ CASE THISFORM.XLS='S'
+  DO FORM SOPNDDET_SCREEN 
+ OTHERWISE
+  DO RPTPRG WITH 'SOPNDDET',''
+ ENDCASE
+ENDCASE
+thisform.xls=''
+
+ENDPROC
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{
+
+
+%
+
+
+
+
+
+
+
+
+^
+
+
+
+
+6
+
+
+
+
+
+
+
+
+
+
+
+U
+
+0
+
+
+
+
+
+%
+
+)
+
+
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+THISFORM
+GODHLP
+CLICK>
+%C
+
+
+
+
+7
+T
+C
+
+
+
+VZ
+T
+M
+select god_name from godown where comp_code=?g_compcode and god_code=?GODCODE
+%C
+
+
+X0i
+
+
+C
+z
+C
+
+ C
+x
+
+o
+X0
+X1
+% 
+32
+C
+Invalid Godown Code
+Error Messagex
+T
+
+
+
+
+
+
+
+
+U
+
+THISFORM
+GODCODE
+VALUE
+MVAR
+GNCONNHANDLE
+LAARR
+X0
+X1
+KeyPress,
+
+
+
+
+	
+LostFocus
+
+
+
+
+1
+
+
+A
+2
+aQ
+A
+!!1A
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+e
+
+
+
+
+
+
+
+
+
+
+
+A
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+$
+
+T
+
+
+
+S
+C
+
+
+
+
+U
+
+THISFORM
+XLS
+PROCEED
+CLICK
+Click,
+
+
+
+
+1
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+=
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+7
+
+	
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+I
+C
+master
+NAME
+CITY
+CODE
+NAME
+B
+SUBSTR(CODE,1,1)
+
+
+
+%
+
+
+F
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+
+C
+
+
+	
+
+U
+
+
+THISFORM
+F1_HELP
+G_XX
+F1HELP
+BCODE
+VALUE
+CODE
+BNAME
+NAME
+SETFOCUS
+Click,
+
+
+
+
+1
+
+q
+11A
+5
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+S
+
+
+
+
+
+
+h
+
+
+
+
+
+b
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+C
+
+
+
+U
+
+THISFORM
+RELEASE
+Click,
+
+
+
+
+1
+
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Form1
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+quit
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 336
+Left = 467
+Height = 40
+Width = 97
+Caption = "\<Quit"
+TabIndex = 15
+ColorSource = 3
+ColorScheme = 24
+ForeColor = 64,0,128
+Name = "quit"
+
+
+
+
+
+
+0PROCEDURE Click
+thisform.release()
+
+ENDPROC
+
+
+
+
+
+
+PROCEDURE Click
+THISFORM.F1_HELP('GODOWN','GOD_NAME','GOD_CODE','COMP_CODE','GODOWN','','')
+IF G_XX
+ SELECT F1HELP
+ THISFORM.GODCODE.VALUE=GOD_CODE
+ENDIF
+THISFORM.GODCODE.SETFOCUS()
+
+ENDPROC
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+sdt
+
+
+
+
+
+Form1
+
+
+
+
+
+Alignment = 3
+Value = {}
+ControlSource = ""
+Format = "E"
+Height = 21
+InputMask = ""
+Left = 210
+TabIndex = 1
+Top = 41
+Width = 120
+Name = "sdt"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label1
+
+
+
+
+
+Form1
+
+
+
+
+
+yBackStyle = 0
+Caption = "Starting Date"
+Height = 17
+Left = 39
+Top = 41
+Width = 150
+TabIndex = 19
+Name = "Label1"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label2
+
+
+
+
+
+Form1
+
+
+
+
+
+wBackStyle = 0
+Caption = "Ending Date"
+Height = 17
+Left = 39
+Top = 65
+Width = 150
+TabIndex = 23
+Name = "Label2"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+edt
+
+
+
+
+
+Form1
+
+
+
+
+
+Alignment = 3
+Value = {}
+ControlSource = ""
+Format = "E"
+Height = 21
+InputMask = ""
+Left = 210
+TabIndex = 2
+Top = 65
+Width = 120
+Name = "edt"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label3
+
+
+
+
+
+Form1
+
+
+
+
+
+FontBold = .T.
+FontItalic = .F.
+FontSize = 14
+BackStyle = 0
+Caption = "SALES BOOK"
+Height = 25
+Left = 140
+Top = 6
+Width = 528
+TabIndex = 24
+ForeColor = 0,128,0
+Name = "Label3"
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+excel
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 336
+Left = 369
+Height = 40
+Width = 97
+Caption = "\<Export"
+TabIndex = 13
+ColorSource = 3
+ColorScheme = 24
+ForeColor = 64,0,128
+Name = "excel"
+
+
+
+
+
+
+HPROCEDURE Click
+thisform.xls='Y'
+thisform.proceed.click()
+
+ENDPROC
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+$
+
+T
+
+
+
+Y
+C
+
+
+
+
+U
+
+THISFORM
+XLS
+PROCEED
+CLICK
+Click,
+
+
+
+
+1
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+=
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label4
+
+
+
+
+
+Form1
+
+
+
+
+
+yBackStyle = 0
+Caption = "Specific Code"
+Height = 17
+Left = 39
+Top = 89
+Width = 150
+TabIndex = 26
+Name = "Label4"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+scode
+
+
+
+
+
+Form1
+
+
+
+
+
+Alignment = 3
+Value = 
+ControlSource = ""
+Format = "!"
+Height = 21
+InputMask = ""
+Left = 210
+TabIndex = 3
+Top = 89
+Width = 96
+Name = "scode"
+
+
+
+
+
+PROCEDURE LostFocus
+IF !EMPTY(THISFORM.SCODE.VALUE)
+ MCODE=RTRIM(THISFORM.SCODE.VALUE)
+ SQLEXEC(GNCONNHANDLE,'SELECT NAME FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE','X0')
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY=0
+  MESSAGEBOX('!!! Invalid Code !!!')
+  THISFORM.SCODE.VALUE=''
+  THISFORM.MNAME.VALUE=''
+ ENDI
+ENDI
+ENDPROC
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+if NKEYCODE=28 
+ THISFORM.CDHLP.CLICK
+ENDI
+ENDPROC
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+7
+
+	
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+?
+C
+ITEMMAST	
+ITEM_NAME	
+ITEM_CODE
+S_CODE
+
+
+
+
+
+
+
+%
+y
+
+F
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+
+C
+
+
+	
+
+U
+
+
+THISFORM
+F1_HELP
+G_XX
+F1HELP
+ICODE
+VALUE	
+ITEM_CODE
+INAME	
+ITEM_NAME
+SETFOCUS
+Click,
+
+
+
+
+1
+
+q
+11A
+5
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+Alignment = 3
+Value = 
+Format = ""
+Height = 21
+InputMask = ""
+Left = 210
+TabIndex = 11
+Top = 281
+Width = 100
+Name = "godcode"
+
+
+
+
+
+
+godcode
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label5
+
+
+
+
+
+Form1
+
+
+
+
+
+zBackStyle = 0
+Caption = "Specific Item"
+Height = 17
+Left = 39
+Top = 113
+Width = 150
+TabIndex = 25
+Name = "Label5"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+ICODE
+
+
+
+
+
+Form1
+
+
+
+
+
+Alignment = 3
+Value = 0
+ControlSource = ""
+Format = "!R"
+Height = 21
+InputMask = "99999"
+Left = 210
+MaxLength = 10
+TabIndex = 4
+Top = 113
+Width = 96
+Name = "ICODE"
+
+
+
+
+
+PROCEDURE LostFocus
+IF THISFORM.ICODE.VALUE<>0
+ ICODE=THISFORM.ICODE.VALUE
+ SQLEXEC(GNCONNHANDLE,'SELECT ITEM_NAME FROM ITEMMAST WHERE COMP_CODE=?G_COMPCODE AND ITEM_CODE=?ICODE','X0')
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY=0
+  MESSAGEBOX('!!! Invalid Item Code !!!')
+  THISFORM.ICODE.VALUE=0
+  THISFORM.INAME.VALUE=''
+ ELSE
+  THISFORM.INAME.VALUE=ITEM_NAME
+ ENDI
+ENDI
+ENDPROC
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+if NKEYCODE=28 
+ THISFORM.IHLP.CLICK
+ENDI
+ENDPROC
+
+
+
+
+
+ 
+
+
+o
+
+o
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+_
+
+
+%
+
+
+
+
+
+
+
+
+&
+
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+8
+C
+MASTER
+NAME
+CITY
+CODE
+NAME
+
+
+
+
+
+
+
+%
+r
+
+F
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+
+C
+
+
+	
+
+U
+
+
+THISFORM
+F1_HELP
+G_XX
+F1HELP
+SCODE
+VALUE
+CODE
+MNAME
+NAME
+SETFOCUS
+Click,
+
+
+
+
+1
+
+q
+11A
+5
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+o
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Top = 281
+Left = 312
+Height = 21
+Width = 25
+Picture = ..\buttons\locate.bmp
+DownPicture = ..\
+DisabledPicture = ..\
+Caption = ""
+TabIndex = 34
+ToolTipText = "Item Master Help"
+ColorSource = 0
+ColorScheme = 1
+ForeColor = 255,255,255
+Name = "godhlp"
+
+
+
+
+
+
+Form1
+
+
+
+
+
+Label21
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+cdhlp
+
+
+
+
+
+Form1
+
+
+
+
+ETop = 89
+Left = 311
+Height = 21
+Width = 20
+FontName = "Tahoma"
+FontSize = 8
+Picture = ..\..\expfas\buttons\locate.bmp
+DownPicture = ..\..\expfas\
+DisabledPicture = ..\..\expfas\
+Caption = ""
+TabIndex = 28
+ToolTipText = "Item Master Help"
+ColorSource = 0
+ColorScheme = 1
+ForeColor = 255,255,255
+Name = "cdhlp"
+
+
+
+
+
+
+PROCEDURE Click
+THISFORM.F1_HELP('MASTER','NAME','CITY','CODE','NAME','','')
+IF G_XX
+ SELECT F1HELP
+ THISFORM.SCODE.VALUE=CODE
+ THISFORM.MNAME.VALUE=NAME
+ENDIF
+THISFORM.SCODE.SETFOCUS()
+
+
+
+
+ENDPROC
+
+
+
+
+
+
+~BackStyle = 0
+Caption = "Loading Location"
+Height = 17
+Left = 40
+Top = 281
+Width = 100
+TabIndex = 32
+Name = "Label21"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+DPROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+
+ENDPROC
+
+
+
+
+
+
+Form1
+
+
+
+
+
+d_e
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+Label11
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+M_RAKE_TRUCK
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+mname
+
+
+
+
+
+Form1
+
+
+
+
+
+Alignment = 3
+Value = 
+ControlSource = ""
+Enabled = .F.
+Format = "!"
+Height = 21
+InputMask = ""
+Left = 339
+TabIndex = 17
+Top = 89
+Width = 314
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "mname"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+INAME
+
+
+
+
+
+Form1
+
+
+
+
+
+Alignment = 3
+Value = 
+ControlSource = ""
+Enabled = .F.
+Format = "!"
+Height = 21
+InputMask = ""
+Left = 339
+TabIndex = 18
+Top = 113
+Width = 314
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "INAME"
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+IHLP
+
+
+
+
+
+Form1
+
+
+
+
+ETop = 113
+Left = 311
+Height = 20
+Width = 20
+FontName = "Tahoma"
+FontSize = 8
+Picture = ..\..\expfas\buttons\locate.bmp
+DownPicture = ..\..\expfas\
+DisabledPicture = ..\..\expfas\
+Caption = ""
+TabIndex = 27
+ToolTipText = "Item Master Help"
+ColorSource = 0
+ColorScheme = 1
+ForeColor = 255,255,255
+Name = "IHLP"
+
+
+
+
+
+
+PROCEDURE Click
+THISFORM.F1_HELP('ITEMMAST','ITEM_NAME','ITEM_CODE','S_CODE','','')
+IF G_XX
+ SELECT F1HELP
+ THISFORM.ICODE.VALUE=ITEM_CODE
+ THISFORM.INAME.VALUE=ITEM_NAME
+ENDIF
+THISFORM.ICODE.SETFOCUS()
+
+
+
+
+ENDPROC
+
+
+
+
+
+
+Alignment = 3
+Value = 
+ControlSource = ""
+Format = "!"
+Height = 21
+InputMask = ""
+Left = 210
+MaxLength = 1
+TabIndex = 10
+Top = 257
+Width = 100
+Name = "d_e"
+
+
+
+
+
+
+BackStyle = 0
+Caption = "(D)omestic / (E)xport"
+Height = 17
+Left = 41
+Top = 257
+Width = 150
+TabIndex = 29
+Name = "Label11"
+
+
+
+
+
+
+DPROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+
+ENDPROC
+
+
+
+
+
+
+textbox
+
+
+
+
+
+msc
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+TYPE
+
+
+
+
+
+Form1
+
+
+
+
+
+jHeight = 25
+Left = 576
+MaxLength = 2
+TabIndex = 30
+Top = 6
+Visible = .F.
+Width = 37
+Name = "TYPE"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label6
+
+
+
+
+
+Form1
+
+
+
+
+
+BackStyle = 0
+Caption = "(S)ale / (C)hallan"
+Height = 17
+Left = 39
+Top = 137
+Width = 150
+TabIndex = 20
+Name = "Label6"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+Alignment = 3
+Value = 
+ControlSource = ""
+Format = ""
+Height = 21
+InputMask = ""
+Left = 210
+MaxLength = 1
+TabIndex = 5
+Top = 137
+Width = 120
+Name = "msc"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label7
+
+
+
+
+
+Form1
+
+
+
+
+
+BackStyle = 0
+Caption = "Specific Order No."
+Height = 17
+Left = 39
+Top = 161
+Width = 150
+TabIndex = 21
+Name = "Label7"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+sono
+
+
+
+
+
+Form1
+
+
+
+
+
+Alignment = 3
+Value = 0
+ControlSource = ""
+Format = "R"
+Height = 21
+InputMask = "999999"
+Left = 210
+MaxLength = 1
+TabIndex = 6
+Top = 161
+Width = 120
+Name = "sono"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label8
+
+
+
+
+
+Form1
+
+
+
+
+
+sBackStyle = 0
+Caption = "Broker"
+Height = 17
+Left = 40
+Top = 185
+Width = 150
+TabIndex = 33
+Name = "Label8"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+BCODE
+
+
+
+
+
+Form1
+
+
+
+
+
+Alignment = 3
+Value = 
+ControlSource = ""
+Format = "!"
+Height = 21
+InputMask = ""
+Left = 210
+MaxLength = 6
+TabIndex = 7
+Top = 185
+Width = 100
+Name = "BCODE"
+
+
+
+
+
+:PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+if NKEYCODE=28 
+ THISFORM.BHLP.CLICK
+ENDI
+ENDPROC
+PROCEDURE LostFocus
+IF !EMPTY(THISFORM.BCODE.VALUE)
+ CATCODE=RTRIM(THISFORM.BCODE.VALUE)
+ MVAR='SELECT NAME FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?CATCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ Endif  	  
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY=0
+  MESSAGEBOX('!!! Invalid Broker Code !!!')
+  THISFORM.bCODE.VALUE=''
+  THISFORM.bNAME.VALUE=''
+ ENDI
+ENDI
+ENDPROC
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+|
+
+
+%
+
+
+
+
+
+
+
+
+l
+
+
+
+
+B
+
+
+
+
+
+
+
+
+
+
+
+U
+
+0
+
+
+
+
+
+%
+
+)
+
+
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+THISFORM
+BHLP
+CLICK>
+%C
+
+
+
+
+7
+T
+C
+
+
+
+VR
+T
+E
+SELECT NAME FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?CATCODE
+%C
+
+
+X0i
+
+
+C
+z
+C
+
+ C
+x
+
+o
+X0
+X1
+% 
+3'
+C
+!!! Invalid Broker Code !!!x
+T
+
+
+
+
+
+
+T
+
+	
+
+
+
+
+
+
+U
+
+
+THISFORM
+BCODE
+VALUE
+CATCODE
+MVAR
+GNCONNHANDLE
+LAARR
+X0
+X1
+BNAME
+KeyPress,
+
+
+
+
+	
+LostFocus
+
+
+
+
+1
+
+
+A
+2
+aQ!
+A
+!q11A
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+d
+
+
+
+
+
+
+
+
+
+
+
+/
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+BHLP
+
+
+
+
+
+Form1
+
+
+
+
+FTop = 185
+Left = 312
+Height = 21
+Width = 20
+FontName = "Tahoma"
+FontSize = 8
+Picture = ..\..\tirudal\buttons\locate.bmp
+DownPicture = ..\..\expfas\
+DisabledPicture = ..\..\expfas\
+Caption = ""
+TabIndex = 35
+ToolTipText = "Item Master Help"
+ColorSource = 0
+ColorScheme = 1
+ForeColor = 255,255,255
+Name = "BHLP"
+
+
+
+
+
+
+PROCEDURE Click
+THISFORM.F1_HELP('master','NAME','CITY','CODE','NAME','B','SUBSTR(CODE,1,1)')
+IF G_XX
+ SELECT F1HELP
+ THISFORM.BCODE.VALUE=CODE
+ THISFORM.BNAME.VALUE=NAME
+ENDIF
+THISFORM.BCODE.SETFOCUS()
+
+
+
+
+ENDPROC
+
+
+
+
+
+
+Alignment = 3
+Value = 
+ControlSource = ""
+Format = "!"
+Height = 21
+InputMask = ""
+Left = 210
+MaxLength = 1
+TabIndex = 9
+Top = 233
+Width = 100
+Name = "M_RAKE_TRUCK"
+
+
+
+
+
+
+~BackStyle = 0
+Caption = "RAKE/TRUCK (R/T)"
+Height = 17
+Left = 39
+Top = 233
+Width = 150
+TabIndex = 31
+Name = "Label10"
+
+
+
+
+
+
+Label10
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+btnscr
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+BNAME
+
+
+
+
+
+Form1
+
+
+
+
+
+Alignment = 3
+Value = 
+ControlSource = ""
+Enabled = .F.
+Format = "!"
+Height = 21
+InputMask = ""
+Left = 340
+TabIndex = 16
+Top = 185
+Width = 314
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "BNAME"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label9
+
+
+
+
+
+Form1
+
+
+
+
+
+|BackStyle = 0
+Caption = "Ignore Quantity"
+Height = 17
+Left = 39
+Top = 209
+Width = 150
+TabIndex = 22
+Name = "Label9"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+qnty_ignore
+
+
+
+
+
+Form1
+
+
+
+
+
+Alignment = 3
+Value = 0
+ControlSource = ""
+Format = ""
+Height = 21
+InputMask = "999999999.999"
+Left = 210
+MaxLength = 1
+TabIndex = 8
+Top = 209
+Width = 120
+Name = "qnty_ignore"
+
+
+
+
+
+
+Top = 336
+Left = 271
+Height = 40
+Width = 97
+Caption = "\<Screen"
+TabIndex = 14
+ColorSource = 3
+ColorScheme = 24
+ForeColor = 64,0,128
+Name = "btnscr"
+
+
+
+
+
+
+HPROCEDURE Click
+thisform.xls='S'
+thisform.proceed.click()
+
+ENDPROC
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+1
+
+
+%
+
+
+
+
+
+
+
+
+?
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+ 
+%
+
+
+
+
+
+T
+
+
+
+
+c
+C
+O
+SELECT ITEM_NAME FROM ITEMMAST WHERE COMP_CODE=?G_COMPCODE AND ITEM_CODE=?ICODE
+X0i
+o
+X0
+X1
+% 
+
+%
+C
+!!! Invalid Item Code !!!x
+T
+
+
+
+
+
+T
+
+
+
+
+
+
+
+T
+
+
+
+
+
+
+
+U
+
+THISFORM
+ICODE
+VALUE
+GNCONNHANDLE
+X0
+X1
+INAME	
+ITEM_NAME0
+
+
+
+
+
+%
+
+)
+
+
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+THISFORM
+IHLP
+CLICK	
+LostFocus,
+
+
+
+
+
+KeyPress
+
+
+
+1
+q11!Q11
+1A
+A
+2
+
+
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+f
+
+f
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+P@
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+%C
+
+
+
+
+
+
+T
+C
+
+
+
+VW
+C
+C
+SELECT NAME FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE
+X0i
+o
+X0
+X1
+% 
+
+ 
+C
+!!! Invalid Code !!!x
+T
+
+
+
+
+
+
+T
+
+
+
+
+
+
+
+
+U
+
+THISFORM
+SCODE
+VALUE
+MCODE
+GNCONNHANDLE
+X0
+X1
+MNAME0
+
+
+
+
+
+%
+
+)
+
+
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+THISFORM
+CDHLP
+CLICK	
+LostFocus,
+
+
+
+
+
+KeyPressa
+
+
+
+1
+aQq!11A
+A
+2
+
+
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+T
+
+
+
+
+
+
+
+s
+
+
+
+
+
+
+
+)
+
+
+f
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+LPROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+IF NKEYCODE=28
+ THISFORM.godhlp.CLICK
+ENDI
+ENDPROC
+PROCEDURE LostFocus
+if !EMPTY(thisform.godcode.value)
+ GODCODE=RTRIM(THISFORM.GODCODE.VALUE)
+ MVAR='select god_name from godown where comp_code=?g_compcode and god_code=?GODCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR X1
+ if _tally=0
+  messagebox('Invalid Godown Code',16,'Error Message')
+  thisform.godcode.Value=''
+ endi
+endi
+ENDPROC
+
+
+
+
+
+F 
+
+
+-
+
+-
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+k
+
+
+
+
+
+
+
+5
+
+
+z
+
+
+
+
+
+
+
+
+
+
+
+U
+
+j
+T
+
+
+
+
+
+T
+
+
+
+
+T
+C
+
+
+V
+T
+
+
+
+
+G+(
+SORDER
+Hj
+S
+
+	
+fY
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#)
+H
+b
+
+
+
+Y
+
+rptexcel
+SOPND
+
+
+
+SB
+
+SOSUM_SCREEN
+2b
+
+
+SOPND
+
+
+
+
+	
+bY
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#)
+H^
+
+
+
+Y
+
+rptexcel
+SOPND
+
+
+
+S>
+
+SOSUM_SCREEN
+2^
+
+
+SOPND
+
+
+
+
+	
+V]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#)
+HR
+
+
+
+Y
+
+rptexcel	
+SOPNDDET1
+
+
+
+S.
+2R
+
+	
+SOPNDDET1
+
+
+
+2S]
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#)
+HO
+
+
+
+Y
+
+
+rptexcel
+SOPNDDET
+
+
+
+S,
+
+SOPNDDET_SCREEN
+2O
+
+
+SOPNDDET
+
+
+
+
+T
+
+
+
+
+U
+
+RSDT
+THISFORM
+SDT
+VALUE
+REDT
+EDT
+SCODE
+ICODE
+SORDER
+RTYPE
+SOPND
+MSC
+BCODE
+QNTY_IGNORE
+M_RAKE_TRUCK
+D_E
+GODCODE
+XLS
+RPTEXCEL
+SOSUM_SCREEN
+RPTPRG	
+SOPNDDET1
+SONO
+SOPNDDET
+SOPNDDET_SCREEN
+Click,
+
+
+
+
+1
+11Q1
+
+AQ
+
+QQA
+A
+AQ
+
+QQA
+A
+AQ
+
+QQ
+A
+
+Q
+
+QQq
+A
+A
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+-
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+}
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+m
+
+
+%
+
+
+
+
+
+
+
+
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+`
+4
+
+
+
+
+
+
+
+
+%C
+
+
+C
+
+	
+t
+MVAR="SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE AND &FILTFLD=?FILTVALUE ORDER BY &FLD1" 
+
+[
+MVAR="SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE ORDER BY &FLD1"
+
+
+C
+
+
+X0i
+o
+X0
+F1HELP
+
+F1_HELP(
+
+F1HELP
+U
+
+TBNAME
+FLD1
+FLD2
+FLD3
+TAGNAME	
+FILTVALUE
+FILTFLD
+GNCONNHANDLE
+MVAR
+X0
+F1HELP
+F1_HELP
+G_XX
+
+4
+
+
+T
+
+
+
+'
+T
+
+
+
+PENDING SALES ORDER 
+T
+
+
+
+
+T
+
+
+	
+
+T
+
+
+
+
+
+T
+
+
+
+S
+U
+	
+GFORMTYPE
+THISFORM
+RTYPE
+LABEL3
+CAPTION
+SDT
+VALUE
+G_SDATE
+EDT
+G_EDATE
+XLS
+MSC
+f1_help,
+
+
+
+
+
+Init
+
+
+
+1
+A
+A
+Aa3
+q
+q11A1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

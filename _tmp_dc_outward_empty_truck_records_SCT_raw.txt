@@ -1,0 +1,2300 @@
+
+
++U
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+VERSION =   3.00
+
+
+
+
+
+dataenvironment
+
+
+
+
+
+dataenvironment
+
+
+
+
+
+Dataenvironment
+
+
+
+
+
+_Top = 220
+Left = 1
+Width = 520
+Height = 200
+DataSource = .NULL.
+Name = "Dataenvironment"
+
+
+
+
+
+
+1
+
+
+
+
+
+1
+
+
+
+
+
+form
+
+
+
+
+
+form
+
+
+
+
+
+form1
+
+
+
+
+
+ScaleMode = 3
+Height = 264
+Width = 420
+DoCreate = .T.
+AutoCenter = .T.
+BorderStyle = 3
+Caption = "Purchase Book"
+Closable = .F.
+TitleBar = 0
+WindowState = 0
+BackColor = 255,255,255
+e_found = .F.
+Name = "form1"
+
+
+
+
+
+PROCEDURE f1_help
+PARAMETERS tbname,fld1,fld2,FLD3,tagname,FILTVALUE,FILTFLD
+IF !EMPTY(FILTVALUE) .AND. !EMPTY(FILTFLD)
+SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME WHERE &FILTFLD=FILTVALUE ORDER BY &FLD1 INTO CURSOR F1HELP 
+ELSE
+SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME ORDER BY &FLD1 INTO CURSOR F1HELP 
+ENDI
+DO FORM F1_HELP WITH 'F1HELP'  TO G_XX
+
+ENDPROC
+PROCEDURE Init
+THISFORM.E_found='N'
+THISFORM.BILL_NO.Value=0
+THISFORM.EDT.Value=DATE()
+ENDPROC
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+*
+
+
+
+
+
+V
+
+
+
+
+<
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+
+
+
+
+%
+
+
+
+T
+
+
+%C
+
+
+ 
+IF FILE('&G_KANTA_FILE')
+"
+M_W=FILETOSTR('&G_KANTA_FILE')
+
+T
+C
+g
+T
+
+
+
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+M_W
+G_KANTA_FILE
+THISFORM
+DK_WEIGHT_EMPTY
+VALUE
+KeyPress,
+
+
+
+
+1
+
+
+!
+1A
+A
+A
+3
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+S
+
+
+
+
+
+
+h
+
+
+
+
+
+b
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+C
+
+
+
+U
+
+THISFORM
+RELEASE
+Click,
+
+
+
+
+1
+
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+form1
+
+
+
+
+
+ rtype
+xls
+e_found
+*f1_help 
+
+
+
+
+
+
+shape
+
+
+
+
+
+shape
+
+
+
+
+
+Shape3
+
+
+
+
+
+form1
+
+
+
+
+
+hTop = 205
+Left = 0
+Height = 59
+Width = 420
+Curvature = 0
+BackColor = 216,216,190
+Name = "Shape3"
+
+
+
+
+
+
+shape
+
+
+
+
+
+shape
+
+
+
+
+
+Shape2
+
+
+
+
+
+form1
+
+
+
+
+
+hTop = 36
+Left = 0
+Height = 168
+Width = 420
+Curvature = 0
+BackColor = 216,216,190
+Name = "Shape2"
+
+
+
+
+
+
+shape
+
+
+
+
+
+shape
+
+
+
+
+
+Shape1
+
+
+
+
+
+form1
+
+
+
+
+
+fTop = 0
+Left = 0
+Height = 35
+Width = 420
+Curvature = 0
+BackColor = 216,216,190
+Name = "Shape1"
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+proceed
+
+
+
+
+
+form1
+
+
+
+
+
+Top = 213
+Left = 29
+Height = 40
+Width = 109
+Caption = "\<Save"
+TabIndex = 5
+ColorSource = 3
+ColorScheme = 24
+ForeColor = 64,0,128
+Name = "proceed"
+
+
+
+
+
+PROCEDURE Click
+ M_TYPE='PN'
+ M_BILL_NO=THISFORM.BILL_no.Value
+ M_DK_WEIGHT_EMPTY=THISFORM.DK_weight_empty.Value
+ M_TRUCK_NO=RTRIM(THISFORM.TRUCK_no.Value)
+ M_BILL_DATE=THISFORM.EDT.VALUE
+ mvar='SELECT MAX(TRUCK_NO) TRUCK_NO,MAX(NVL(DK_WEIGHT_EMPTY,0)) DK_WEIGHT_EMPTY,'+;
+     'MAX(NVL(PO_NO,0)) PO_NO '+;
+     'FROM INWARD WHERE COMP_CODE=?G_COMPCODE AND TYPE=?M_TYPE AND BILL_DATE=?M_BILL_DATE '+;
+     'AND TRUCK_NO=?M_TRUCK_NO'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+*     
+SELECT NVL(TRUCK_NO,SPACE(20)) TRUCK_NO,CAST(NVL(DK_wEIGHT_EMPTY,0) AS NUMERIC(10,3)) ;
+DK_WEIGHT_EMPTY,NVL(PO_NO,000000) PO_NO FROM X0 INTO CURSOR X1
+IF _TALLY<>0 AND !EMPTY(TRUCK_NO)
+ MVAR='UPDATE INWARD SET DK_WEIGHT_EMPTY=?M_DK_WEIGHT_EMPTY WHERE COMP_CODE=?G_COMPCODE AND '+;
+      'TYPE=?M_TYPE AND BILL_DATE=?M_BILL_DATE AND TRUCK_NO=?M_TRUCK_NO'
+ If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDI
+ELSE
+ MVAR='INSERT INTO INWARD (COMP_CODE,COMP_YEAR,TYPE,BILL_dATE,TRUCK_NO,DK_WEIGHT_EMPTY) VALUES '+;
+      '(?G_COMPCODE,?G_COMPYEAR,?M_TYPE,?M_BILL_DATE,?M_TRUCK_NO,?M_DK_WEIGHT_EMPTY)'
+ If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDI 
+ENDI 
+MESSAGEBOX('DONE')
+THISFORM.BILL_NO.Value=0
+THISFORM.TRUCK_no.Value=''
+THISFORM.DK_weight_empty.Value=0
+THISFORM.EDT.SetFocus
+
+ENDPROC
+
+
+
+
+
+ 
+
+
+j
+
+j
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+!
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+.
+T
+
+
+
+
+
+T
+C
+
+
+V
+T
+
+PN
+T
+J
+SELECT MAX(TRUCK_NO) TRUCK_NO,MAX(NVL(DK_WEIGHT_EMPTY,0)) DK_WEIGHT_EMPTY,
+MAX(NVL(PO_NO,0)) PO_NO N
+FROM INWARD WHERE COMP_CODE=?G_COMPCODE AND TYPE=?M_TYPE AND BILL_DATE=?M_EDT 
+AND TRUCK_NO=?M_TRUCK_NO
+%C
+
+
+X0i
+[
+C	
+z
+C
+
+ C	
+x
+M
+o
+X0C
+CXQ
+CC
+
+
+
+N
+Q
+
+C
+
+Q
+
+X1
+% 
+'
+T
+
+
+
+
+T
+
+
+
+
+
+
+%
+
+
+
+
+
+T
+
+
+
+-
+#
+T
+
+
+
+a
+
+
+U
+
+M_EDT
+THISFORM
+EDT
+VALUE
+
+M_TRUCK_NO
+TRUCK_NO
+M_TYPE
+MVAR
+GNCONNHANDLE
+LAARR
+DK_WEIGHT_EMPTY
+PO_NO
+X0
+X1
+BILL_NO
+ENABLED	
+LostFocus,
+
+
+
+
+1
+1Q
+
+A
+11q
+A
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+b
+
+
+
+
+
+)
+
+
+j
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+!Arial, 0, 9, 5, 15, 12, 32, 3, 0
+
+
+
+
+
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+IF NKEYCODE=28
+ M_W=0
+ IF !EMPTY(G_KANTA_FILE)
+  IF FILE('&G_KANTA_FILE')
+   M_W=FILETOSTR('&G_KANTA_FILE')
+   M_W=VAL(M_W)
+   THISFORM.DK_weight_EMPTY.Value=M_W
+  ENDI 
+ ENDI 
+ENDI 
+*
+
+ENDPROC
+
+
+
+
+
+
+Alignment = 3
+Value = 0
+ControlSource = ""
+Format = "!R"
+Height = 21
+InputMask = "999999.999"
+Left = 253
+MaxLength = 1
+TabIndex = 4
+Top = 173
+Width = 120
+Name = "dk_weight_empty"
+
+
+
+
+
+
+dk_weight_empty
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+form1
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+quit
+
+
+
+
+
+form1
+
+
+
+
+
+Top = 213
+Left = 276
+Height = 40
+Width = 97
+Caption = "\<Quit"
+TabIndex = 6
+ColorSource = 3
+ColorScheme = 24
+ForeColor = 64,0,128
+Name = "quit"
+
+
+
+
+
+
+0PROCEDURE Click
+thisform.release()
+
+ENDPROC
+
+
+
+
+
+
+BackStyle = 0
+Caption = "Empty Truck Weight"
+Height = 17
+Left = 29
+Top = 171
+Width = 151
+TabIndex = 10
+Name = "Label6"
+
+
+
+
+
+
+Label6
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+form1
+
+
+
+
+
+truck_no
+
+
+
+
+
+edt
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+bill_no
+
+
+
+
+
+form1
+
+
+
+
+
+Alignment = 3
+Value = 0
+ControlSource = ""
+Format = "R"
+Height = 21
+InputMask = "999999"
+Left = 253
+TabIndex = 1
+Top = 44
+Width = 120
+Name = "bill_no"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label1
+
+
+
+
+
+form1
+
+
+
+
+
+BackStyle = 0
+Caption = "Outward Gate Pass No."
+Height = 17
+Left = 29
+Top = 47
+Width = 150
+TabIndex = 7
+Name = "Label1"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label2
+
+
+
+
+
+form1
+
+
+
+
+
+oBackStyle = 0
+Caption = "Date"
+Height = 17
+Left = 29
+Top = 90
+Width = 150
+TabIndex = 9
+Name = "Label2"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+form1
+
+
+
+
+
+Alignment = 3
+Value = {}
+ControlSource = ""
+Enabled = .T.
+Format = "E"
+Height = 21
+InputMask = ""
+Left = 253
+TabIndex = 2
+Top = 87
+Width = 120
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "edt"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label3
+
+
+
+
+
+form1
+
+
+
+
+
+FontBold = .T.
+FontItalic = .F.
+FontSize = 14
+BackStyle = 0
+Caption = "DHARAM KANTA EMPTY TRUCK RECORD"
+Height = 25
+Left = 13
+Top = 7
+Width = 405
+TabIndex = 11
+ForeColor = 0,128,0
+Name = "Label3"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label4
+
+
+
+
+
+form1
+
+
+
+
+
+uBackStyle = 0
+Caption = "Truck No."
+Height = 17
+Left = 29
+Top = 131
+Width = 150
+TabIndex = 8
+Name = "Label4"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Alignment = 3
+Value = 
+ControlSource = ""
+Enabled = .T.
+Format = "!"
+Height = 21
+InputMask = ""
+Left = 253
+MaxLength = 20
+TabIndex = 3
+Top = 130
+Width = 120
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "truck_no"
+
+
+
+
+
+mPROCEDURE LostFocus
+M_EDT=THISFORM.EDT.VALUE
+M_TRUCK_NO=RTRIM(THISFORM.TRUCK_no.Value)
+M_TYPE='PN'
+mvar='SELECT MAX(TRUCK_NO) TRUCK_NO,MAX(NVL(DK_WEIGHT_EMPTY,0)) DK_WEIGHT_EMPTY,'+;
+     'MAX(NVL(PO_NO,0)) PO_NO '+;
+     'FROM INWARD WHERE COMP_CODE=?G_COMPCODE AND TYPE=?M_TYPE AND BILL_DATE=?M_EDT '+;
+     'AND TRUCK_NO=?M_TRUCK_NO'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+*     
+SELECT NVL(TRUCK_NO,SPACE(20)) TRUCK_NO,CAST(NVL(DK_wEIGHT_EMPTY,0) AS NUMERIC(10,3)) ;
+DK_WEIGHT_EMPTY,NVL(PO_NO,000000) PO_NO FROM X0 INTO CURSOR X1
+IF _TALLY<>0
+ THISFORM.BILL_NO.VALUE=PO_NO
+ THISFORM.DK_weight_empty.Value=DK_WEIGHT_EMPTY
+ IF THISFORM.BILL_NO.Value<>0
+  THISFORM.DK_WEIGHT_EMPTY.Enabled=.F.
+ ELSE
+  THISFORM.DK_weight_empty.Enabled=.T. 
+ ENDI
+ENDI
+ENDPROC
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+{,
+
+
+%
+
+
+
+
+
+
+
+
+a
+
+
+
+
+#
+
+
+
+
+
+
+
+
+
+
+
+U
+
+7
+T
+
+
+PN
+T
+
+
+
+
+T
+
+
+
+
+T
+C
+
+
+V
+T	
+
+
+
+
+
+T
+J
+SELECT MAX(TRUCK_NO) TRUCK_NO,MAX(NVL(DK_WEIGHT_EMPTY,0)) DK_WEIGHT_EMPTY,
+MAX(NVL(PO_NO,0)) PO_NO T
+FROM INWARD WHERE COMP_CODE=?G_COMPCODE AND TYPE=?M_TYPE AND BILL_DATE=?M_BILL_DATE 
+AND TRUCK_NO=?M_TRUCK_NO
+%C
+
+
+X0i
+
+C
+z
+C
+
+ C
+x
+M
+o
+X0C
+CXQ
+CC
+
+
+N
+Q
+C
+
+Q
+
+X1
+% 
+
+C
+
+	
+T
+U
+UPDATE INWARD SET DK_WEIGHT_EMPTY=?M_DK_WEIGHT_EMPTY WHERE COMP_CODE=?G_COMPCODE AND @
+TYPE=?M_TYPE AND BILL_DATE=?M_BILL_DATE AND TRUCK_NO=?M_TRUCK_NO
+%C
+
+i
+
+C
+z
+C
+
+ C
+x
+
+
+T
+X
+INSERT INTO INWARD (COMP_CODE,COMP_YEAR,TYPE,BILL_dATE,TRUCK_NO,DK_WEIGHT_EMPTY) VALUES M
+(?G_COMPCODE,?G_COMPYEAR,?M_TYPE,?M_BILL_DATE,?M_TRUCK_NO,?M_DK_WEIGHT_EMPTY)
+%C
+
+i
+
+C
+z
+C
+
+ C
+x
+
+
+C
+DONEx
+T
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+
+
+
+
+U
+
+M_TYPE	
+M_BILL_NO
+THISFORM
+BILL_NO
+VALUE
+M_DK_WEIGHT_EMPTY
+DK_WEIGHT_EMPTY
+
+M_TRUCK_NO
+TRUCK_NO
+M_BILL_DATE
+EDT
+MVAR
+GNCONNHANDLE
+LAARR
+PO_NO
+X0
+X1
+SETFOCUS
+Click,
+
+
+
+
+1
+
+11Q1t
+A
+b
+q
+A
+
+bq
+A
+A
+111
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+,
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+4
+
+
+
+
+
+
+
+
+%C
+
+
+C
+
+	
+e
+SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME WHERE &FILTFLD=FILTVALUE ORDER BY &FLD1 INTO CURSOR F1HELP 
+
+
+L
+SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME ORDER BY &FLD1 INTO CURSOR F1HELP 
+
+
+
+F1_HELP(
+
+F1HELP
+U	
+
+TBNAME
+FLD1
+FLD2
+FLD3
+TAGNAME	
+FILTVALUE
+FILTFLD
+F1_HELP
+G_XX9
+
+T
+
+
+
+N
+T
+
+
+
+
+
+T
+
+
+
+C$
+U
+
+THISFORM
+E_FOUND
+BILL_NO
+VALUE
+EDT
+f1_help,
+
+
+
+
+
+Init
+
+
+
+1
+Q
+A
+3
+1!1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+\
+
+
+
+
+	
+
+
+w
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

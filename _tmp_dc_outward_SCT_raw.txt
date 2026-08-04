@@ -1,0 +1,20535 @@
+
+K
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+VERSION =   3.00
+
+
+
+
+
+dataenvironment
+
+
+
+
+
+dataenvironment
+
+
+
+
+
+Dataenvironment
+
+
+
+
+
+vTop = 220
+Left = 1
+Width = 1016
+Height = 602
+AutoOpenTables = .T.
+DataSource = .NULL.
+Name = "Dataenvironment"
+
+
+
+
+
+
+1
+
+
+
+
+
+1
+
+
+
+
+
+form
+
+
+
+
+
+form
+
+
+
+
+
+Form1
+
+
+
+
+1DataSession = 1
+Height = 640
+Width = 1002
+DoCreate = .T.
+AutoCenter = .T.
+Caption = ""
+TabIndex = 1
+TitleBar = 0
+WindowState = 2
+BackColor = 255,255,255
+FillColor = 0,0,160
+backkey = .F.
+nature = .F.
+mnature = .F.
+acjk_comp_code = .F.
+table_item = .F.
+table_packing = .F.
+Name = "Form1"
+
+
+
+
+
+u0PROCEDURE setbtn
+DO case
+	CASE THISFORM.BTNKEY='new'
+		thisform.cmdnew.enabled=.F.
+		thisform.cmdedit.enabled=.F.
+		thisform.cmddel.enabled=.F.
+		thisform.cmdsave.enabled=.T.
+		thisform.cmdexit.enabled=.T.
+	CASE THISFORM.BTNKEY='edit'
+		thisform.cmdnew.enabled=.F.
+		thisform.cmdedit.enabled=.F.
+		thisform.cmddel.enabled=.F.
+		thisform.cmdsave.enabled=.T.
+		thisform.cmdexit.enabled=.T.
+	CASE THISFORM.BTNKEY='del'
+		thisform.cmdnew.enabled=.F.
+		thisform.cmdedit.enabled=.F.
+		thisform.cmddel.enabled=.F.
+		thisform.cmdsave.enabled=.T.
+		thisform.cmdexit.enabled=.T.
+	CASE THISFORM.BTNKEY=''
+		thisform.cmdnew.enabled=.T.
+		thisform.cmdedit.enabled=.F.
+		thisform.cmddel.enabled=.F.
+		thisform.cmdsave.enabled=.F.
+		thisform.cmdexit.enabled=.T.
+ENDCASE
+RETU
+
+
+
+
+ENDPROC
+PROCEDURE validate
+If Thisform.SAVEBTN='new' .Or. Thisform.SAVEBTN='edit' .Or. Thisform.SAVEBTN='del'
+	IF  THISFORM.SAVEBTN='del'
+	 IF EMPTY(THISFORM.MOD_reason.Value) AND G_AUDIT_TRAIL='Y'
+      MESSAGEBOX('!!! Enter Valid Reason for Deletion !!!')
+      THISFORM.SAVEDATA='N'
+     ELSE
+      mtype=thisform.type.value
+	  mrdt=thisform.mrdt
+	  mrno=thisform.mrno
+	  MVAR='SELECT MAX(MOD_NO) MOD_NO FROM HI_OUTWARD WHERE COMP_CODE=?G_COMPCODE AND '+;
+	       'TYPE=?MTYPE AND CH_NO=?MRNO'
+	  If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+      Endif  	  
+	  MODNO=NVL(MOD_NO,0)+1     
+      mvar='insert into hi_OUTWARD SELECT * from OUTWARD where comp_code=?g_compcode and '+;
+		   'type=?mtype and CH_no=?mrno'
+	  If SQLExec(GNCONNHANDLE,Mvar) <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+      Endif  	  
+   	  USER_NAME=G_USERNAME
+	  ENT_DATE=DATE()
+	  MODTYPE='D'
+	  ETIME=RTRIM(TIME())
+	  mvar="UPDATE hi_OUTWARD SET MOD_DEL_user_name=?user_name,MOD_DEL_ent_date=?ent_date,MOD_DEL_ENT_TIME=?ETIME,MOD_TYPE=?MODTYPE,MOD_NO=?MODNO WHERE comp_code=?g_compcode and "+;
+		   "type=?mtype and CH_no=?mrno AND NVL(MOD_TYPE,'X')='X' AND NVL(MOD_NO,0)=0"
+	  If SQLExec(GNCONNHANDLE,Mvar) <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+      ENDIF
+      THISFORM.AUdit_trail
+      thisform.MYDEL
+  	  thisform.SAVEDATA='Y'
+  	 ENDI 
+	ENDI
+	IF THISFORM.SAVEBTN='new' .or. THISFORM.SAVEBTN='edit'
+*----------------------------- VALIDATION STARTS
+		IF THISFORM.SAVEBTN='new'
+		  mtype=thisform.type.value
+		  mrdt=thisform.r_date.Value
+		  mrno=thisform.r_no.value
+	   	  mvar='SELECT * from OUTWARD where comp_code=?g_compcode and '+;
+				 'type=?mtype and CH_no=?mrno'
+		  If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			 =Aerror(laArr)
+			 Messagebox(MVAR+' '+laArr(2))
+          Endif  	
+          SELECT * FROM X0 INTO CURSOR X1
+		  IF _tally<>0
+				MESSAGEBOX('!!! Challan Already Exist !!!')
+				thisform.SAVEDATA='N'
+		  ELSE
+				thisform.SAVEDATA='Y'
+		  ENDI
+		ELSE
+			thisform.SAVEDATA='Y'
+		ENDI
+*
+		IF THISFORM.SAVEDATA='Y'
+			IF THISFORM.r_date.VALUE<G_SDATE .OR. THISFORM.r_date.VALUE>G_EDATE
+				MESSAGEBOX('!!! Invalid Date Range !!!')
+				thisform.SAVEDATA='N'
+			ELSE
+				thisform.SAVEDATA='Y'
+			ENDI
+		ENDI
+*
+	IF THISFORM.SAVEDATA='Y'
+		 IF G_SUPERVISOR<>'Y' AND !EMPTY(G_FDATE)
+		  IF THISFORM.r_date.Value<=G_FDATE
+		   MESSAGEBOX('Entries are freezed upto '+TRANSFORM(G_FDATE,'@E'))
+		   THISFORM.SAVEDATA='N'
+		  ENDI
+		 ENDI
+		ENDIF
+
+        MVAR='SELECT CODE,NAME,SUP_TYPE FROM  MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE'
+		IF THISFORM.SAVEDATA='Y'
+		    MCODE=THISFORM.MCODE.VALUE
+			If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			 =Aerror(laArr)
+			 Messagebox(MVAR+' '+laArr(2))
+            Endif  	
+            SELECT * FROM X0 INTO CURSOR X1
+			IF _TALLY=0
+				MESSAGEBOX('!!! Invalid A/c Code !!!')
+				thisform.SAVEDATA='N'
+			ELSE
+				thisform.SAVEDATA='Y'
+			ENDI
+		ENDI
+*
+        SELECT * FROM OUTMPGRD WHERE !EMPTY(ITEM_CODE) INTO CURSOR X1
+        SCAN
+         MPCODE=RTRIM(ITEM_CODE)
+         MVAR='SELECT ITEM_NAME FROM ITEMMAST WHERE COMP_CODE=?G_COMPCODE AND ITEM_CODE=?MpCODE'
+ 		 If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			  =Aerror(laArr)
+			  Messagebox(MVAR+' '+laArr(2))
+         Endif  	
+         SELECT * FROM X0 INTO CURSOR X2
+         IF _TALLY=0 OR EMPTY(MPCODE)
+          MESSAGEBOX('Invalid Item Code')
+          thisform.savedata='N'
+          EXIT
+         ENDIF
+         SELECT x1
+        ENDSCAN 
+        *
+        IF THISFORM.SAVEDATA='Y'
+         IF THISFORM.SAVEBTN='edit' AND G_AUDIT_TRAIL='Y'
+          IF EMPTY(THISFORM.MOD_reason.Value)
+           MESSAGEBOX('!!! Enter Valid Reason for Modification !!!')
+           THISFORM.SAVEDATA='N'
+		   thisform.btnkey='edit'
+           THISFORM.MOD_Reason.SetFocus
+          ENDI
+         endi
+        ENDIF
+        
+        *
+		IF THISFORM.SAVEDATA='Y'
+			IF THISFORM.SAVEBTN='edit'
+             mtype=thisform.type.value
+   	         mrdt=thisform.mrdt
+	         mrno=thisform.mrno
+  	         MVAR='SELECT MAX(MOD_NO) MOD_NO FROM HI_OUTWARD WHERE COMP_CODE=?G_COMPCODE AND '+;
+	              'TYPE=?MTYPE AND CH_NO=?MRNO'
+	         If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+             Endif  	  
+	         MODNO=NVL(MOD_NO,0)+1     
+	         
+             mvar='insert into hi_outward SELECT * from OUTWARD where comp_code=?g_compcode and '+;
+		          'type=?mtype and CH_no=?mrno'
+	         If SQLExec(GNCONNHANDLE,Mvar) <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+             Endif  	  
+   	         USER_NAME=G_USERNAME
+	         ENT_DATE=DATE()
+	         MODTYPE='E'
+	         ETIME=RTRIM(TIME())
+	         mvar="UPDATE hi_OUTWARD SET MOD_DEL_user_name=?user_name,MOD_DEL_ent_date=?ent_date,MOD_DEL_ENT_TIME=?ETIME,MOD_TYPE=?MODTYPE,MOD_NO=?MODNO WHERE comp_code=?g_compcode and "+;
+ 		          "type=?mtype and CH_no=?mrno AND NVL(MOD_TYPE,'X')='X' AND NVL(MOD_NO,0)=0"
+	         If SQLExec(GNCONNHANDLE,Mvar) <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+             ENDIF
+		     THISFORM.MYDEL
+			ENDI
+			*
+            comp_code=THISFORM.compcode.VALUE
+			M_CH_DATE=THISFORM.r_date.VALUE
+			M_CH_NO=THISFORM.r_no.VALUE
+			M_type=thisform.type.value
+			M_GP_DATE=THISFORM.GP_DATE.VALUE
+			M_GP_NO=RTRIM(THISFORM.GP_NO.VALUE)
+            M_CODE=thisform.mcode.value
+            USER_NAME=G_USERNAME
+            ENT_DATE=DATE()
+            M_PORT=RTRIM(THISFORM.PORT.Value)
+            M_BL_NO=RTRIM(THISFORM.BL_NO.Value)
+            M_INV_NO=RTRIM(THISFORM.INV_NO.Value)
+            M_vES_NAME=RTRIM(THISFORM.VES_name.Value)
+            M_BRAND=RTRIM(THISFORM.BRAND.Value)
+            M_GR_NO=RTRIM(THISFORM.GR_NO.VALUE)
+            M_TPT=RTRIM(THISFORM.MTPT.VALUE)
+            M_TRUCK=RTRIM(THISFORM.MTRUCK.VALUE)
+            M_A_RATE=THISFORM.A_RATE.Value
+            M_FREIGHT=THISFORM.FREIght.Value
+            m_time_out=thisform.time_out.Value
+            m_god_code=RTRIM(thisform.god_code.Value)
+            m_serv_tax_yn=RTRIM(thisform.staxyn.Value)
+            EDATE=DATE()
+            ETIME=RTRIM(TIME())
+            M_MOD_REASON=RTRIM(THISFORM.MOD_reason.Value)
+            *
+            M_DELV_CODE=THISFORM.DELV_CODE.Value
+            M_BK_CODE=THISFORM.BK_CODE.Value
+            M_PO_NO=THISFORM.PO_NO.VALUE
+            *
+			SELECT TRN_NO,I_ITEM_CODE,I_ITEM_NAME,I_PACKING,CROP,ITEM_CODE,STATUS,QNTY,WEIGHT,DK_wEIGHT,;
+			RATE,AMOUNT,PK_1,PK_2,PK_3,SHIP_MARK,CAL_TYPE, ;
+			PO_RATE,PO_QNTY,PO_WEIGHT,BITEM_CODE,PACK_WEIGHT,PACK_CARTON FROM OUTMPGRD WHERE !EMPTY(ITEM_CODE);
+			ORDER BY 1 INTO CURSOR MYX1
+			GO TOP
+			XSNO=1
+			SCAN
+			   	SCATTER MEMVAR
+			   	MITEM=RTRIM(M.ITEM_CODE)
+                MCALTYPE=RTRIM(M.CAL_TYPE)
+                MSTATUS=RTRIM(M.STATUS)
+                MSM=RTRIM(M.SHIP_MARK)
+                BITEM=RTRIM(M.BITEM_CODE)
+                M_I_ITEM_CODE=M.I_ITEM_CODE
+                M_I_ITEM_NAME=RTRIM(M.I_ITEM_NAME)
+                M_I_PACKING=RTRIM(M.I_PACKING)
+                M_CROP=RTRIM(M.CROP)
+   			   	IQNTY=M.QNTY
+   			   	RQNTY=0
+   			    IWGT=M.WEIGHT
+   			    RWGT=0
+   			    IF XSNO<>1
+   			     M_FREIGHT=0
+   			    ENDI
+    			IF MSTATUS='B'
+    			 IBAGS=M.QNTY
+    			 IKATTA=0
+    			 RBAGS=0
+    			 RKATTA=0
+    			ELSE
+    			 IBAGS=0
+    			 IKATTA=M.QNTY
+    			 RBAGS=0
+    			 RKATTA=0
+    			ENDI 
+MVAR='INSERT INTO OUTWARD(COMP_CODE,COMP_YEAR,TYPE,CH_DATE,CH_NO,GP_DATE,GP_NO,PO_NO,'+;
+     'CODE,GR_NO,TPT,TRUCK,USER_NAME,ENT_DATE,TRN_NO,ITEM_CODE,STATUS,'+;
+     'QNTY,WEIGHT,DK_wEIGHT,RATE,AMOUNT,CAL_TYPE,PK_1,PK_2,PK_3,SHIP_MARK,'+;
+     'PO_QNTY,PO_WEIGHT,PO_RATE,PORT,BL_NO,INV_NO,VES_NAME,BRAND,A_RATE,'+;
+     'FREIGHT,GOD_CODE,SERV_TAX_YN,TIME_OUT,BITEM_CODE,ENT_TIME,MOD_REASON,'+;
+     'I_ITEM_CODE,I_ITEM_NAME,I_PACKING,CROP,PACK_WEIGHT,PACK_CARTON,DELV_CODE,BK_CODE) VALUES '+;    
+	 '(?G_COMPCODE,?G_COMPYEAR,?M_TYPE,?M_CH_DATE,?M_CH_NO,?M_GP_DATE,?M_GP_NO,'+;
+     '?M_PO_NO,?M_CODE,?M_GR_NO,?M_TPT,?M_TRUCK,'+;
+	 '?USER_NAME,?ENT_DATE,?M.TRN_NO,?MITEM,?MSTATUS,?M.QNTY,?M.WEIGHT,'+;
+	 '?M.DK_WEIGHT,?M.RATE,?M.AMOUNT,?MCALTYPE,?M.PK_1,?M.PK_2,?M.PK_3,?MSM,'+;
+     '?M.PO_QNTY,?M.PO_WEIGHT,?M.PO_RATE,?M_PORT,?M_BL_NO,?M_INV_NO,'+;
+     '?M_VES_NAME,?M_BRAND,?M_A_RATE,?M_FREIGHT,?M_GOD_CODE,?M_SERV_TAX_YN,'+;
+     '?M_TIME_OUT,?BITEM,?ETIME,?M_MOD_REASON,'+;
+     '?M_I_ITEM_CODE,?M_I_ITEM_NAME,?M_I_PACKING,?M_CROP,?M.PACK_WEIGHT,?M.PACK_CARTON,?M_DELV_CODE,?M_BK_CODE)'
+  	 If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+			                  MDET=MVAR+' '+laArr(2)
+			                  *INSERT INTO TMP (DET) VALUES (MDET)
+     ENDIF
+	 MYR='O'
+     MVAR='INSERT INTO STOCK(COMP_CODE,COMP_YEAR,VR_TYPE,VR_DATE,VR_NO,CODE,ITEM_CODE,QNTY,RATE,'+;
+	 'AMOUNT,R_QNTY,I_QNTY,TRN_NO,R_WEIGHT,I_WEIGHT,R_BAGS,R_KATTA,I_BAGS,I_KATTA,TYPE,'+;
+	 'WEIGHT,SHIP_MARK,STK_DATE,PORT,USER_NAME,ENT_DATE,ENT_TIME) VALUES(?G_COMPCODE,?G_COMPYEAR,?M_TYPE,'+;
+	 '?M_CH_DATE,?M_CH_NO,?M_CODE,?MITEM,?M.QNTY,'+;
+	 '?M.RATE,?M.AMOUNT,?RQNTY,?IQNTY,?M.TRN_NO,?RWGT,?IWGT,?RBAGS,?RKATTA,'+;
+	 '?IBAGS,?IKATTA,?MYR,?M.WEIGHT,?MSM,?M_CH_DATE,?M_PORT,?G_USERNAME,?EDATE,?ETIME)'
+	 If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+     ENDIF   
+     IF !EMPTY(BITEM)
+      TRNNO=M.TRN_NO+100
+      MVAR='INSERT INTO STOCK(COMP_CODE,COMP_YEAR,VR_TYPE,VR_DATE,VR_NO,CODE,ITEM_CODE,QNTY,'+;
+	       'R_QNTY,I_QNTY,TRN_NO,R_BAGS,R_KATTA,I_BAGS,I_KATTA,TYPE,USER_NAME,ENT_DATE,ENT_TIME) '+;
+	       'VALUES(?G_COMPCODE,?G_COMPYEAR,?M_TYPE,'+;
+	       '?M_CH_DATE,?M_CH_NO,?M_CODE,?BITEM,?M.QNTY,'+;
+	       '?RQNTY,?IQNTY,?TRNNO,?RBAGS,?RKATTA,'+;
+	       '?IBAGS,?IKATTA,?MYR,?G_USERNAME,?EDATE,?ETIME)'
+	  If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+      ENDIF   
+     ENDI
+	 SELECT MYX1
+	 XSNO=XSNO+1
+    ENDSCAN
+******************************************************************
+*******************************************************************
+    M_COMPUTER_NAME=RTRIM(GETENV("COMPUTERNAME"))
+    MVAR='UPDATE STOCK SET COMPUTER_NAME=?M_COMPUTER_NAME WHERE COMP_CODE=?G_COMPCODE AND '+;
+                'VR_TYPE=?M_TYPE AND VR_dATE=?M_CH_dATE AND VR_NO=?M_CH_NO'
+	If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+    ENDIF	 
+    THISFORM.AUdit_trail             
+              
+		   thisform.cmdnew.setfocus()
+
+		ENDI
+	ENDI
+ENDI
+IF thisform.SAVEDATA='N'
+	thisform.r_date.SETFOCUS()
+ENDI
+
+ENDPROC
+PROCEDURE mainform
+THISFORM.SETBTN()
+thisform.helpbtn.enabled=.T.
+THISFORM.ENABLEDISABLE(.F.,' ')
+DO CASE
+CASE THISFORM.BTNKEY='new' 
+ MTYPE=RTRIM(THISFORM.TYPE.VALUE)
+ IF THISFORM.R_NO.Value<>0
+  THISFORM.R_NO.Value=THISFORM.R_NO.Value+1
+ ELSE
+ MVAR='SELECT MAX(CH_NO) CH_NO FROM OUTWARD WHERE COMP_CODE=?G_COMPCODE AND TYPE=?MTYPE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ Endif 
+ THISFORM.R_NO.Value=NVL(CH_NO,0)+1
+ ENDI
+ THISFORM.ENABLEDISABLE(.T.,'X')
+
+ thisform.R_NO.setfocus()
+ *
+CASE THISFORM.BTNKEY='edit' 
+ THISFORM.ENABLEDISABLE(.T.,'')
+ THISFORM.MRDT=THISFORM.R_DATE.VALUE
+ THISFORM.MRNO=THISFORM.R_NO.VALUE
+ thisform.R_NO.setfocus()
+CASE THISFORM.BTNKEY='del'
+ THISFORM.MRDT=THISFORM.R_DATE.VALUE
+ THISFORM.MRNO=THISFORM.R_NO.VALUE
+ THISFORM.ENABLEDISABLE(.F.,'')
+CASE THISFORM.BTNKEY=''
+ thisform.compcode.value=g_compcode
+ thisform.cmdnew.setfocus()
+endCASE
+ENDPROC
+PROCEDURE sumvalue
+SELECT SUM(AMOUNT) AMOUNT,SUM(QNTY) QNTY,SUM(WEIGHT) WEIGHT FROM OUTMPGRD INTO CURSOR X1
+THISFORM.MAMT.VALUE=AMOUNT
+THISFORM.TQ.Value=QNTY
+THISFORM.TW.Value=WEIGHT
+
+ENDPROC
+PROCEDURE grdadditem
+SELECT GRDDBF
+*IF EOF()
+* APPEND BLANK
+* REPLACE SR_NO WITH RECNO()
+*ENDI 
+thisform.grId1.SetFocus()
+thisform.grid1.ActivateCell(thisform.grid1.ActiveRow+1, 1)
+
+ENDPROC
+PROCEDURE f1_help
+PARAMETERS tbname,fld1,fld2,FLD3,tagname,FILTVALUE,FILTFLD
+IF FILTVALUE<>0 AND !EMPTY(FILTFLD)
+ MVAR='SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE AND &FILTFLD=?FILTVALUE ORDER BY &FLD1'
+ELSE
+ MVAR='SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE  ORDER BY &FLD1'
+ENDI
+SQLEXEC(GNCONNHANDLE,MVAR,'X0')
+SELECT * FROM X0 INTO CURSOR F1HELP
+DO FORM F1_HELP WITH 'F1HELP'  TO G_XX
+
+
+ENDPROC
+PROCEDURE fldselect
+PARA MYVALUE
+DO CASE
+ CASE MYVALUE<>'BLNK'
+  THISFORM.ICODE.VALUE=ITEM_CODE
+  THISFORM.INAME.VALUE=ITEM_NAME
+  THISFORM.STATUS.VALUE=STATUS
+  THISFORM.QNTY.VALUE=QNTY
+  THISFORM.WEIGHT.VALUE=WEIGHT
+  THISFORM.RATE.VALUE=RATE
+  THISFORM.AMOUNT.VALUE=AMOUNT
+  THISFORM.PUR_CODE.VALUE=PUR_CODE
+  THISFORM.PURNAME.VALUE=PUR_NAME
+  THISFORM.TMPTRNNO.VALUE=TRN_NO
+  THISFORM.LOT.VALUE=LOT
+  THISFORM.B_NO.VALUE=B_NO
+ CASE MYVALUE='BLNK'
+  THISFORM.ICODE.VALUE=0
+  THISFORM.INAME.VALUE=''
+  THISFORM.STATUS.VALUE=''
+  THISFORM.QNTY.VALUE =0
+  THISFORM.WEIGHT.VALUE =0
+  THISFORM.RATE.VALUE=0
+  THISFORM.AMOUNT.VALUE=0
+  THISFORM.PUR_CODE.VALUE=''
+  THISFORM.PURNAME.VALUE=''
+  THISFORM.TMPTRNNO.VALUE=0
+  THISFORM.LOT.VALUE=0
+  THISFORM.B_NO.VALUE=0
+ENDCASE
+ENDPROC
+PROCEDURE enabledisable
+PARA MYVALUE,MYVALUE1
+THISFORM.R_DATE.ENABLED=MYVALUE
+THISFORM.R_NO.ENABLED=MYVALUE
+THISFORM.GP_DATE.ENABLED=MYVALUE
+THISFORM.GP_NO.ENABLED=MYVALUE
+THISFORM.MCODE.ENABLED=MYVALUE
+THISFORM.cdhlp.ENABLED=MYVALUE
+THISFORM.GRID1.ENABLED=MYVALUE
+THISFORM.ITMHLP.ENABLED=MYVALUE
+THISFORM.GR_NO.ENABLED=MYVALUE
+THISFORM.MTPT.ENABLED=MYVALUE
+THISFORM.MTRUCK.ENABLED=MYVALUE
+THISFORM.MOD_reason.Enabled=MYVALUE
+THISFORM.DELV_code.Enabled=MYVALUE
+THISFORM.DELVHlp.Enabled=MYVALUE
+THISFORM.PO_NO.Enabled=MYVALUE
+THISFORM.BK_code.Enabled=MYVALUE
+THISFORM.BHLP.Enabled=MYVALUE
+IF MYVALUE1='X'
+ thisform.r_date.value=date()
+ thisform.compcode.value=g_compcode
+ thisform.helpbtn.enabled=.F.
+ thisform.GP_date.value=G_BLNKDT
+ thisform.GP_no.value=''
+ thisform.mcode.value=0
+ thisform.mname.value=''
+ THISFORM.GR_NO.VALUE=''
+ THISFORM.MTPT.VALUE=''
+ THISFORM.MTRUCK.VALUE=''
+ thisform.mamt.value=0
+ THISFORM.MOD_reason.Value=''
+ THISFORM.DELV_CODE.Value=0
+ THISFORM.PO_NO.Value=0
+ THISFORM.BK_CODE.Value=0
+ENDIF
+
+IF MYVALUE1='Y'
+ENDI
+
+ENDPROC
+PROCEDURE usertst
+PARA FORMTYPE
+DO USERTST WITH G_USERNO,THISFORM.FORMNAME,FORMTYPE
+IF G_USERPER<>'Y'
+ MESSAGEBOX('ACCESS DENIED',0,'USER MESSAGE')
+ THISFORM.RELEASE
+ENDI  
+
+ENDPROC
+PROCEDURE mydel
+vtp=RTRIM(thisform.type.Value)
+vdt=thisform.mrdt
+vno=thisform.mrno
+*
+EDATE=DATE()
+ETIME=RTRIM(TIME())
+M_MOD_REASON=RTRIM(THISFORM.MOD_REASON.VALUE)
+*
+IF THISFORM.SAVEBtn='edit' 
+ m_mod_type='E'
+ELSE
+ M_MOD_TYPE='D'
+ENDI 
+*
+MVAR='SELECT MAX(MOD_DEL_NO) MOD_DEL_NO FROM AUDIT_STOCK where comp_code=?g_compcode and VR_type=?VTP '+;
+     'and vr_Date=?vdt and vr_no=?vno'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF	 
+SELECT NVL(MOD_DEL_NO,0)+1 MOD_DEL_NO FROM X0 INTO CURSOR X1
+*
+M_MOD_DEL_NO=MOD_DEL_NO
+*	 
+*
+MVAR="INSERT INTO AUDIT_STOCK SELECT * FROM STOCK WHERE COMP_CODE=?G_COMPCODE AND "+;
+      "VR_TYPE=?VTP AND VR_dATE=?VDT AND VR_NO=?VNO"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+*      
+MVAR='UPDATE AUDIT_STOCK SET MOD_DEL_USER_NAME=?G_USERNAME,MOD_DEL_ENT_DATE=?EDATE,MOD_DEL_NO=?M_MOD_DEL_NO,MOD_DEL_TYPE=?M_MOD_TYPE,'+;
+     'MOD_DEL_REASON=?M_MOD_REASON,MOD_DEL_ENT_TIME=?ETIME WHERE comp_code=?g_compcode and VR_type=?VTP '+;
+     'and vr_Date=?vdt and vr_no=?vno AND NVL(MOD_DEL_NO,0)=0'
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF	 
+***********************************************************************************
+
+*
+mvar='Delete FROM STOCK WHERE COmp_code=?g_compcode and VR_TYPE=?vtp AND '+;
+	 'vr_no=?vno'
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+Endif         
+mvar='Delete from OUTWARD where comp_code=?g_compcode and type=?vtp  and '+;
+	 'CH_no=?vno'
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+Endif         
+
+ENDPROC
+PROCEDURE refqry
+MTYPE=THISFORM.TYPE.VALUE
+MVAR='SELECT R_DATE,R_NO FROM PURCHASE A WHERE A.COMP_CODE=?G_COMPCODE AND A.TYPE=?MTYPE;
+      GROUP BY R_dATE,R_NO ORDER BY 1,2'
+SQLEXEC(GNCONNHANDLE,MVAR,'X0')
+SELECT * FROM X0 INTO CURSOR FSEARCH
+GO TOP
+THISFORM.SEARCH()
+
+ENDPROC
+PROCEDURE search
+thisform.R_DATE.value=R_DATE
+THISFORM.R_NO.VALUE=R_NO
+MRDT=R_DATE
+MRNO=R_NO
+MTYPE=THISFORM.TYPE.Value
+MVAR='select * from PURCHASE where COMP_CODE=?G_COMPCODE AND type=?MTYPE '+;
+     'and R_dATE=?MRDT AND R_no=?MRNO'
+SQLEXEC(GNCONNHANDLE,MVAR,'X0')
+SELECT * FROM X0 INTO CURSOR X1     
+THISFORM.GETVAL
+SELECT FSEARCH
+
+
+ENDPROC
+PROCEDURE getval
+ THISFORM.R_DATE.Value=CAST(CH_DATE AS DATE)
+ THISFORM.GP_DATE.VALUE=CAST(GP_DATE AS DATE)
+ THISFORM.GP_NO.VALUE=NVL(GP_NO,'')
+ Thisform.mcode.value=NVL(CODE,0)
+ THISFORM.PORT.Value=NVL(PORT,'')
+ THISFORM.BL_NO.Value=NVL(BL_NO,'')
+ THISFORM.INV_NO.Value=NVL(INV_NO,'')
+ THISFORM.BRAND.Value=NVL(BRAND,'')
+ THISFORM.GR_NO.VALUE=NVL(GR_NO,'')
+ THISFORM.VES_name.Value=NVL(VES_NAME,'')
+ THISFORM.MTPT.VALUE=NVL(TPT,'')
+ THISFORM.MTRUCK.VALUE=NVL(TRUCK,'')
+ THISFORM.A_RATE.Value=NVL(A_RATE,0)
+ THISFORM.FREIGHT.Value=NVL(FREIGHT,0)
+ THISFORM.GOD_CODE.Value=NVL(GOD_CODE,'')
+ THISFORM.STaxyn.Value=NVL(SERV_TAX_YN,'')
+ THISFORM.TIME_out.Value=NVL(TIME_OUT,0)
+ THISFORM.MOD_reason.Value=NVL(MOD_REASON,'')
+ THISFORM.DELV_CODE.Value=NVL(DELV_CODE,0)
+ THISFORM.PO_NO.Value=NVL(PO_NO,0)
+ THISFORM.BK_CODE.Value=NVL(BK_CODE,0)
+ * 
+ mcode=thisform.mcode.value
+ mvar='SELECT NAME,CITY,GST_NO FROM MASTER WHERE comp_code=?g_compcode and CODE=?MCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,"X0") <=0
+ 					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+ Endif     
+ SELECT * FROM X0 INTO CURSOR X1
+ THISFORM.MNAME.VALUE=NVL(NAME,'')
+ THISFORM.CITY.Value=NVL(CITY,'')
+ THISFORM.GST_NO.Value=NVL(GST_NO,'')
+ *
+ mcode=thisform.DELV_code.value
+ mvar='SELECT NAME,CITY,GST_NO FROM MASTER WHERE comp_code=?g_compcode and CODE=?MCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,"X0") <=0
+ 					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+ Endif     
+ SELECT * FROM X0 INTO CURSOR X1
+ THISFORM.DELVNAME.VALUE=NVL(NAME,'')
+ THISFORM.DELV_CITY.Value=NVL(CITY,'')
+ THISFORM.DELV_GST_NO.Value=NVL(GST_NO,'')
+ *
+ mcode=thisform.BK_code.value
+ mvar='SELECT NAME,CITY,GST_NO FROM MASTER WHERE comp_code=?g_compcode and CODE=?MCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,"X0") <=0
+ 					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+ Endif     
+ SELECT * FROM X0 INTO CURSOR X1
+ THISFORM.BK_NAME.VALUE=NVL(NAME,'')
+
+ *
+ thisform.grid1.init()
+ SELECT OUTMPGRD
+ PTYPE=RTRIM(THISFORM.TYPE.Value)
+ RDT=THISFORM.R_DATE.Value
+ RNO=THISFORM.R_NO.VALUE
+ MVAR='SELECT A.TRN_NO,A.PO_NO,A.I_ITEM_CODE,A.I_ITEM_NAME,A.I_PACKING,A.CROP,A.ITEM_CODE,B.ITEM_NAME,A.STATUS,A.QNTY,A.WEIGHT,A.DK_WEIGHT,A.RATE,A.AMOUNT,'+;
+      'A.PK_1,A.PK_2,A.PK_3,A.SHIP_MARK,A.BITEM_CODE,A.CAL_TYPE,A.PO_QNTY,A.PO_WEIGHT,A.PO_RATE,A.PACK_WEIGHT,A.PACK_CARTON FROM OUTWARD A,ITEMMAST B '+;
+      'WHERE A.COMP_CODE=?G_COMPCODE AND '+;
+      'a.type=?PTYPE and A.CH_NO=?RNO AND '+;
+      '(A.COMP_CODE=B.COMP_CODE AND A.ITEM_CODE=B.ITEM_CODE)  '
+ If SQLExec(GNCONNHANDLE,Mvar,"X0") <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+ Endif     
+ SELECT * FROM X0 ORDER BY TRN_NO INTO CURSOR X1     
+ GO TOP
+ SCAN  
+  SCATTER MEMVAR
+  M.I_ITEM_CODE=NVL(M.I_ITEM_CODE,0)
+  M.I_ITEM_NAME=NVL(M.I_ITEM_NAME,'')
+  M.I_PACKING=NVL(M.I_PACKING,'')
+  M.CROP=NVL(M.CROP,'')
+  M.STATUS=NVL(M.STATUS,'')
+  M.ITEM_NAME=NVL(M.ITEM_NAME,'')
+  M.WEIGHT=NVL(M.WEIGHT,0)
+  M.QNTY=NVL(M.QNTY,0)
+  M.RATE=NVL(M.RATE,0)
+  M.AMOUNT=NVL(M.AMOUNT,0)
+  M.CAL_TYPE=NVL(M.CAL_TYPE,'')
+  M.PO_QNTY=NVL(M.PO_QNTY,0)
+  M.PO_WEIGHT=NVL(M.PO_WEIGHT,0)
+  M.PO_RATE=NVL(M.PO_RATE,0)
+  M.PO_NO=NVL(M.PO_NO,0)
+  M.PK_1=NVL(M.PK_1,0)
+  M.PK_2=NVL(M.PK_2,0)
+  M.PK_3=NVL(M.PK_3,0)
+  M.SHIP_MARK=NVL(M.SHIP_MARK,'')
+  M.BITEM_CODE=NVL(BITEM_CODE,'')
+  M.PACK_WEIGHT=NVL(M.PACK_WEIGHT,0)
+  M.PACK_cARTON=NVL(M.PACK_CARTON,0)
+  INSERT INTO OUTMPGRD FROM MEMVAR
+ ENDSCAN
+ SELECT OUTMPGRD
+ GO TOP 
+ THISFORM.GRID1.REFRESH()
+ doevents
+ THISFORM.SUMVALUE()
+
+ENDPROC
+PROCEDURE purhlp
+ *MTYPE=RTRIM(THISFORM.TYPE.VALUE)
+ *XTYPE=RTRIM(THISFORM.TYPE.VALUE)
+ vtp=thisform.type.Value
+ MRDT=THISFORM.R_DATE.VALUE
+ MYVAR="SELECT A.R_DATE,A.R_NO,A.BILL_DATE,A.BILL_NO,B.name,SUM(NVL(A.BILL_AMT,0)) BILL_AMT FROM PURCHASE A,"+;
+      "MASTER B where A.COMP_CODE=?G_COMPCODE AND A.type=?Vtp AND A.R_DATE>=?MRDT AND "+;
+      "(A.COMP_CODE=B.COMP_CODE AND A.CODE=B.CODE) GROUP BY "+;
+      "A.R_dATE,A.R_NO,A.BILL_DATE,A.BILL_NO,B.NAME ORDER BY A.R_DATE,A.R_NO"
+ If SQLExec(GNCONNHANDLE,MYvar,'MX0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MYVAR+' '+laArr(2))
+ Endif  
+ BROW
+ SELECT CAST(R_dATE AS DATE) R_DATE,R_NO,CAST(BILL_dATE AS DATE) BILL_dATE,NVL(BILL_NO,'') BILL_NO,NAME,BILL_AMT ;
+ FROM MX0 ORDER BY 1,2 INTO CURSOR X1
+ *BROW
+ DEFINE WINDOW MYWIN FROM 10,0 TO 45,115
+ ACTIVATE WINDOW MYWIN
+ ON KEY LABEL ENTER KEYBOARD CHR(23)
+ BROW FIELD R_DATE,R_NO,BILL_DATE,BILL_NO,NAME :30,BILL_AMT IN WINDOW MYWIN 
+ *BROW
+ DEACTIVATE WINDOW MYWIN
+ ON KEY LABEL ENTER
+ IF LASTKEY()=23 
+  THISFORM.R_DATE.Value=R_DATE
+  THISFORM.R_NO.Value=R_NO
+  THISFORM.R_NO.LostFocus
+ ENDI
+
+ENDPROC
+PROCEDURE podetail
+IF THISFORM.SAVEBtn<>'edit'
+SELECT OUTMPGRD
+PONO=PO_NO
+POTYPE='SO'
+ MVAR='SELECT A.*,B.NAME,B.ADD1,B.ADD2,B.ADD3,B.CITY,b.tel_no_o,b.tin,'+;
+      'C.ITEM_NAME,G.NAME P_NAME,D.NAME BK_NAME,E.NAME BK_NAME1,'+;
+      'F.NAME BK_NAME2 FROM SORDER A,MASTER B,ITEMMAST C,MASTER D,'+;
+      'MASTER E,MASTER F,MASTER G WHERE '+;
+      'A.COMP_CODE=?G_COMPCODE AND A.TYPE=?POTYPE AND A.PO_NO=?PONO AND '+;
+      'A.COMP_CODE=B.COMP_CODE AND A.CODE=B.CODE AND '+;
+      'A.COMP_CODE=C.COMP_CODE AND A.ITEM_CODE=C.ITEM_CODE AND '+;
+      'A.COMP_CODE=D.COMP_CODE (+) AND A.BK_CODE=D.CODE (+) AND '+;
+      'A.COMP_CODE=E.COMP_CODE (+) AND A.BK_CODE1=E.CODE (+) AND '+;
+      'A.COMP_CODE=F.COMP_CODE (+) AND A.BK_CODE2=F.CODE (+) AND '+;          
+      'C.COMP_CODE=G.COMP_CODE (+) AND C.P_CODE=G.CODE (+)  '+;          
+      'ORDER BY A.TYPE,A.Po_date,A.Po_no,A.TRN_NO '
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ Endif 
+ SELECT CAST(PO_dATE AS DATE) PO_DATE,PO_NO,TRN_NO,TYPE,;
+ CODE,NVL(NAME,SPACE(50)) NAME,;
+ NVL(ADD1,SPACE(50)) ADD1,NVL(ADD2,SPACE(50)) ADD2,;
+ NVL(ADD3,SPACE(50)) ADD3,NVL(CITY,SPACE(50)) CITY,;
+ NVL(TEL_NO_O,SPACE(50)) TEL_NO_O,NVL(TIN,SPACE(15)) TIN,;
+ NVL(DUE,000) DUE,CAST(NVL(D_DATE,G_BLNKDT) AS DATE) D_DATE,;
+ NVL(BK_CODE,000000) BK_CODE,NVL(BK_NAME,SPACE(50)) BK_NAME,;
+ NVL(BK_CODE1,000000) BK_CODE1,NVL(BK_NAME1,SPACE(50)) BK_NAME1,;
+ NVL(BK_CODE2,000000) BK_CODE2,NVL(BK_NAME2,SPACE(50)) BK_NAME2,;
+ ITEM_CODE,ITEM_NAME,NVL(QUALITY,SPACE(80)) QUALITY,;
+ NVL(QNTY,000000) QNTY,;
+ CAST(NVL(WEIGHT,0) AS NUMERIC(10,3)) WEIGHT,;
+ CAST(NVL(RATE,0) AS NUMERIC(8,2)) RATE,STATUS,;
+ NVL(S_M,SPACE(50)) S_M,NVL(M_T,SPACE(50)) M_T,;
+ NVL(BARDYN,'N') BARDYN,CAST(NVL(DAMI,0) AS NUMERIC(7,4)) DAMI,;
+ CAST(NVL(DANE,0) AS NUMERIC(7,4)) DANE,;
+ NVL(DANE_TYPE,'Q') DANE_TYPE,;
+ CAST(NVL(BROKERAGE,0) AS NUMERIC(7,4)) BROKERAGE,;
+ CAST(NVL(BROKERAGE1,0) AS NUMERIC(7,4)) BROKERAGE1,;
+ CAST(NVL(BROKERAGE2,0) AS NUMERIC(7,4)) BROKERAGE2,;
+ NVL(B_P,'Q') B_P,;
+ CAST(NVL(B_OUR,0) AS NUMERIC(7,4)) B_OUR,;
+ CAST(NVL(B_OUR1,0) AS NUMERIC(7,4)) B_OUR1,;
+ CAST(NVL(B_OUR2,0) AS NUMERIC(7,4)) B_OUR2,;
+ NVL(B_PO,'Q') B_PO,CAST(NVL(C_D,0) AS NUMERIC(5,2)) C_D,;
+ NVL(M_M,SPACE(15)) M_M,NVL(M_L,SPACE(15)) M_L,;
+ NVL(M_A,SPACE(15)) M_A,NVL(M_FM,SPACE(15)) M_FM,;
+ NVL(M_C,SPACE(15)) M_C,NVL(M_CH,SPACE(15)) M_CH,;
+ NVL(M_BYG,SPACE(15)) M_BYG,NVL(M_AW,SPACE(15)) M_AW,;
+ NVL(M_W,SPACE(15)) M_W,NVL(M_WH,SPACE(15)) M_WH,;
+ NVL(M_LO,SPACE(15)) M_LO,NVL(M_ST,SPACE(15)) M_ST,;
+ NVL(M_PR,SPACE(15)) M_PR,NVL(M_CO,SPACE(15)) M_CO,;
+ NVL(M_CG,SPACE(15)) M_CG,NVL(M_BR,SPACE(15)) M_BR,;
+ NVL(M_DF,SPACE(15)) M_DF,NVL(M_D,SPACE(15)) M_D,;
+ NVL(M_STONE,SPACE(15)) M_STONE,NVL(M_HUSK,SPACE(15)) M_HUSK,;
+ NVL(M_PG,SPACE(15)) M_PG,NVL(A_L,SPACE(15)) A_L,;
+ NVL(A_A,SPACE(15)) A_A,NVL(A_S,SPACE(15)) A_S,;
+ NVL(A_CG,SPACE(15)) A_CG,NVL(A_LG,SPACE(15)) A_LG,;
+ NVL(A_DF,SPACE(15)) A_DF,NVL(A_AM,SPACE(15)) A_AM,;
+ NVL(CYEAR,SPACE(15)) CYEAR,NVL(PKD,SPACE(15)) PKD,;
+ NVL(ED,SPACE(15)) ED,NVL(RED,SPACE(15)) RED,;
+ NVL(REMARKS,SPACE(50)) REMARKS,NVL(TAX_FORM,SPACE(4)) TAX_FORM,;
+ NVL(F_FOR,SPACE(50)) F_FOR,NVL(qUALITY,SPACE(50)) qly,;
+ 0 M_S_NO,NVL(P_NAME,SPACE(40)) P_NAME FROM X0 ORDER BY 1,2,3 INTO CURSOR X2
+ IF _TALLY=0
+  MESSAGEBOX('Invalid Po.No.')
+  THISFORM.MCODE.SetFocus
+ ELSE
+ ENDIF
+endi 
+ENDPROC
+PROCEDURE f1_help_gst
+PARAMETERS tbname,fld1,fld2,FLD3,FLD4,tagname,FILTVALUE,FILTFLD
+IF FILTVALUE<>0 AND !EMPTY(FILTFLD)
+ MVAR='SELECT &FLD1,&FLD2,&FLD3,&FLD4 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE AND &FILTFLD=?FILTVALUE ORDER BY &FLD1'
+ELSE
+ MVAR='SELECT &FLD1,&FLD2,&FLD3,&FLD4 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE  ORDER BY &FLD1'
+ENDI
+SQLEXEC(GNCONNHANDLE,MVAR,'X0')
+SELECT * FROM X0 INTO CURSOR F1HELP
+DO FORM F1_HELP_gST WITH 'F1HELP'  TO G_XX
+
+
+ENDPROC
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+if nkeycode=27
+ SELECT OUTMPGRD
+ GVALUE=THISFORM.GRID1.ACTIVEROW
+ IF GVALUE<>0
+  THISFORM.SUMVALUE
+  thisform.port.setfocus
+ ELSE
+  *THISFORM.RELEASE 
+ ENDI 
+ENDI 
+IF NKEYCODE=28 
+ SELECT OUTMPGRD
+ GVALUE=THISFORM.GRID1.ACTIVEROW
+ IF GVALUE<>0
+  IF THISFORM.GRID1.RELATIVECOLUMN = 6
+   THISFORM.ITMHLP.CLICK
+  ENDIF
+  IF THISFORM.GRID1.RELATIVECOLUMN = 18
+   THISFORM.BIHLP.CLICK
+  ENDIF
+ 
+ ENDI 
+ENDI
+
+
+
+ENDPROC
+PROCEDURE Init
+PARA GFORMTYPE
+THISFORM.MRDT=CTOD("  /  /   ")
+THISFORM.MRNO=0
+THISFORM.ESCKEY=''
+THISFORM.TYPE.VALUE=GFORMTYPE
+THISFORM.NATURE='COMMISSION'
+DO CASE
+CASE THISFORM.TYPE.VALUE='OU'
+ THISFORM.label13.CAPTION='OUTWARD CHALLAN RECORDS'
+ THISFORM.FORMNAME='OUTWARD'
+ENDCASE 
+*
+IF G_COMPCODE=7
+ THISFORM.ACJK_comp_code=2
+ELSE
+ THISFORM.ACJK_COMP_CODE=G_COMPCODE
+ENDI
+THISFORM.TABLE_item='INV'+LTRIM(STR(G_COMPYEAR,4))+'.ITEMMAST'
+THISFORM.TABLE_PACKING='INV'+LTRIM(STR(G_COMPYEAR,4))+'.PACKING'
+*
+MYKEY=.T.
+THISFORM.BTNKEY=''
+THISFORM.SAVEBTN=''
+THISFORM.HELPKEY=' '
+THISFORM.TYPE.VALUE=GFORMTYPE
+thisform.compcode.value=g_compcode
+THISFORM.ENABLEDISABLE(.F.,' ')
+THISFORM.SETBTN()
+THISFORM.BACKKEY=' '
+
+ENDPROC
+PROCEDURE Load
+
+
+
+ENDPROC
+PROCEDURE audit_trail
+DO CASE
+ CASE THISFORM.SAVEBtn='new'
+  m_mod_type='N'
+  VTP=RTRIM(THISFORM.TYPE.Value)
+  VDT=THISFORM.R_DATE.Value
+  VNO=THISFORM.R_NO.VALUE
+ CASE THISFORM.SAVEBtn='edit' 
+  M_MOD_TYPE='E'
+  vtp=RTRIM(thisform.type.Value)
+  vdt=thisform.mrdt
+  vno=thisform.mrno
+ CASE thisform.savebtn='del'
+  M_MOD_TYPE='D'
+  vtp=RTRIM(thisform.type.Value)
+  vdt=thisform.mrdt
+  vno=thisform.mrno
+Endcase 
+*
+EDATE=DATE()
+ETIME=RTRIM(TIME())
+M_MOD_REASON=RTRIM(THISFORM.MOD_REASON.VALUE)
+M_COMPUTER_NAME=RTRIM(GETENV("COMPUTERNAME"))
+*
+MVAR='SELECT MAX(MOD_DEL_NO) MOD_DEL_NO FROM AUDIT_STOCK where comp_code=?g_compcode and VR_type=?VTP '+;
+     'and vr_Date=?vdt and vr_no=?vno'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF	 
+SELECT NVL(MOD_DEL_NO,0)+1 MOD_DEL_NO FROM X0 INTO CURSOR X1
+*
+M_MOD_DEL_NO=MOD_DEL_NO
+*	 
+*
+MVAR="INSERT INTO AUDIT_STOCK SELECT * FROM STOCK WHERE COMP_CODE=?G_COMPCODE AND "+;
+      "VR_TYPE=?VTP AND VR_dATE=?VDT AND VR_NO=?VNO"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+*      
+MVAR='UPDATE AUDIT_STOCK SET MOD_DEL_USER_NAME=?G_USERNAME,MOD_DEL_ENT_DATE=?EDATE,MOD_DEL_NO=?M_MOD_DEL_NO,MOD_DEL_TYPE=?M_MOD_TYPE,'+;
+     'MOD_DEL_REASON=?M_MOD_REASON,MOD_DEL_ENT_TIME=?ETIME,MOD_DEL_COMPUTER_NAME=?M_COMPUTER_NAME WHERE comp_code=?g_compcode and VR_type=?VTP '+;
+     'and vr_Date=?vdt and vr_no=?vno AND NVL(MOD_DEL_NO,0)=0'
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF	 
+***********************************************************************************
+ENDPROC
+
+
+
+
+
+Q 
+
+
+8
+
+8
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+8
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+Z
+
+F
+
+
+#6
+T
+
+
+r
+OUtmpgrd
+
+
+
+
+
+
+
+
+
+
+
+U
+
+OUTMPGRD
+TRNNO
+TRN_NO
+THISFORM
+GRID1
+REFRESH
+COLUMN2
+SETFOCUS
+Click,
+
+
+
+
+1
+q
+Q
+
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+8
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+w
+
+w
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+!
+
+
+%
+
+
+
+
+
+
+
+
+.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+C
+DELETE
+
+
+
+%
+
+Y=
+
+F
+
+
+
+
+
+
+
+^
+
+C
+ACCESS DENIEDx
+
+
+
+
+
+
+
+
+
+
+
+
+U	
+
+THISFORM
+USERTST	
+G_USERPER
+OUTMPGRD
+SUMVALUE
+GRID1
+REFRESH
+COLUMN2
+SETFOCUS
+Click,
+
+
+
+
+1
+a!q
+A
+
+
+A
+
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+w
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+> 
+
+
+%
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+U
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
++
+
+%
+
+
+
+
+$
+
+
+
+
+
+
+
+U
+
+THISFORM	
+DELV_CODE
+VALUE
+SETFOCUS
+%
+
+
+
+
+
+T
+
+PO
+T
+
+
+
+
+P
+T
+C
+SELECT * FROM SORDER WHERE COMP_CODE=?G_COMPCODE AND PO_NO=?M_PO_NO
+%C
+
+
+X0i
+
+
+C
+z
+C
+
+ C
+x
+
+% 
+%
+C
+!!! Invalid Order No. !!1x
+
+
+
+
+
+
+
+U	
+
+THISFORM
+PO_NO
+VALUE
+M_TYPE
+M_PO_NO
+MVAR
+GNCONNHANDLE
+LAARR
+SETFOCUS0
+
+
+
+
+
+%
+
+)
+
+
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+THISFORM
+SOHLP
+CLICK
+GotFocus,
+
+
+
+
+	
+LostFocus
+
+
+
+
+
+KeyPress
+
+
+
+1
+q
+A
+2
+q
+1
+A
+Q
+A
+A
+3
+
+
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+
+
+
+
+
+u
+
+
+
+
+
+
+
+
+
+
+
+
+C
+
+
+
+
+
+)
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+]
+
+!
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+D
+
+
+
+
+
+%
+
+=
+
+T
+
+
+Y
+C
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+THISFORM
+HELPKEY
+BHLP
+CLICK
+%
+
+
+
+
+T
+T
+
+
+
+
+P
+T
+C
+SELECT NAME FROM MASTER WHERE comp_code=?G_COMPCODE AND CODE=?MCODE
+%C
+
+
+X0i
+
+
+C
+z
+C
+
+ C
+x
+
+o
+X0
+X1
+% 
+
+
+T
+
+	
+
+C
+
+
+
+
+P'
+C
+!!! Invalid Broker Code !!!x
+T
+
+
+
+
+
+T
+
+	
+
+
+
+
+
+
+F
+
+#)
+%C+
+r
+OUTMPGRD
+
+
+F
+
+#)
+
+
+
+
+
+
+
+
+
+
+
+U
+
+THISFORM
+BK_CODE
+VALUE
+MCODE
+MVAR
+GNCONNHANDLE
+LAARR
+X0
+X1
+BK_NAME
+NAME
+OUTMPGRD
+TRN_NO
+GRID1
+REFRESH
+COLUMN2
+SETFOCUS
+KeyPress,
+
+
+
+
+	
+LostFocus
+
+
+
+
+1
+
+A
+2
+q1
+A
+!
+q11A
+A
+q
+Q
+
+A
+q
+Q
+
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+?
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+8 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+T
+
+ffffff&@Q
+C
+MASTER
+NAME
+CITY
+CODE
+GST_NO
+NAMEffffff&@
+SCHEDULE
+
+
+T
+
+
+ 
+%
+
+
+F
+
+%
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+T
+
+
+	
+
+T
+
+
+
+
+
+
+
+C
+
+
+
+U
+
+G_DEFSCH
+THISFORM
+F1_HELP_GST
+HELPKEY
+G_XX
+F1HELP	
+G_PUBCODE
+BK_CODE
+VALUE
+CODE
+BK_NAME
+NAME
+SETFOCUS
+Click,
+
+
+
+
+1
+Q
+q
+1
+
+11A
+A
+4
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+`
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+3
+
+
+
+
+
+V
+
+
+
+
+
+B
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+A
+C
+MASTER
+NAME
+CITY
+CODE
+GST_NO
+NAME
+
+
+
+
+
+
+T
+
+
+
+ 
+%
+
+
+F
+
+T
+
+
+
+
+
+T
+
+
+
+	
+
+
+C
+
+
+
+
+
+U
+
+THISFORM
+F1_HELP_GST
+HELPKEY
+G_XX
+F1HELP	
+DELV_CODE
+VALUE
+CODE
+DELVNAME
+NAME
+SETFOCUS
+Click,
+
+
+
+
+1
+
+q
+11A
+5
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+%
+
+
+
+
+
+
+
+
+
+
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+%
+
+
+
+
+
+T
+
+
+
+
+\
+T
+O
+SELECT NAME,city,gst_no FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?PCODE
+%C
+
+
+X0i
+
+
+C
+z
+C
+
+ C
+x
+
+o
+X0
+X1
+% 
+f+
+C
+!!! Invalid Shipped To Code !!!x
+T
+
+
+
+
+
+T
+
+	
+
+
+
+
+T
+
+
+
+
+
+
+
+T
+
+
+
+
+
+
+
+T
+
+	
+
+C
+
+
+
+T
+
+
+
+
+C
+
+
+
+T
+
+
+
+C
+
+
+
+
+
+U
+
+THISFORM	
+DELV_CODE
+VALUE
+PCODE
+MVAR
+GNCONNHANDLE
+LAARR
+X0
+X1
+DELVNAME	
+DELV_CITY
+DELV_GST_NO
+NAME
+CITY
+GST_NOD
+
+
+
+
+
+%
+
+=
+
+T
+
+
+Y
+C
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+THISFORM
+HELPKEY
+DELVHLP
+CLICKt
+
+T
+
+333333 @
+%
+
+
+
+9
+
+
+
+
+
+
+%
+
+
+
+m
+
+T
+
+
+
+
+
+
+
+U
+
+G_DEFSCH
+THISFORM
+MCODE
+VALUE
+SETFOCUS	
+DELV_CODE	
+LostFocus,
+
+
+
+
+
+KeyPressm
+
+
+
+
+GotFocus
+
+
+
+1
+q1
+A
+!1111
+A
+A
+3
+
+A
+2
+Qq
+A
+qA
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.
+
+
+
+
+
+
+
+M
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+1
+
+
+%
+
+
+
+
+
+
+
+
+{
+
+<
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+	
+T
+
+
+
+
+
+
+T
+
+
+
+
+T
+
+SO
+T
+
+
+
+T
+C
+	
+VmMVAR="SELECT A.PO_NO,A.PO_DATE,A.TRN_NO,A.ITEM_CODE,B.ITEM_NAME,A.PACKING,A.PACK_WEIGHT,A.PACK_CARTON,A.CROP,A.QNTY,A.QTY_TYPE,A.WEIGHT,A.RATE,A.AMT_CAL,A.BK_CODE "+ "FROM SORDER_INV A,&MTNAME B where A.comp_code=?G_COMPCODE and A.TYPE=?POTYPE AND A.CODE=?MCODE AND A.DELV_CODE=?M_DELV_CODE AND "+ "(B.COMP_CODE (+)=?P_COMPCODE AND A.ITEM_CODE=B.ITEM_CODE (+))"
+
+%C
+
+
+
+X0i
+
+C
+z
+C
+
+ C
+x
+_o
+X0C
+
+Q
+CC
+
+
+DQ
+
+C
+
+
+Q
+C
+C2XQ
+C
+C
+XQ
+CC
+
+
+N
+Q
+CC
+
+
+N
+Q
+C
+CXQ
+C
+
+Q
+C
+CXQ
+CC
+
+
+N
+Q
+CC
+
+
+N
+Q
+C
+
+WQ
+
+Q
+
+
+
+
+
+
+
+
+
+Q
+C 
+
+Q 
+
+X1T
+@
+SELECT PO_NO,I_ITEM_CODE,I_PACKING,MAX(PACK_WEIGHT) PACK_WEIGHT,D
+MAX(PACK_CARTON) PACK_CARTON,RATE,SUM(QNTY) QNTY,SUM(WEIGHT) WEIGHT T
+FROM OUTWARD WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE AND DELV_CODE=?M_DELV_CODE )
+GROUP BY PO_NO,I_ITEM_CODE,I_PACKING,RATE
+%C
+
+
+
+X0i
+
+C
+z
+C
+
+ C
+x
+
+o
+X0C
+
+Q
+C#
+
+
+Q
+C$
+C
+XQ
+CC
+
+
+N
+Q
+CC
+
+
+N
+Q
+CC
+
+
+N
+Q
+C
+
+Q
+CC
+
+
+N
+Q
+
+X2
+F"
+
+C&
+
+h
+temp&
+
+F%
+
+~
+^
+r
+TEMP
+
+^
+F"
+
+~
+^
+r
+TEMP
+
+^
+F'
+
+#)o
+TEMP
+C
+Q
+C
+Q
+
+C
+Q
+
+
+C
+Q
+C
+Q
+C
+Q
+C
+Q
+C
+Q
+C
+Q
+C
+Q
+C
+Q
+C
+Q
+C
+
+Q(
+C
+
+Q)
+C 
+Q 
+
+X3.
+o
+X3(
+
+
+X4 
+s,,
+
+
+(2
+t,,
+!
+12
+ENTER
+KEYBOARD CHR(23)
+	
+
+
+
+999999
+(
+
+
+
+99999.99
+
+999999
+
+999999(
+
+999999)
+
+
+999999.999,
+
+u,,
+
+{2
+ENTER
+
+
+T
+
+
+
+
+%
+
+
+
+	
+T.
+"
+o
+X4
+
+
+
+
+X5
+F/
+
+#)
++C+
+	
+r
+OUTMPGRD
+#
+0
+$
+
+
+
+
+
+1
+
+2
+
+
+.
+/
+
+/
+
+/
+
+/
+
+/
+
+/
+(
+/
+)
+/
+
+/
+
+/
+
+/
+
+/
+(
+/
+)
+
+T.
+.
+
+H
+
+
+F3
+
+#)
+
+4
+5
+
+
+ 
+6
+
+U7
+
+MCODE
+THISFORM
+VALUE
+M_DELV_CODE	
+DELV_CODE
+POTYPE
+
+P_COMPCODE
+ACJK_COMP_CODE
+MTNAME
+
+TABLE_ITEM
+GNCONNHANDLE
+MVAR
+LAARR
+PO_NO
+PO_DATE
+G_BLNKDT
+TRN_NO	
+ITEM_CODE	
+ITEM_NAME
+PACKING
+PACK_WEIGHT
+PACK_CARTON
+CROP
+QNTY
+PO_QNTY
+QTY_TYPE
+WEIGHT	
+PO_WEIGHT
+RATE
+AMT_CAL
+SL_QNTY	
+SL_WEIGHT
+BK_CODE
+X0
+X1
+I_ITEM_CODE	
+I_PACKING
+X2
+MYCUR
+TEMP
+BL_QNTY	
+BL_WEIGHT
+X3
+X4
+MYWIN
+ENTER
+M_TRNNO
+X5
+I_ITEM_NAME
+CAL_TYPE
+STATUS
+OUTMPGRD
+GRID1
+REFRESH
+SETFOCUS
+Click,
+
+
+
+
+1
+11
+!
+A
+
+A
+r
+
+r
+
+Q
+
+A
+a
+r
+
+Q
+
+A
+a
+q
+Q
+
+
+1q
+!q
+Q
+
+bA
+A
+A
+q
+Q
+
+
+5
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+_y
+
+
+%
+
+
+3
+
+
+
+
+
+
+J
+
+
+
+
+
+F
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+U
+
+	
+LostFocus,
+
+
+
+
+1
+3
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Y
+
+
+%
+
+
+k
+
+
+
+
+
+
+
+
+
+
+z
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+L
+C
+ITEMMAST	
+ITEM_NAME	
+ITEM_CODE
+CAT_CODE
+ITEMMAST
+
+
+
+
+
+
+%
+
+
+F
+
+T
+
+
+T
+
+
+F
+
+>	
+
+
+
+
+
+
+
+
+
+F
+
+C
+
+
+
+
+
+
+U
+
+THISFORM
+F1_HELP
+G_XX
+F1HELP
+ICODE	
+ITEM_CODE
+INAME	
+ITEM_NAME
+OUTMPGRD
+
+BITEM_CODE
+GRID1
+REFRESH
+COLUMN18
+SETFOCUS
+Click,
+
+
+
+
+1
+
+q
+
+
+q
+
+
+A
+q
+15
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+,
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Z 
+
+
+A
+
+A
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+i
+
+T
+
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+T
+
+P
+
+posting
+
+
+
+
+
+U
+
+
+VTP
+THISFORM
+TYPE
+VALUE
+VDT
+R_DATE
+VNO
+R_NO
+XTP
+POSTING
+Click,
+
+
+
+
+1
+111
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+A
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+, 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+S
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+B
+
+F
+
+
+#)
+T
+
+&
+
+pmtadv
+
+
+
+
+
+
+
+U
+
+OUTMPGRD
+PONO
+PO_NO
+PMTADV
+THISFORM
+TYPE
+VALUE
+MCODE
+Click,
+
+
+
+
+1
+q
+Q
+
+b1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+z
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+K]
+
+
+%
+
+
+j
+
+
+
+
+
+
+
+
+
+
+
+
+y
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+
+OUTchk
+
+
+
+U
+
+OUTCHK
+THISFORM
+TYPE
+VALUE
+Click,
+
+
+
+
+1
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+8
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Y#
+
+
+%
+
+
+h
+
+
+
+
+
+
+
+
+
+
+w
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+L
+C
+ITEMMAST	
+ITEM_NAME	
+ITEM_CODE
+CAT_CODE
+ITEMMAST
+
+
+
+
+
+
+%
+
+
+F
+
+T
+
+
+T
+
+
+F
+
+>
+
+
+
+
+
+
+	
+
+
+
+
+F
+
+C
+
+	
+
+
+
+U
+
+THISFORM
+F1_HELP
+G_XX
+F1HELP
+ICODE	
+ITEM_CODE
+INAME	
+ITEM_NAME
+OUTMPGRD
+GRID1
+REFRESH
+COLUMN6
+SETFOCUS
+Click,
+
+
+
+
+1
+
+q
+
+
+q
+q
+A
+q
+15
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+?
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+O
+
+
+%
+
+
+
+
+
+
+
+
+
+
+J
+
+
+$
+
+
+
+
+
+
+
+
+
+
+
+U
+
+f	
+T
+
+
+
+
+
+
+T
+
+SOT
+3
+SELECT A.PO_NO,A.PO_DATE,A.CODE,B.NAME,A.ITEM_CODE,!
+C.ITEM_NAME,MAX(A.STATUS) STATUS,4
+SUM(NVL(A.QNTY,0)) QNTY,SUM(NVL(A.WEIGHT,0)) WEIGHT,%
+A.RATE RATE,MAX(A.cal_type) cal_type "
+FROM SORDER A,MASTER B,ITEMMAST C E
+WHERE A.COMP_CODE=?G_COMPCODE AND TYPE=?POTYPE AND A.CODE=?MCODE AND 
+NVL(A.X_CLEAR,'X')<>'Y' AND 0
+(A.COMP_CODE=B.COMP_CODE AND A.CODE=B.CODE) AND 7
+(A.COMP_CODE=C.COMP_CODE AND A.ITEM_CODE=C.ITEM_CODE)  G
+GROUP BY A.PO_NO,A.PO_DATE,A.CODE,B.NAME,A.ITEM_CODE,C.ITEM_NAME,A.RATE
+%C
+
+
+X0i
+t
+C
+z
+C
+
+ C
+x
+
+o
+X0
+C
+
+DQ
+	
+
+
+
+
+C
+
+BQ
+CC
+
+
+NQ
+CC
+
+
+N
+Q
+CC
+
+
+NQ
+
+Q
+
+
+
+
+
+
+
+
+
+Q
+C
+
+WQ
+
+X1
+T
+Y
+SELECT PO_NO,ITEM_CODE,RATE,SUM(NVL(QNTY,0)) QNTY,SUM(NVL(WEIGHT,0)) WEIGHT FROM OUTWARD I
+WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE AND NVL(PO_NO,0)<>0 GROUP BY 
+PO_NO,ITEM_CODE,RATE
+%C
+
+
+X0i
+b
+C
+z
+C
+
+ C
+x
+p
+o
+X0
+
+CC
+
+
+N
+Q
+CC
+
+
+NQ
+CC
+
+
+N
+Q
+
+X2
+F
+
+C
+
+h
+temp
+
+F
+
+#)
+~#
+^
+r
+TEMP
+
+^
+T
+
+
+T
+
+
+T
+
+
+F
+
+#)
+~
+^
+T
+C
+
+
+T
+C
+
+
+T
+
+
+T
+
+
+r
+TEMP
+
+F
+
+#)
+o
+TEMP
+C
+Q
+C	
+Q	
+C
+
+Q
+
+
+C
+Q
+
+Q
+C
+Q
+C
+Q
+C
+Q
+C
+
+Q
+C
+
+Q
+C
+Q
+
+
+
+CC
+
+Q
+
+
+
+
+
+
+6
+
+X1
+#) 
+s,
+
+
+(7}
+t,
+!
+12
+ENTER
+KEYBOARD CHR(23)|
+	
+
+99999
+
+	
+
+
+
+999999
+
+
+999999.999
+
+999999
+
+
+999999.999
+
+u,
+
+{2
+ENTER
+
+
+%C|2	
+T
+
+
+T
+
+
+T 
+
+
+T!
+
+
+T"
+
+
+T#
+
+
+T$
+C
+
+W
+T%
+
+
+%$
+
+QV
+T&
+C!
+#
+T
+t
+T&
+C"
+#
+T
+
+%$
+
+W
+T!
+
+
+
+T"
+
+
+
+F'
+{
+>
+
+
+
+
+ 
+
+!
+
+"
+
+#
+(
+&
+
+$
+)
+#
+*
+!
++
+"
+
+%
+
+
+
+,
+-
+
+T
+.
+
+
+
+
+,
+/
+0
+
+U1
+
+MCODE
+THISFORM
+VALUE
+POTYPE
+MVAR
+GNCONNHANDLE
+LAARR
+PO_NO
+PO_DATE
+CODE
+NAME	
+ITEM_CODE	
+ITEM_NAME
+STATUS
+QNTY
+WEIGHT
+RATE
+S_QNTY
+S_WEIGHT
+CAL_TYPE
+X0
+X1
+X2
+MYCUR
+TEMP
+G_BLNKDT
+B_QNTY
+B_WEIGHT
+MYWIN
+ENTER
+MITEM
+MINAME
+MSTATUS
+MQ
+MW
+MRATE
+CALTYPE
+PONO
+MAMT
+OUTMPGRD
+AMOUNT
+PO_RATE
+PO_QNTY	
+PO_WEIGHT
+GRID1
+REFRESH
+HELPKEY
+COLUMN2
+SETFOCUS
+Click,
+
+
+
+
+1
+1
+ 
+A
+
+A
+r
+
+r
+Q
+
+Q
+
+A
+a
+
+
+
+q
+Q
+
+Q
+aa
+
+
+A
+q
+Q
+)S
+
+
+
+
+
+
+
+
+1
+!a
+aA
+!
+
+
+A
+q
+A
+
+3
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+f
+
+
+%
+
+
+O
+
+
+
+
+
+
+d
+
+
+
+
+
+^
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+
+
+
+
+
+U
+
+THISFORM
+REFQRY
+Click,
+
+
+
+
+1
+
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@
+
+
+%
+
+
+u
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+*
+
+F
+
+
+%C+
+#
+
+#6
+
+
+
+
+
+U
+
+FSEARCH
+THISFORM
+SEARCH
+Click,
+
+
+
+
+1
+q
+
+Q
+
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+R
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+@
+
+
+%
+
+
+u
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+*
+
+F
+
+
+%C
+#
+
+#)
+
+
+
+
+
+U
+
+FSEARCH
+THISFORM
+SEARCH
+Click,
+
+
+
+
+1
+q
+
+Q
+
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Q
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Q
+
+
+%
+
+
+z
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+/
+
+F
+
+
+%C
+(
+
+
+H
+
+
+
+
+
+U
+
+FSEARCH
+THISFORM
+SEARCH
+Click,
+
+
+
+
+1
+q
+
+
+
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+R
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+4S
+
+
+%
+
+
+t
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+)
+
+F
+
+
+%C+
+"
+
+H
+
+
+
+
+
+U
+
+FSEARCH
+THISFORM
+SEARCH
+Click,
+
+
+
+
+1
+q
+
+A
+
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+O
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+t 
+
+
+[
+
+[
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+&
+T
+
+C
+
+
+VT
+A
+SELECT A.*,B.NAME,C.ITEM_NAME FROM OUTWARD A,MASTER B,ITEMMAST C d
+WHERE A.COMP_CODE=?G_COMPCODE AND A.TYPE=?MTYPE AND (A.COMP_CODE=B.COMP_CODE AND A.CODE=B.CODE) AND Y
+(A.COMP_CODE=C.COMP_CODE AND A.ITEM_CODE=C.ITEM_CODE) ORDER BY A.CH_DATE,A.CH_NO,A.TRN_NO
+%C
+
+
+X0i
+k
+C
+z
+C
+
+ C
+x
+
+o
+X0
+SEARCH
+
+search(	
+
+SEARCH
+%	
+
+T
+
+
+
+
+>
+o
+XSEARCH
+
+
+FSEARCH
+T
+
+
+Y
+
+
+
+
+
+U
+
+MTYPE
+THISFORM
+TYPE
+VALUE
+MVAR
+GNCONNHANDLE
+LAARR
+X0
+SEARCH
+SR_XX
+R_NO
+CH_NO
+CH_DATE
+XSEARCH
+FSEARCH
+BACKKEY
+HELPBTN
+CLICK
+Click,
+
+
+
+
+1
+Q3
+A
+a
+1
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+[
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+q 
+
+
+X
+
+X
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+3
+T
+
+C
+
+
+VT
+A
+SELECT A.*,B.NAME,C.ITEM_NAME FROM OUTWARD A,MASTER B,ITEMMAST C d
+WHERE A.COMP_CODE=?G_COMPCODE AND A.TYPE=?MTYPE AND (A.COMP_CODE=B.COMP_CODE AND A.CODE=B.CODE) AND Y
+(A.COMP_CODE=C.COMP_CODE AND A.ITEM_CODE=C.ITEM_CODE) ORDER BY A.CH_DATE,A.CH_NO,A.TRN_NO
+%C
+
+
+X0i
+k
+C
+z
+C
+
+ C
+x
+
+o
+X0
+X1 
+s,	
+
+
+((x
+t,	
+!
+12
+ENTER
+KEYBOARD CHR(23)
+		
+
+u,	
+
+{2
+ENTER
+
+
+%C|,
+T
+
+
+
+
+T
+
+
+Y
+
+
+
+
+
+U
+
+MTYPE
+THISFORM
+TYPE
+VALUE
+MVAR
+GNCONNHANDLE
+LAARR
+X0
+X1
+MYWIN
+ENTER
+R_NO
+CH_NO
+BACKKEY
+HELPBTN
+CLICK
+Click,
+
+
+
+
+1
+Q3
+A
+!
+
+
+1
+A
+3
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+X
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+t 
+
+
+[
+
+[
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+
+
+8
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+{
+T
+
+
+
+save
+%
+
+
+
+del-"
+T
+
+Delete Current Record)
+T
+
+!! Are You Sure To Delete !!
+T
+$
+T
+C
+
+
+x
+H
+)
+
+
+C
+
+
+
+%
+
+Y?
+%C
+
+	
+
+
+
+!
+C
+!!! Entry Deleted !!!x
+;%
+C
+!!! Entry Not Deleted !!!x
+
+h!
+C
+!!! Entry Deleted !!!x
+
+T
+
+
+
+ 
+C
+
+
+
+
+C
+
+
+
+C-
+X
+
+
+
+T
+
+
+
+a
+2)
+T
+
+
+
+-
+T
+
+
+
+a
+T
+
+
+
+a
+T
+
+
+
+-
+T
+
+
+
+
+
+C
+
+
+
+
+
+
+%
+
+
+
+edit
+T
+
+
+
+N
+C
+
+
+
+%
+
+
+
+Y
+T
+
+
+
+ 
+C
+
+
+
+
+C
+
+
+
+C-
+X
+
+
+
+T
+
+
+
+a
+
+
+%
+
+
+
+newt
+T
+
+
+
+N
+C
+
+
+
+%
+
+
+
+Yp
+T
+
+
+
+ 
+C
+
+
+
+
+C
+
+
+
+C-
+X
+
+
+
+T
+
+
+
+a
+
+
+U
+
+THISFORM
+BTNKEY
+SAVEBTN
+CMESSAGETITLE
+CMESSAGETEXT
+NDIALOGTYPE
+NANSWER
+VALIDATE
+G_AUDIT_TRAIL
+
+MOD_REASON
+VALUE
+GRID1
+INIT
+MAINFORM
+ENABLEDISABLE
+HELPBTN
+ENABLED
+CMDNEW
+CMDEDIT
+CMDDEL
+CMDSAVE
+SETFOCUS
+SAVEDATA
+Click,
+
+
+
+
+1
+Aq!
+a
+
+!a
+QA
+
+A
+
+!
+A
+A
+
+Q
+!C
+A
+q
+Q
+!A
+A
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+[
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+~
+
+~
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+5
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+=
+C
+DELETE
+
+
+
+%
+
+Y	
+
+
+Y6#
+%
+
+Y
+
+
+
+
+
+	
+0
+C
+Entries are freezed upto C
+
+@E_x
+2
+T
+
+
+
+del
+T
+
+
+
+del
+C
+
+	
+
+C
+
+
+
+/
+C#
+!!! Press Save Button To Delete !!!x
+%
+
+Y.
+T
+
+
+
+a
+
+
+
+
+
+
+
+
+U
+
+THISFORM
+USERTST	
+G_USERPER
+G_SUPERVISOR
+R_DATE
+VALUE
+G_FDATE
+BTNKEY
+SAVEBTN
+SETBTN
+MAINFORM
+G_AUDIT_TRAIL
+
+MOD_REASON
+ENABLED
+SETFOCUS
+Click,
+
+
+
+
+1
+a1
+11
+
+!
+A
+B
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+~
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+' 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+L
+
+C
+EDIT
+
+
+
+T
+
+
+
+edit
+T
+
+
+
+edit
+C
+
+
+
+U
+
+THISFORM
+USERTST
+BTNKEY
+SAVEBTN
+MAINFORM
+Click,
+
+
+
+
+1
+AAA
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+o
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+: 
+
+
+!
+
+!
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+T
+
+
+Exit / Cancell 
+T
+
+Do You Want To Exit
+T
+$
+T
+C
+
+
+
+x
+Hl
+
+
+
+
+
+C
+
+
+
+
+
+T
+
+
+ 
+C
+
+
+
+C
+	
+
+C-
+X
+
+
+
+T
+
+
+a
+
+U
+
+CMESSAGETITLE
+CMESSAGETEXT
+NDIALOGTYPE
+NANSWER
+THISFORM
+RELEASE
+BTNKEY
+GRID1
+INIT
+MAINFORM
+ENABLEDISABLE
+HELPBTN
+ENABLED
+Click,
+
+
+
+
+1
+
+e
+
+
+!A
+4
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+"
+
+
+
+
+
+)
+
+
+!
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+r
+
+
+%
+
+
+
+
+
+
+
+
+J
+
+
+
+
+
+6
+
+
+
+
+
+
+
+
+
+
+
+U
+
+0
+
+T
+
+
+
+OUTWARD
+C
+ACCESS
+
+
+
+U
+
+THISFORM
+FORMNAME
+USERTSTY
+
+C
+ADD
+
+
+
+T
+
+
+
+new
+T
+
+
+
+new
+C
+
+
+
+
+C
+
+
+
+U
+
+THISFORM
+USERTST
+BTNKEY
+SAVEBTN
+GRID1
+INIT
+MAINFORM
+GotFocus,
+
+
+
+
+
+Click}
+
+
+
+
+1
+qa2
+111
+6
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+K
+
+
+
+
+
+
+
+
+g
+
+
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+4
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+C
+
+
+
+U
+
+THISFORM
+SUMVALUE
+
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL	
+LostFocus,
+
+
+
+
+
+KeyPressT
+
+
+
+
+1
+
+2
+
+3
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(
+
+
+
+
+
+
+
+
+G
+
+
+n
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+0
+
+
+
+
+
+%
+
+)
+
+
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+THISFORM
+FORMHLP
+CLICK
+KeyPress,
+
+
+
+
+1
+
+
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+f
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+3
+
+
+%
+
+
+,
+
+
+
+
+
+O
+
+
+
+
+
+;
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+A
+C
+MASTER
+NAME
+CITY
+CODE
+GST_NO
+NAME
+
+
+
+
+
+
+T
+
+
+
+ 
+%
+
+
+F
+
+T
+
+
+
+
+
+T
+
+
+
+	
+
+
+C
+
+
+
+
+
+U
+
+THISFORM
+F1_HELP_GST
+HELPKEY
+G_XX
+F1HELP
+MCODE
+VALUE
+CODE
+MNAME
+NAME
+SETFOCUS
+Click,
+
+
+
+
+1
+
+q
+11A
+5
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+4
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+C
+
+
+
+U
+
+THISFORM
+SUMVALUE
+
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL	
+LostFocus,
+
+
+
+
+
+KeyPressT
+
+
+
+
+1
+
+2
+
+3
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+(
+
+
+
+
+
+
+
+
+G
+
+
+n
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+A
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+5
+
+%C
+
+
+
+.
+
+T
+
+
+
+
+
+
+
+
+
+U
+
+THISFORM
+GP_DATE
+VALUE
+R_DATE
+GotFocus,
+
+
+
+
+1
+QA
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+i
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/{
+
+
+%
+
+
+
+
+
+
+
+
+0
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+D
+
+
+
+
+
+%
+
+=
+
+T
+
+
+Y
+C
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+THISFORM
+HELPKEY
+CDHLP
+CLICK
+%
+
+
+
+
+
+T
+
+
+
+
+m
+T
+`
+SELECT NAME,L_C,TAX_FORM,DUE,CITY,GST_NO FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE
+%C
+
+
+X0i
+
+
+C
+z
+C
+
+ C
+x
+
+o
+X0
+X1
+% 
+H
+T
+
+
+
+C	
+
+
+
+T
+
+
+
+
+C
+
+
+
+
+T
+
+
+
+C
+
+
+
+$
+C
+!!! Invalid A/c Code !!!x
+T
+
+
+
+
+
+T
+
+
+
+
+
+
+T
+
+
+
+
+
+
+
+T
+
+
+
+
+
+
+
+
+U
+
+THISFORM
+MCODE
+VALUE
+MVAR
+GNCONNHANDLE
+LAARR
+X0
+X1
+MNAME
+NAME
+CITY
+GST_NO
+KeyPress,
+
+
+
+
+	
+LostFocus
+
+
+
+
+1
+
+A
+2
+q1
+A
+!
+A1111A
+A
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+3 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+n<
+
+
+%
+
+
+n
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+m(
+%
+
+
+
+new
+
+
+
+
+
+	f
+T
+
+
+
+
+
+T
+
+
+
+
+_
+T
+R
+SELECT * FROM OUTWARD WHERE COMP_CODE=?G_COMPCODE AND TYPE=?MTYPE AND  CH_NO=?MRNO
+%C
+
+
+X0i
+
+
+C	
+z
+C
+
+ C	
+x
+
+o
+X0
+X1
+% 
+L
+T
+
+
+
+Y
+T
+
+
+
+C
+
+
+
+
+
+
+
+
+T
+
+
+
+
+
+
+
+
+U
+
+THISFORM
+BTNKEY
+R_NO
+VALUE
+MTYPE
+TYPE
+MRNO
+MVAR
+GNCONNHANDLE
+LAARR
+X0
+X1
+BACKKEY
+CH_NO
+HELPBTN
+CLICK-
+
+
+
+
+
+%
+
+&
+
+
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+THISFORM
+PURHLP	
+LostFocus,
+
+
+
+
+
+KeyPress
+
+
+
+1
+11
+A
+!
+A
+aA
+3
+
+
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
++
+
+v
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+m
+
+m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+9
+
+
+%
+
+
+
+
+
+
+
+
+$
+
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+%
+
+
+
+Y)
+T
+C
+
+
+
+V)T
+Y
+SELECT A.CH_DATE,A.CH_NO,A.GP_DATE,A.GP_NO,B.name,SUM(NVL(A.QNTY,0)) QNTY FROM OUTWARD A,=
+MASTER B where A.COMP_CODE=?G_COMPCODE AND A.type=?Xtype AND 5
+(A.COMP_CODE=B.COMP_CODE AND A.CODE=B.CODE) GROUP BY E
+A.CH_dATE,A.CH_NO,A.GP_DATE,A.GP_NO,B.NAME ORDER BY A.CH_DATE,A.CH_NO
+%C
+
+
+X0i
+
+C
+z
+C
+
+ C
+x
+^
+o
+X0C
+
+DQ	
+
+
+Q
+C
+
+DQ
+C
+CXQ
+
+
+
+QUERY
+T
+
+CH.DATE              CH.NO.                 GP DATE       GP NO             NAME                                                        TOT.QTY
+T
+
+YH
+
+NEDITHLP(
+
+query
+80,80,80,80,200,90l
+
+%
+
+
+T
+
+
+
+
+
+%
+T
+
+
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+b
+T
+F
+select * from OUTWARD where COMP_CODE=?G_COMPCODE AND type=?Xtype and 
+CH_no=?MRNO
+%C
+
+
+X0i
+
+C
+z
+C
+
+ C
+x
+
+o
+X0
+
+X1
+% 
+
+
+
+
+
+
+C-
+
+
+
+
+
+T
+
+
+
+-
+T
+
+
+
+a
+T
+
+
+
+a
+C
+
+
+
+
+
+U 
+
+THISFORM
+BACKKEY
+XTYPE
+TYPE
+VALUE
+MVAR
+GNCONNHANDLE
+LAARR
+CH_DATE
+R_DATE
+CH_NO
+R_NO
+GP_DATE
+GP_NO
+NAME
+QNTY
+X0
+QUERY
+
+LABELWIDTH
+
+G_EDITHELP
+NEDITHLP
+G_XX
+MRNO
+TRN_NO
+X1
+GETVAL
+ENABLEDISABLE
+CMDNEW
+ENABLED
+CMDEDIT
+CMDDEL
+SETFOCUS
+Click,
+
+
+
+
+1
+QQ
+A
+	
+
+1
+1A
+A
+11"
+A
+
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+)
+
+
+m
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+F:
+
+
+%
+
+
+w
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+.
+
+%C
+
+
+
+'
+
+T
+
+
+
+C$
+
+U
+
+THISFORM
+R_DATE
+VALUE
+GotFocus,
+
+
+
+
+1
+Q!A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+X
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Arial, 0, 9, 5, 15, 12, 32, 3, 0
+Tahoma, 0, 8, 5, 13, 11, 27, 2, 0
+Arial Black, 1, 9, 7, 17, 13, 23, 4, 0
+Arial, 1, 9, 6, 15, 12, 32, 3, 0
+Arial, 0, 8, 5, 14, 11, 29, 3, 0
+Tahoma, 1, 8, 6, 13, 11, 32, 2, 0
+Tahoma, 1, 11, 8, 18, 15, 43, 3, 0
+Tahoma, 1, 14, 10, 23, 19, 55, 4, 0
+
+
+
+
+
+
+PROCEDURE Click
+SELECT OUtmpgrd
+GO BOTT
+TRNNO=TRN_NO+1
+INSERT INTO OUtmpgrd (trn_no) VALUES (TRNNO)
+thisform.grid1.refresh 
+THISFORM.GRID1.COLUMN2.SETFOCUS
+ENDPROC
+
+
+
+
+
+Top = 150
+Left = 966
+Height = 24
+Width = 36
+FontBold = .T.
+FontName = "Tahoma"
+FontSize = 14
+FontExtend = .F.
+Picture = ..\buttons\sign_add.ico
+DownPicture = ..\
+DisabledPicture = ..\
+Cancel = .F.
+Caption = ""
+Style = 0
+TabIndex = 64
+ToolTipText = "Delete Record"
+SpecialEffect = 1
+PicturePosition = 2
+ColorSource = 0
+ColorScheme = 15
+ForeColor = 255,0,0
+DisabledForeColor = 3,3,3
+RightToLeft = .T.
+Name = "GEXIT"
+
+
+
+
+
+
+Form1
+
+
+
+
+
+GEXIT
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+PROCEDURE Click
+THISFORM.USERTST('DELETE')
+IF G_USERPER='Y'
+ select OUTMPGRD
+ DELETE
+ THISFORM.SUMvalue
+ELSE
+ MESSAGEBOX('ACCESS DENIED')
+ENDI 
+thisform.grid1.refresh
+THISFORM.GRID1.COLUMN2.SETFOCUS
+ENDPROC
+
+
+
+
+
+rTop = 173
+Left = 966
+Height = 24
+Width = 36
+FontBold = .T.
+FontName = "Tahoma"
+FontSize = 14
+Picture = ..\buttons\sign_cacel.ico
+DownPicture = ..\
+DisabledPicture = ..\
+Cancel = .F.
+Caption = ""
+TabIndex = 66
+ToolTipText = "Delete Record"
+ColorSource = 0
+ColorScheme = 15
+ForeColor = 255,0,0
+DisabledForeColor = 3,3,3
+RightToLeft = .T.
+Name = "GDEL"
+
+
+
+
+
+
+Form1
+
+
+
+
+
+GDEL
+
+
+
+
+
+Form1
+
+
+
+
+setbuttons
+grdrec
+gncurrrec
+esckey
+savedata
+formtype
+formname
+mrdt
+mrno
+btnkey
+helpkey
+savebtn
+mykey
+mqty
+mwgt
+backkey
+nature
+mnature
+acjk_comp_code
+table_item
+table_packing
+*setbtn 
+*validate 
+*mainform 
+*sumvalue 
+*grdadditem 
+*gncurrec 
+*gncol 
+*grdref 
+*f1_help 
+*fldselect 
+*enabledisable 
+*usertst 
+*rndoff 
+*mydel 
+*refqry 
+*search 
+*getval 
+*purhlp 
+*podetail 
+*f1_help_gst 
+*audit_trail 
+
+
+
+
+
+
+shape
+
+
+
+
+
+shape
+
+
+
+
+
+Shape2
+
+
+
+
+
+Form1
+
+
+
+
+
+BTop = 386
+Left = 0
+Height = 250
+Width = 1002
+Name = "Shape2"
+
+
+
+
+
+
+shape
+
+
+
+
+
+shape
+
+
+
+
+
+Shape1
+
+
+
+
+
+Form1
+
+
+
+
+
+ATop = 82
+Left = 0
+Height = 122
+Width = 1002
+Name = "Shape1"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+compcode
+
+
+
+
+
+Form1
+
+
+
+
+
+xValue = 
+Enabled = .F.
+Height = 25
+Left = 611
+TabIndex = 45
+Top = 7
+Visible = .F.
+Width = 97
+Name = "compcode"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+r_date
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+DateFormat = 3
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Value = {}
+Format = "E"
+Height = 21
+InputMask = ""
+Left = 211
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 6
+Top = 84
+Width = 80
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "r_date"
+
+
+
+
+
+
+cPROCEDURE GotFocus
+IF EMPTY(THISFORM.R_DATE.Value)
+ THISFORM.R_DATE.VALUE=DATE()
+ENDI
+ENDPROC
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+po_no
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+Label25
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+Label39
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+Label36
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label2
+
+
+
+
+
+Form1
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+BorderStyle = 0
+Caption = "CH.No."
+Height = 15
+Left = 4
+Top = 86
+Width = 39
+TabIndex = 46
+ColorSource = 1
+ForeColor = 0,0,0
+BackColor = 203,230,183
+Name = "Label2"
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+helpbtn
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 86
+Left = 159
+Height = 20
+Width = 20
+FontBold = .T.
+FontName = "Arial Black"
+Picture = ..\buttons\locate.bmp
+Caption = ""
+TabIndex = 72
+ForeColor = 0,128,128
+Name = "helpbtn"
+
+
+
+
+
++PROCEDURE Click
+IF THISFORM.BACKKEY<>'Y'
+ XTYPE=RTRIM(THISFORM.TYPE.VALUE)
+  MVAR='SELECT A.CH_DATE,A.CH_NO,A.GP_DATE,A.GP_NO,B.name,SUM(NVL(A.QNTY,0)) QNTY FROM OUTWARD A,'+;
+      'MASTER B where A.COMP_CODE=?G_COMPCODE AND A.type=?Xtype AND '+;
+      '(A.COMP_CODE=B.COMP_CODE AND A.CODE=B.CODE) GROUP BY '+;
+      'A.CH_dATE,A.CH_NO,A.GP_DATE,A.GP_NO,B.NAME ORDER BY A.CH_DATE,A.CH_NO'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ Endif  
+ SELECT CAST(CH_dATE AS DATE) R_DATE,CH_NO R_NO,;
+ CAST(GP_dATE AS DATE) GP_dATE,NVL(GP_NO,SPACE(15)) GP_NO,NAME,;
+ QNTY FROM X0 INTO CURSOR QUERY
+ LABELWIDTH='CH.DATE              CH.NO.                 GP DATE       GP NO             NAME                                                        TOT.QTY'
+ G_EDITHELP='Y'
+ DO FORM NEDITHLP WITH 'query','80,80,80,80,200,90',6,620,LABELWIDTH TO G_XX
+ IF G_XX 
+  thisform.r_no.value=R_no
+ ELSE
+  THISFORM.R_NO.VALUE=0 
+ ENDI
+ENDI
+THISFORM.BACKKEY=''
+XTYPE=THISFORM.TYPE.Value
+MRNO=THISFORM.R_NO.VALUE
+MVAR='select * from OUTWARD where COMP_CODE=?G_COMPCODE AND type=?Xtype and '+;
+     'CH_no=?MRNO'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+Endif  	
+SELECT * FROM X0 ORDER BY TRN_NO INTO CURSOR X1     
+*                            
+IF _TALLY<>0 
+ THISFORM.GETVAL
+ THISFORM.ENABLEDISABLE(.F.,'')
+ thisform.cmdnew.enabled=.F.
+ thisform.cmdedit.enabled=.T.
+ thisform.cmddel.enabled=.T.
+ THISFORM.cmdedit.setfocus()
+ENDI
+ENDPROC
+
+
+
+
+
+NPROCEDURE GotFocus
+IF THISFORM.DELV_COde.Value=0
+ THISFORM.DELV_CODE.SETFOCUS
+ENDI
+ENDPROC
+PROCEDURE LostFocus
+IF THISFORM.PO_NO.Value<>0
+ M_TYPE='PO'
+ M_PO_NO=THISFORM.PO_NO.VALUE
+ MVAR='SELECT * FROM SORDER WHERE COMP_CODE=?G_COMPCODE AND PO_NO=?M_PO_NO'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+   =Aerror(laArr)
+   Messagebox(MVAR+' '+laArr(2))
+ ENDIF 
+ IF _TALLY=0
+  MESSAGEBOX('!!! Invalid Order No. !!1')
+  THISFORM.PO_NO.SetFocus
+ ENDIF
+ENDI
+
+ENDPROC
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+IF NKEYCODE=28
+ THISFORM.SOHLP.Click
+ENDI
+ENDPROC
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Format = "R"
+Height = 21
+InputMask = "999999"
+Left = 71
+MaxLength = 10
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 13
+Top = 153
+Width = 85
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "po_no"
+
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+BorderStyle = 0
+Caption = "S.O.No."
+Height = 15
+Left = 4
+Top = 153
+Width = 40
+TabIndex = 89
+ColorSource = 1
+ForeColor = 0,0,0
+BackColor = 191,191,191
+Name = "Label25"
+
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Name"
+Height = 15
+Left = 181
+Top = 175
+Width = 28
+TabIndex = 90
+ForeColor = 0,0,0
+BackColor = 191,191,191
+Name = "Label39"
+
+
+
+
+
+
+Form1
+
+
+
+
+
+bk_name
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+bk_code
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+BHLP
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+R_NO
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 3
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Enabled = .F.
+Format = "999999"
+Height = 21
+InputMask = "99999999999999"
+Left = 71
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 5
+Top = 86
+Width = 85
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "R_NO"
+
+
+
+
+
+PROCEDURE LostFocus
+IF THISFORM.BTNKEY='new' and thisform.r_no.value<>0
+ MTYPE=THISFORM.TYPE.VALUE
+ MRNO=THISFORM.R_NO.VALUE
+ MVAR='SELECT * FROM OUTWARD WHERE COMP_CODE=?G_COMPCODE AND TYPE=?MTYPE AND ;
+ CH_NO=?MRNO'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ Endif  
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY<>0
+  thisform.backkey='Y'
+  thisform.r_no.value=NVL(CH_no,0)
+  thisform.helpbtn.click
+ ENDI
+ THISFORM.MRNO=THISFORM.R_NO.VALUE
+ENDI
+
+ENDPROC
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+IF NKEYCODE=28
+ THISFORM.PURHLP
+ENDI
+ENDPROC
+
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Broker"
+Height = 15
+Left = 4
+Top = 175
+Width = 50
+TabIndex = 91
+ForeColor = 0,0,0
+BackColor = 191,191,191
+Name = "Label36"
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Enabled = .F.
+Format = ""
+Height = 21
+InputMask = ""
+Left = 211
+SpecialEffect = 1
+TabIndex = 15
+Top = 175
+Width = 346
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "bk_name"
+
+
+
+
+
+
+Form1
+
+
+
+
+
+City
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+Label24
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+Gst_no
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+Label20
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label3
+
+
+
+
+
+Form1
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+BorderStyle = 0
+Caption = "Date"
+Height = 15
+Left = 181
+Top = 86
+Width = 33
+TabIndex = 49
+ColorSource = 1
+ForeColor = 0,0,0
+BackColor = 191,191,191
+Name = "Label3"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label4
+
+
+
+
+
+Form1
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+BorderStyle = 0
+Caption = "Gp.Date"
+Height = 15
+Left = 341
+Top = 86
+Width = 40
+TabIndex = 50
+ColorSource = 1
+ForeColor = 0,0,0
+BackColor = 191,191,191
+Name = "Label4"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label5
+
+
+
+
+
+Form1
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+BorderStyle = 0
+Caption = "Gp.No."
+Height = 15
+Left = 485
+Top = 86
+Width = 34
+TabIndex = 52
+ColorSource = 1
+ForeColor = 0,0,0
+BackColor = 191,191,191
+Name = "Label5"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+mcode
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 3
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Format = "!R"
+Height = 21
+InputMask = "999999"
+Left = 71
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 9
+Top = 109
+Width = 85
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "mcode"
+
+
+
+
+
+$PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+ if NKEYCODE=28     && F1 HELP
+  THISFORM.HELPKEY='Y'
+  THISFORM.cdHLP.CLICK()
+ endi
+ENDPROC
+PROCEDURE LostFocus
+IF THISFORM.MCODE.VALUE<>0
+MCODE=THISFORM.MCODE.VALUE
+MVAR='SELECT NAME,L_C,TAX_FORM,DUE,CITY,GST_NO FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT * FROM X0 INTO CURSOR X1
+IF _TALLY<>0
+ THISFORM.MNAME.VALUE=NVL(NAME,'')
+ THISFORM.CITY.Value=NVL(CITY,'')
+ THISFORM.GST_NO.Value=NVL(GST_NO,'')
+ELSE
+ MESSAGEBOX('!!! Invalid A/c Code !!!')
+ thisform.mcode.value=0
+ thisform.mname.value=''
+ THISFORM.CITY.Value=''
+ THISFORM.GST_NO.Value=''
+ENDI
+ENDIF
+
+ENDPROC
+
+
+
+
+
+JPROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+ if NKEYCODE=28     && F1 HELP
+  THISFORM.HELPKEY='Y'
+  THISFORM.BHLP.CLICK()
+ endi
+ENDPROC
+PROCEDURE LostFocus
+IF THISFORM.BK_CODE.VALUE<>0
+ MCODE=THISFORM.BK_CODE.VALUE
+ MVAR='SELECT NAME FROM MASTER WHERE comp_code=?G_COMPCODE AND CODE=?MCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+ 			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY<>0
+  THISFORM.BK_Name.Value=NVL(NAME,'')
+ ELSE 
+  MESSAGEBOX('!!! Invalid Broker Code !!!')
+  thisform.bk_code.value=0
+  thisform.bk_name.value=''
+ ENDI 
+ENDI
+SELECT OUTMPGRD
+GO TOP
+IF EOF()
+ INSERT INTO OUTMPGRD (TRN_NO) VALUES (1)
+ENDI 
+SELECT OUTMPGRD
+GO TOP
+THISFORM.GRID1.Refresh
+THISFORM.GRID1.COLUMN2.SETFOCUS
+
+ENDPROC
+
+
+
+
+
+
+Form1
+
+
+
+
+
+	delv_city
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+Label18
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+mname
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Enabled = .F.
+Format = ""
+Height = 21
+InputMask = ""
+Left = 211
+SpecialEffect = 1
+TabIndex = 10
+Top = 109
+Width = 331
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "mname"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+gp_date
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+DateFormat = 3
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Format = ""
+Height = 21
+InputMask = ""
+Left = 386
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 7
+Top = 86
+Width = 95
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "gp_date"
+
+
+
+
+
+
+tPROCEDURE GotFocus
+IF EMPTY(THISFORM.GP_DATE.Value)
+ THISFORM.GP_DATE.Value=THISFORM.R_DATE.VALUE
+ENDI
+ENDPROC
+
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+BorderStyle = 0
+Caption = "Gst"
+Height = 15
+Left = 735
+Top = 109
+Width = 34
+TabIndex = 59
+ColorSource = 1
+ForeColor = 0,0,0
+BackColor = 191,191,191
+Name = "Label24"
+
+
+
+
+
+
+label
+
+
+
+
+
+grid
+
+
+
+
+
+grid
+
+
+
+
+
+GRID1
+
+
+
+
+
+Form1
+
+
+
+
+/FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+DeleteMark = .F.
+GridLines = 3
+HeaderHeight = 16
+Height = 192
+HighlightRow = .T.
+Left = 0
+RecordMark = .F.
+RecordSourceType = 1
+RowHeight = 16
+TabIndex = 16
+Top = 197
+Width = 1001
+ForeColor = 0,0,0
+BackColor = 255,255,255
+Name = "GRID1"
+
+
+
+
+
+PROCEDURE AddObject
+LPARAMETERS cName, cClass
+
+ENDPROC
+PROCEDURE BeforeRowColChange
+LPARAMETERS nColIndex
+
+
+ENDPROC
+PROCEDURE AfterRowColChange
+LPARAMETERS nColIndex
+IF NCOLINDEX>6 AND NCOLINDEX<8
+ SELECT OUTMPGRD
+ MITEM=RTRIM(ITEM_CODE)
+ MVAR='SELECT ITEM_NAME,BITEM_CODE FROM ITEMMAST WHERE COMP_CODE=?G_COMPCODE AND ITEM_CODE=?MITEM'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ Endif  
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY=0
+  MESSAGEBOX('Invalid Item Code')
+  SELECT OUTMPGRD
+  REPLACE ITEM_CODE WITH '',ITEM_NAME WITH ''
+  THISFORM.GRID1.Refresh
+  THISFORM.GRID1.COLUMN6.SETFOCUS
+ ELSE
+  MINAME=NVL(ITEM_NAME,'')
+  BICODE=NVL(BITEM_CODE,'')
+  SELECT OUTMPGRD
+  REPLACE ITEM_NAME WITH MINAME
+  IF EMPTY(BITEM_CODE)
+   REPLACE BITEM_CODE WITH BICODE
+  ENDI
+  THISFORM.GRID1.REFRESH
+  THISFORM.GRID1.COLUMN8.SETFOCUS
+ ENDI 
+ENDIF
+*
+IF NCOLINDEX>8 AND NCOLINDEX<10
+ SELECT OUTMPGRD
+ IF STATUS='B' OR STATUS='K' OR STATUS='C'
+ ELSE
+  MESSAGEBOX('ENTER B OR K ONLY')
+  THISFORM.GRID1.COLUMN8.SETFOCUS
+ ENDI
+ENDI
+IF NCOLINDEX>9 AND NCOLINDEX<11
+ SELECT OUTMPGRD
+ IF THISFORM.PO_NO.VALUE<>0
+  IF CAL_TYPE='Q'
+   IF QNTY>PO_QNTY
+    cMessageTitle = 'Order/Purchase Qty.'
+    cMessageText = 'Po.Bal.Qty :'+STR(PO_QNTY,6)+' Continue'
+    nDialogType = 4 + 16 + 256
+    nAnswer = MESSAGEBOX(cMessageText, nDialogType, cMessageTitle)
+    IF nAnswer <> 6
+     thisform.GRID1.COLUMN9.SETFOCUS
+    ENDIF
+   ENDI  
+  ENDI 
+ ENDI
+ENDIF
+*
+IF NCOLINDEX>10 AND NCOLINDEX<12
+ SELECT OUTMPGRD
+ IF DK_WEIGHT=0
+  REPLACE DK_WEIGHT WITH WEIGHT
+ ENDI
+ IF THISFORM.PO_NO.VALUE<>0
+  IF CAL_TYPE='W'
+   IF WEIGHT>PO_WEIGHT
+    cMessageTitle = 'Order/Purchase Wgt.'
+    cMessageText = 'Po.Bal.Wgt :'+STR(PO_WEIGHT,10,3)+' Continue'
+    nDialogType = 4 + 16 + 256
+    nAnswer = MESSAGEBOX(cMessageText, nDialogType, cMessageTitle)
+    IF nAnswer <> 6
+     thisform.GRID1.COLUMN10.SETFOCUS
+    ENDIF
+   ENDI  
+  ENDI 
+ ENDI
+ENDIF
+IF NCOLINDEX>12 AND NCOLINDEX<14
+ SELECT OUTMPGRD
+ IF weight<>0 AND rate<>0
+  REPLACE AMOUNT WITH ROUND(WEIGHT*RATE,2)
+ endi 
+ *IF QNTY<>0 AND RATE<>0 AND WEIGHT=0
+ * REPLACE AMOUNT WITH ROUND(QNTY*RATE,2)  
+ *ENDI
+ THISFORM.GRID1.REFRESH
+ENDIF
+*
+IF NCOLINDEX>18
+ SELECT OUTMPGRD
+ ICODE=RTRIM(BITEM_CODE)
+ MVAR='SELECT ITEM_NAME FROM ITEMMAST WHERE COMP_CODE=?G_COMPCODE AND ITEM_CODE=?ICODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ Endif 
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY=0
+  MESSAGEBOX('!!! Invalid Bardana Item Code !!!!')
+  SELECT OUTMPGRD
+  REPL bITEM_CODE WITH ''
+  THISFORM.GRID1.COLUMN18.SETFOCUS
+ ENDI 
+ENDI
+IF NCOLINDEX>18
+ THISFORM.GRID1.REFRESH 
+ SELECT OUTMPGRD
+ THISFORM.SUMVALUE
+ SELECT OUTMPGRD
+ mrec=reccount()
+ otrnno=trn_no
+ if trn_no=mrec
+  insert into OUTMPGRD (trn_no) values (mrec+1)
+ endi
+ thisform.grid1.refresh
+ if otrnno<mrec
+  select OUTMPGRD
+  if .not. eof()
+   skip
+  endi
+  thisform.grid1.refresh
+  THISFORM.GRID1.COLUMN1.SETFOCUS
+  THISFORM.GRID1.COLUMN2.SETFOCUS
+ else   
+  thisform.grid1.ActivateCell(trn_no,1)
+  THISFORM.GRID1.COLUMN1.SETFOCUS  
+  thisform.grid1.column2.setfocus
+ endi 
+ENDI 
+ 
+ENDPROC
+PROCEDURE ResetToDefault
+
+
+
+ENDPROC
+PROCEDURE Move
+LPARAMETERS nLeft, nTop, nWidth, nHeight
+
+ENDPROC
+PROCEDURE ReadMethod
+LPARAMETERS cMethod
+
+
+ENDPROC
+PROCEDURE Refresh
+
+
+ENDPROC
+PROCEDURE Init
+CREATE CURSOR OUTMPGRD;
+(TRN_NO N(3),I_ITEM_CODE N(10),I_ITEM_NAME C(30),I_PACKING C(15),CROP C(1),ITEM_CODE C(10),ITEM_NAME C(50),STATUS C(1),QNTY N(6), ;
+ WEIGHT N(10,3),dk_weight n(10,3),RATE N(9,2),AMOUNT N(13,2),;
+ PK_1 N(4),PK_2 N(4),PK_3 N(4),SHIP_MARK C(50),BITEM_CODE C(10),TST c(1),po_rate n(8,2),PO_QNTY N(6),PO_WEIGHT N(10,3),CAL_TYPE C(1),;
+ QUALITY C(50),PACK_wEIGHT N(10,3),PACK_CARTON N(10,3))
+THISFORM.GRID1.RECORDSOURCE='OUTMPGRD' 
+THISFORM.GRID1.COLUMNCOUNT=19
+THISFORM.GRID1.COLUMN1.WIDTH=30
+THISFORM.GRID1.COLUMN2.WIDTH=60
+THISFORM.GRID1.COLUMN3.WIDTH=188
+THISFORM.GRID1.COLUMN4.WIDTH=100
+THISFORM.GRID1.COLUMN5.WIDTH=50
+THISFORM.GRID1.COLUMN6.WIDTH=55
+THISFORM.GRID1.COLUMN7.WIDTH=150
+THISFORM.GRID1.COLUMN8.WIDTH=30
+THISFORM.GRID1.COLUMN9.WIDTH=60
+THISFORM.GRID1.COLUMN10.WIDTH=80
+THISFORM.GRID1.COLUMN11.WIDTH=80
+THISFORM.GRID1.COLUMN12.WIDTH=70
+THISFORM.GRID1.COLUMN13.WIDTH=80
+THISFORM.GRID1.COLUMN14.WIDTH=30
+THISFORM.GRID1.COLUMN15.WIDTH=30
+THISFORM.GRID1.COLUMN16.WIDTH=30
+THISFORM.GRID1.COLUMN17.WIDTH=135
+THISFORM.GRID1.COLUMN18.WIDTH=60
+THISFORM.GRID1.COLUMN19.WIDTH=1
+THISFORM.GRID1.READONLY=.F.
+thisform.grid1.column1.enabled=.f.
+thisform.grid1.column3.enabled=.f.
+THISFORM.GRID1.COLUMN1.HEADER1.CAPTION='S.No.'
+THISFORM.GRID1.COLUMN2.HEADER1.CAPTION='Item'
+THISFORM.GRID1.COLUMN3.HEADER1.CAPTION='Item Name'
+THISFORM.GRID1.COLUMN4.HEADER1.CAPTION='Packing'
+THISFORM.GRID1.COLUMN5.HEADER1.CAPTION='Crop'
+THISFORM.GRID1.COLUMN6.HEADER1.CAPTION='Item Code'
+THISFORM.GRID1.COLUMN7.HEADER1.CAPTION='Item Name'
+THISFORM.GRID1.COLUMN8.HEADER1.CAPTION='B/K'
+THISFORM.GRID1.COLUMN9.HEADER1.CAPTION='Qty.'
+THISFORM.GRID1.COLUMN10.HEADER1.CAPTION='Weight'
+THISFORM.GRID1.COLUMN11.HEADER1.CAPTION='Dk.Weight'
+THISFORM.GRID1.COLUMN12.HEADER1.CAPTION='Rate'
+THISFORM.GRID1.COLUMN13.HEADER1.CAPTION='Amount'
+THISFORM.GRID1.COLUMN14.HEADER1.CAPTION='Pkg'
+THISFORM.GRID1.COLUMN15.HEADER1.CAPTION='Pkg'
+THISFORM.GRID1.COLUMN16.HEADER1.CAPTION='Pkg'
+THISFORM.GRID1.COLUMN17.HEADER1.CAPTION='Ship.Mark'
+THISFORM.GRID1.COLUMN18.HEADER1.CAPTION='Bard Item'
+THISFORM.GRID1.HEADERHEIGHT=20
+THISFORM.GRID1.COLUMN6.TEXT1.FORMAT='!'
+THISFORM.GRID1.COLUMN8.TEXT1.FORMAT='!'
+THISFORM.GRID1.COLUMN8.TEXT1.MAXLENGTH=1
+*
+THISFORM.GRID1.COLUMN1.HEADER1.ALIGNMENT=4
+THISFORM.GRID1.COLUMN2.HEADER1.ALIGNMENT=4
+THISFORM.GRID1.COLUMN3.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN4.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN5.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN6.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN7.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN8.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN9.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN10.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN11.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN12.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN13.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN14.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN15.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN16.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN17.HEADER1.ALIGNMENT=6
+THISFORM.GRID1.COLUMN18.HEADER1.ALIGNMENT=6
+*
+thisform.grid1.refresh
+
+
+ENDPROC
+
+
+
+
+
+[ 
+
+
+B
+
+B
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+a
+
+
+%
+
+
+Z
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+
+
+
+
+U
+
+CNAME
+CCLASS
+
+
+
+
+
+U
+	
+NCOLINDEX
+
+
+
+%
+
+
+
+
+	
+F
+
+T
+C
+Vg
+T
+Z
+SELECT ITEM_NAME,BITEM_CODE FROM ITEMMAST WHERE COMP_CODE=?G_COMPCODE AND ITEM_CODE=?MITEM
+%C
+
+
+X0i
+
+
+C
+z
+C
+
+ C
+x
+
+o
+X0
+X1
+% 
+a
+C
+Invalid Item Codex
+F
+
+>
+
+
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+T
+C	
+
+
+
+T
+C
+
+
+
+F
+
+>	
+
+
+%C
+
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+	l
+F
+*
+%
+
+B	
+
+
+K	
+
+
+C3
+h
+C
+ENTER B OR K ONLYx
+
+
+
+
+
+
+
+
+%
+
+	
+
+
+	q
+F
+
+%
+
+
+
+
+m
+%
+
+Qi
+%
+
+e 
+T
+
+Order/Purchase Qty./
+T
+
+Po.Bal.Qty :C
+Z	
+ Continue
+T
+
+T
+C
+
+
+x
+%
+a
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+	
+F
+
+%
+
+
+>
+
+
+
+%
+
+
+
+
+
+%
+
+W
+%
+ 
+ 
+T
+
+Order/Purchase Wgt.2
+T
+
+Po.Bal.Wgt :C 
+
+Z	
+ Continue
+T
+
+T
+C
+
+
+x
+%
+
+
+
+
+!
+
+
+
+
+
+
+
+%
+
+
+
+
+	
+F
+
+%
+
+
+"
+
+	
+>#
+C
+"
+T
+
+
+
+
+
+
+
+%
+
+K
+F
+
+T$
+C
+V\
+T
+O
+SELECT ITEM_NAME FROM ITEMMAST WHERE COMP_CODE=?G_COMPCODE AND ITEM_CODE=?ICODE
+%C
+
+
+X0i
+
+C
+z
+C
+
+ C
+x
+
+o
+X0
+X1
+% 
+G.
+C"
+!!! Invalid Bardana Item Code !!!!x
+F
+
+>
+
+
+
+
+
+
+%
+
+
+
+
+%
+
+~
+
+
+
+
+
+F
+
+
+
+
+&
+
+F
+
+T'
+CN
+T(
+)
+
+%)
+'
+!
+r
+OUTMPGRD)
+'
+
+
+
+
+
+
+
+%(
+'
+;
+F
+
+%C+
+
+
+H
+
+
+
+
+
+
+
+
+
+*
+
+
+
+
+
++
+
+
+z
+C
+)
+
+
+
+,
+
+
+
+
+*
+
+
+
+
+
++
+
+
+
+
+U-
+	
+NCOLINDEX
+OUTMPGRD
+MITEM	
+ITEM_CODE
+MVAR
+GNCONNHANDLE
+LAARR
+X0
+X1	
+ITEM_NAME
+THISFORM
+GRID1
+REFRESH
+COLUMN6
+SETFOCUS
+MINAME
+BICODE
+
+BITEM_CODE
+COLUMN8
+STATUS
+PO_NO
+VALUE
+CAL_TYPE
+QNTY
+PO_QNTY
+CMESSAGETITLE
+CMESSAGETEXT
+NDIALOGTYPE
+NANSWER
+COLUMN9	
+DK_WEIGHT
+WEIGHT	
+PO_WEIGHT
+COLUMN10
+RATE
+AMOUNT
+ICODE
+COLUMN18
+SUMVALUE
+MREC
+OTRNNO
+TRN_NO
+COLUMN1
+COLUMN2
+ACTIVATECELL
+
+U
+
+
+
+
+
+
+
+
+
+U
+
+NLEFT
+NTOP
+NWIDTH
+NHEIGHT
+
+
+
+
+
+U
+
+CMETHOD
+
+U
+
+.h
+OUTMPGRD
+
+N
+
+N
+
+
+C
+
+C
+
+C
+
+C
+
+
+C2
+
+C	
+
+N
+
+
+N
+
+
+N
+
+
+N	
+
+N
+
+N
+
+N
+
+N
+
+C2
+
+C
+
+
+C
+
+N
+
+N
+
+N
+
+
+C
+
+C2
+
+N
+
+
+N
+
+T
+
+
+
+OUTMPGRD
+T
+
+
+
+T
+
+
+ 
+
+T
+
+!
+ 
+<
+T
+
+"
+ 
+
+T
+
+#
+ 
+d
+T
+
+$
+ 
+2
+T
+
+%
+ 
+7
+T
+
+&
+ 
+
+T
+
+'
+ 
+
+T
+
+(
+ 
+<
+T
+
+)
+ 
+P
+T
+
+*
+ 
+P
+T
+
++
+ 
+F
+T
+
+,
+ 
+P
+T
+
+-
+ 
+
+T
+
+.
+ 
+
+T
+
+/
+ 
+
+T
+
+0
+ 
+
+T
+
+1
+ 
+<
+T
+
+2
+ 
+
+T
+
+3
+-
+T
+
+
+4
+-
+T
+
+"
+4
+-
+T
+
+
+5
+6
+
+S.No.
+T
+
+!
+5
+6
+
+Item"
+T
+
+"
+5
+6
+	
+Item Name 
+T
+
+#
+5
+6
+
+Packing
+T
+
+$
+5
+6
+
+Crop"
+T
+
+%
+5
+6
+	
+Item Code"
+T
+
+&
+5
+6
+	
+Item Name
+T
+
+'
+5
+6
+
+B/K
+T
+
+(
+5
+6
+
+Qty.
+T
+
+)
+5
+6
+
+Weight"
+T
+
+*
+5
+6
+	
+Dk.Weight
+T
+
++
+5
+6
+
+Rate
+T
+
+,
+5
+6
+
+Amount
+T
+
+-
+5
+6
+
+Pkg
+T
+
+.
+5
+6
+
+Pkg
+T
+
+/
+5
+6
+
+Pkg"
+T
+
+0
+5
+6
+	
+Ship.Mark"
+T
+
+1
+5
+6
+	
+Bard Item
+T
+
+7
+
+T
+
+%
+8
+9
+
+!
+T
+
+'
+8
+9
+
+!
+T
+
+'
+8
+:
+
+T
+
+
+5
+;
+
+T
+
+!
+5
+;
+
+T
+
+"
+5
+;
+
+T
+
+#
+5
+;
+
+T
+
+$
+5
+;
+
+T
+
+%
+5
+;
+
+T
+
+&
+5
+;
+
+T
+
+'
+5
+;
+
+T
+
+(
+5
+;
+
+T
+
+)
+5
+;
+
+T
+
+*
+5
+;
+
+T
+
++
+5
+;
+
+T
+
+,
+5
+;
+
+T
+
+-
+5
+;
+
+T
+
+.
+5
+;
+
+T
+
+/
+5
+;
+
+T
+
+0
+5
+;
+
+T
+
+1
+5
+;
+
+
+
+<
+
+U=
+
+OUTMPGRD
+TRN_NO
+I_ITEM_CODE
+I_ITEM_NAME	
+I_PACKING
+CROP	
+ITEM_CODE	
+ITEM_NAME
+STATUS
+QNTY
+WEIGHT	
+DK_WEIGHT
+RATE
+AMOUNT
+PK_1
+PK_2
+PK_3	
+SHIP_MARK
+
+BITEM_CODE
+TST
+PO_RATE
+PO_QNTY	
+PO_WEIGHT
+CAL_TYPE
+QUALITY
+PACK_WEIGHT
+PACK_CARTON
+THISFORM
+GRID1
+RECORDSOURCE
+COLUMNCOUNT
+COLUMN1
+WIDTH
+COLUMN2
+COLUMN3
+COLUMN4
+COLUMN5
+COLUMN6
+COLUMN7
+COLUMN8
+COLUMN9
+COLUMN10
+COLUMN11
+COLUMN12
+COLUMN13
+COLUMN14
+COLUMN15
+COLUMN16
+COLUMN17
+COLUMN18
+COLUMN19
+READONLY
+ENABLED
+HEADER1
+CAPTION
+HEADERHEIGHT
+TEXT1
+FORMAT	
+MAXLENGTH	
+ALIGNMENT
+REFRESH	
+AddObject,
+
+
+
+
+
+BeforeRowColChangeM
+
+
+
+
+
+AfterRowColChangef
+
+
+
+
+
+ResetToDefault	
+
+
+
+
+Move	
+
+
+
+
+
+ReadMethod	
+
+
+
+
+Refresh	
+
+
+
+
+Init	
+
+
+
+1
+
+3
+q
+4
+q
+q
+
+q
+A
+!q
+q
+
+!!q
+
+
+
+A
+
+A
+A
+q
+
+A
+A
+q
+q!
+aA
+A
+A
+A
+A
+q
+
+A
+q!!
+aA
+A
+A
+A
+A
+q
+aA
+
+A
+q
+
+
+A
+!q
+
+A
+A
+
+q
+
+q
+
+
+A
+
+q
+
+A
+A
+
+
+qA
+A
+3
+5
+13
+q
+4
+4
+u1aaaaaaaaaaaaaaaaaaaAA!!!!!!1
+3
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+0
+
+
+
+
+
+
+
+
+Y
+
+
+r
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+~
+
+
+0
+
+Z
+
+
+
+
+
+
+
+{
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+B
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+TMPTRNNO
+
+
+
+
+
+Form1
+
+
+
+
+
+FontBold = .T.
+Alignment = 3
+Value = 0
+Enabled = .F.
+Format = "9999999999.99"
+Height = 25
+InputMask = "9999999999.9"
+Left = 765
+TabIndex = 60
+Top = 7
+Visible = .F.
+Width = 124
+Name = "TMPTRNNO"
+
+
+
+
+
+
+yPROCEDURE LostFocus
+THISFORM.SUMVALUE()
+ENDPROC
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+
+
+ENDPROC
+
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+BorderStyle = 0
+Caption = "City"
+Height = 15
+Left = 547
+Top = 109
+Width = 34
+TabIndex = 53
+ColorSource = 1
+ForeColor = 0,0,0
+BackColor = 191,191,191
+Name = "Label20"
+
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+delv_gst_no
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+CDHLP
+
+
+
+
+
+Form1
+
+
+
+
+Top = 109
+Left = 159
+Height = 21
+Width = 20
+FontSize = 8
+Picture = ..\buttons\locate.bmp
+DownPicture = ..\
+DisabledPicture = ..\
+Caption = ""
+TabIndex = 75
+ToolTipText = "Item Master Help"
+ColorSource = 0
+ColorScheme = 1
+ForeColor = 255,255,255
+Name = "CDHLP"
+
+
+
+
+
+
+PROCEDURE Click
+THISFORM.F1_HELP_gST('MASTER','NAME','CITY','CODE','GST_NO','NAME',0,'')
+THISFORM.HELPKEY=' '
+IF G_XX
+ SELECT F1HELP
+ THISFORM.MCODE.VALUE=CODE
+ THISFORM.MNAME.VALUE=NAME
+ENDIF
+THISFORM.MCODE.SETFOCUS()
+
+
+
+
+ENDPROC
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 3
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Format = "!R"
+Height = 21
+InputMask = "999999"
+Left = 71
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 14
+Top = 175
+Width = 85
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "bk_code"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label1
+
+
+
+
+
+Form1
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Party A/c"
+Height = 15
+Left = 4
+Top = 109
+Width = 50
+TabIndex = 74
+ForeColor = 0,0,0
+BackColor = 191,191,191
+Name = "Label1"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label14
+
+
+
+
+
+Form1
+
+
+
+
+
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Vessel"
+Height = 15
+Left = 477
+Top = 458
+Width = 41
+TabIndex = 76
+BackColor = 191,191,191
+Name = "Label14"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+ves_name
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Format = ""
+Height = 21
+InputMask = ""
+Left = 538
+MaxLength = 30
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 25
+Top = 458
+Width = 250
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "ves_name"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label15
+
+
+
+
+
+Form1
+
+
+
+
+
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Transport"
+Height = 15
+Left = 477
+Top = 524
+Width = 49
+TabIndex = 80
+BackColor = 191,191,191
+Name = "Label15"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+mtpt
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Format = ""
+Height = 21
+InputMask = ""
+Left = 538
+MaxLength = 50
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 28
+Top = 524
+Width = 250
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "mtpt"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label21
+
+
+
+
+
+Form1
+
+
+
+
+
+BackStyle = 0
+Caption = "Truck"
+Height = 17
+Left = 792
+Top = 169
+Width = 0
+TabIndex = 69
+BackColor = 191,191,191
+Name = "Label21"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+mtruck
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Format = ""
+Height = 21
+InputMask = ""
+Left = 538
+MaxLength = 30
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 29
+Top = 546
+Width = 250
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "mtruck"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label22
+
+
+
+
+
+Form1
+
+
+
+
+
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Godown"
+Height = 15
+Left = 657
+Top = 568
+Width = 39
+TabIndex = 68
+BackColor = 191,191,191
+Name = "Label22"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+god_code
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Format = "!"
+Height = 21
+InputMask = ""
+Left = 726
+MaxLength = 6
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 31
+Top = 568
+Width = 62
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "god_code"
+
+
+
+
+
+
+qPROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+IF NKEYCODE=28
+ THISFORM.FORMHLP.CLICK
+ENDI
+ENDPROC
+
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+BorderStyle = 0
+Caption = "Gst"
+Height = 15
+Left = 735
+Top = 131
+Width = 34
+TabIndex = 58
+ColorSource = 1
+ForeColor = 0,0,0
+BackColor = 191,191,191
+Name = "Label18"
+
+
+
+
+
+
+Form1
+
+
+
+
+
+Label17
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+TYPE
+
+
+
+
+
+Form1
+
+
+
+
+
+Enabled = .F.
+Height = 21
+Left = 46
+TabIndex = 4
+Top = 86
+Visible = .F.
+Width = 24
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "TYPE"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+mamt
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .T.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 3
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Enabled = .F.
+Format = "9999999999.99R"
+Height = 21
+InputMask = "9999999999.99"
+Left = 285
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 17
+Top = 392
+Width = 110
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "mamt"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label34
+
+
+
+
+
+Form1
+
+
+
+
+
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Truck No."
+Height = 15
+Left = 477
+Top = 546
+Width = 45
+TabIndex = 62
+BackColor = 191,191,191
+Name = "Label34"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label35
+
+
+
+
+
+Form1
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Name"
+Height = 15
+Left = 181
+Top = 109
+Width = 28
+TabIndex = 73
+ForeColor = 0,0,0
+BackColor = 191,191,191
+Name = "Label35"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Text5
+
+
+
+
+
+Form1
+
+
+
+
+
+vValue = 
+Enabled = .F.
+Height = 25
+Left = 656
+TabIndex = 70
+Top = 33
+Visible = .F.
+Width = 97
+Name = "Text5"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Text6
+
+
+
+
+
+Form1
+
+
+
+
+
+FontBold = .T.
+Alignment = 3
+Value = 0
+Enabled = .F.
+Format = "9999999999.99"
+Height = 25
+InputMask = "9999999999.9"
+Left = 403
+TabIndex = 71
+Top = 33
+Visible = .F.
+Width = 124
+Name = "Text6"
+
+
+
+
+
+
+yPROCEDURE LostFocus
+THISFORM.SUMVALUE()
+ENDPROC
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+
+
+ENDPROC
+
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+BorderStyle = 0
+Caption = "City"
+Height = 15
+Left = 547
+Top = 131
+Width = 34
+TabIndex = 54
+ColorSource = 1
+ForeColor = 0,0,0
+BackColor = 191,191,191
+Name = "Label17"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+port
+
+
+
+
+
+shape
+
+
+
+
+
+shape
+
+
+
+
+
+Shape4
+
+
+
+
+
+Form1
+
+
+
+
+
+gTop = 31
+Left = 0
+Height = 49
+Width = 996
+FillStyle = 0
+FillColor = 102,179,255
+Name = "Shape4"
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+cmdnew
+
+
+
+
+
+Form1
+
+
+
+
+
+AutoSize = .F.
+Top = 43
+Left = 29
+Height = 25
+Width = 60
+FontBold = .T.
+FontName = "Arial"
+Picture = ..\..\bawfas
+Caption = "\<New"
+TabIndex = 1
+ToolTipText = "Create New"
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "cmdnew"
+
+
+
+
+
+
+PROCEDURE GotFocus
+THISFORM.FORMNAME='OUTWARD'
+THISFORM.USERTST('ACCESS')
+ENDPROC
+PROCEDURE Click
+THISFORM.USERTST('ADD')
+THISFORM.BTNKEY='new'
+THISFORM.SAVEBTN='new'
+THISFORM.GRID1.INIT()
+thisform.MAINFORM()
+
+
+
+
+
+ENDPROC
+
+
+
+
+
+kPROCEDURE Click
+G_DEFSCH=11.20
+THISFORM.F1_HELP_gST('MASTER','NAME','CITY','CODE','GST_NO','NAME',11.20,'SCHEDULE')
+THISFORM.HELPKEY=' '
+IF G_XX
+ SELECT F1HELP
+ IF G_PUBCODE<>0
+  THISFORM.BK_CODE.Value=G_PUBCODE
+  G_PUBCODE=0
+ ELSE
+  THISFORM.bk_CODE.VALUE=CODE
+  THISFORM.bk_NAME.VALUE=NAME
+ ENDI 
+ENDIF
+THISFORM.bk_CODE.SETFOCUS()
+
+
+
+ENDPROC
+
+
+
+
+
+
+Label16
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+delvname
+
+
+
+
+
+TW
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+cmdexit
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 43
+Left = 281
+Height = 25
+Width = 60
+FontBold = .T.
+Caption = "\<Close"
+TabIndex = 44
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "cmdexit"
+
+
+
+
+
+-PROCEDURE Click
+cMessageTitle = 'Exit / Cancell'
+cMessageText = 'Do You Want To Exit'
+nDialogType = 4 + 32 + 256
+*  4 = Yes and No buttons
+*  32 = Question mark icon
+*  256 = Second button is default
+
+nAnswer = MESSAGEBOX(cMessageText, nDialogType, cMessageTitle)
+
+DO CASE
+   CASE nAnswer = 6
+      thisform.release()
+   CASE nAnswer = 7
+      THISFORM.BTNKEY=' '
+     *THISFORM.INIT()
+      thisform.grid1.init()
+      THISFORM.MAINFORM()
+      THISFORM.enabledisable(.F.,'X')
+      THISFORM.HELPBTN.ENABLED=.T.
+ENDCASE
+
+
+
+ENDPROC
+
+
+
+
+
+3Top = 175
+Left = 159
+Height = 21
+Width = 20
+FontSize = 8
+Picture = ..\..\acjkinv\buttons\locate.bmp
+DownPicture = ..\..\acjkinv\
+DisabledPicture = ..\..\acjkinv\
+Caption = ""
+TabIndex = 92
+ToolTipText = "Item Master Help"
+ColorSource = 0
+ColorScheme = 1
+ForeColor = 255,255,255
+Name = "BHLP"
+
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+BorderStyle = 0
+Caption = "Name"
+Height = 15
+Left = 181
+Top = 131
+Width = 34
+TabIndex = 51
+ColorSource = 1
+ForeColor = 0,0,0
+BackColor = 191,191,191
+Name = "Label16"
+
+
+
+
+
+
+Form1
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+cmdedit
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 43
+Left = 92
+Height = 25
+Width = 60
+FontBold = .T.
+Caption = "\<Edit"
+TabIndex = 2
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "cmdedit"
+
+
+
+
+
+
+zPROCEDURE Click
+THISFORM.USERTST('EDIT')
+THISFORM.BTNKEY='edit'
+THISFORM.SAVEBTN='edit'
+THISFORM.mainform()
+ENDPROC
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Shipped Party"
+Height = 15
+Left = 4
+Top = 131
+Width = 66
+TabIndex = 65
+BackColor = 191,191,191
+Name = "Label12"
+
+
+
+
+
+
+Label12
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+delvhlp
+
+
+
+
+
+Form1
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+cmddel
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 43
+Left = 155
+Height = 25
+Width = 60
+FontBold = .T.
+Caption = "\<Delete"
+TabIndex = 3
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "cmddel"
+
+
+
+
+
+PROCEDURE Click
+THISFORM.USERTST('DELETE')
+IF G_USERPER='Y' OR g_supervisor='Y'
+ IF G_SUPERVISOR<>'Y' AND THISFORM.R_DATE.Value<=G_FDATE
+  MESSAGEBOX('Entries are freezed upto '+TRANSFORM(G_FDATE,'@E'))
+ ELSE
+  THISFORM.BTNKEY='del'
+  THISFORM.SAVEBTN='del'
+  THISFORM.SETBTN()
+  THISFORM.mainform()
+  MESSAGEBOX('!!! Press Save Button To Delete !!!')
+  IF G_AUDIT_TRAIL='Y'
+   THISFORM.MOD_reason.Enabled=.T.
+   THISFORM.MOD_reason.SetFocus
+  ENDI  
+  
+ ENDI 
+ENDI
+ENDPROC
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Enabled = .F.
+Format = ""
+Height = 21
+InputMask = ""
+Left = 568
+MaxLength = 0
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 20
+Top = 109
+Width = 161
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "City"
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+	delv_code
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+SOHLP
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+Form1
+
+
+
+
+
+Label68
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+
+mod_reason
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+cmdsave
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 43
+Left = 218
+Height = 25
+Width = 60
+FontBold = .T.
+Caption = "\<Save"
+TabIndex = 36
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "cmdsave"
+
+
+
+
+
+PROCEDURE Click
+THISFORM.BTNKEY='save'
+if THISFORM.SAVEBTN='del'
+ cMessageTitle = 'Delete Current Record'
+ cMessageText = '!! Are You Sure To Delete !!'
+ nDialogType = 4 + 32 + 256
+ nAnswer = MESSAGEBOX(cMessageText, nDialogType, cMessageTitle)
+ DO CASE
+  CASE nAnswer = 6
+    thisform.validate()
+    IF G_AUDIT_TRAIL='Y'
+     IF !EMPTY(THISFORM.MOD_Reason.Value)
+      messagebox('!!! Entry Deleted !!!')
+     ELSE
+      messagebox('!!! Entry Not Deleted !!!')
+     ENDI 
+    ELSE
+      messagebox('!!! Entry Deleted !!!')     
+    ENDI 
+
+    THISFORM.BTNKEY=' '
+    thisform.grid1.init()
+    THISFORM.MAINFORM()
+    THISFORM.enabledisable(.F.,'X')
+    THISFORM.HELPBTN.ENABLED=.T.
+*    SELECT FSEARCH
+*    THISFORM.SEARCH
+  otherwise
+    thisform.cmdnew.enabled=.F.
+    thisform.cmdedit.enabled=.T.
+    thisform.cmddel.enabled=.T.
+    THISFORM.CMDSAVE.ENABLED=.F.
+    THISFORM.SAVEBTN=''
+    THISFORM.cmdEDIT.setfocus() 
+   endcase 
+ENDIF
+if THISFORM.SAVEBTN='edit'
+ THISFORM.SAVEDATA='N'
+ THISFORM.VALIDATE()
+ IF THISFORM.SAVEDATA='Y'
+  THISFORM.BTNKEY=' '
+  thisform.grid1.init()
+  THISFORM.MAINFORM()
+  THISFORM.enabledisable(.F.,'X')
+  THISFORM.HELPBTN.ENABLED=.T.
+*  SELECT FSEARCH
+*  THISFORM.SEARCH
+ ENDI 
+endif
+IF THISFORM.SAVEBTN='new'
+ THIsFORM.SAVEDATA='N'
+ THISFORM.VALIDATE()
+ IF THISFORM.SAVEDATA='Y'
+  THISFORM.BTNKEY=' '
+  *THISFORM.INIT()
+  thisform.grid1.init()
+  THISFORM.MAINFORM()
+  THISFORM.enabledisable(.F.,'X')
+  THISFORM.HELPBTN.ENABLED=.T.
+ ENDI 
+ENDI
+
+ENDPROC
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Enabled = .F.
+Format = ""
+Height = 21
+InputMask = ""
+Left = 756
+MaxLength = 0
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 23
+Top = 109
+Width = 161
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "Gst_no"
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Enabled = .F.
+Format = ""
+Height = 21
+InputMask = ""
+Left = 568
+MaxLength = 0
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 18
+Top = 131
+Width = 161
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "delv_city"
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Enabled = .F.
+Format = ""
+Height = 21
+InputMask = ""
+Left = 756
+MaxLength = 0
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 22
+Top = 131
+Width = 161
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "delv_gst_no"
+
+
+
+
+
+
+"PROCEDURE LostFocus
+
+
+ENDPROC
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+gp_no
+
+
+
+
+
+textbox
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label13
+
+
+
+
+
+Form1
+
+
+
+
+AutoSize = .T.
+FontBold = .T.
+FontItalic = .F.
+FontName = "Arial Black"
+FontSize = 12
+FontExtend = .T.
+BackStyle = 1
+Caption = "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+Height = 25
+Left = 348
+Top = 4
+Width = 362
+TabIndex = 81
+ForeColor = 64,0,64
+Name = "Label13"
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+cmdlist
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 43
+Left = 344
+Height = 25
+Width = 60
+FontBold = .T.
+Caption = "\<List"
+TabIndex = 37
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "cmdlist"
+
+
+
+
+
+PROCEDURE Click
+MTYPE=RTRIM(THISFORM.TYPE.Value)
+MVAR='SELECT A.*,B.NAME,C.ITEM_NAME FROM OUTWARD A,MASTER B,ITEMMAST C '+;
+     'WHERE A.COMP_CODE=?G_COMPCODE AND A.TYPE=?MTYPE AND (A.COMP_CODE=B.COMP_CODE AND A.CODE=B.CODE) AND '+;
+     '(A.COMP_CODE=C.COMP_CODE AND A.ITEM_CODE=C.ITEM_CODE) ORDER BY A.CH_DATE,A.CH_NO,A.TRN_NO'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+SELECT * FROM X0 INTO CURSOR X1
+DEFINE WINDOW MYWIN FROM 10,10 TO 40,120
+ACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER KEYBOARD CHR(23)
+BROW in window mywin
+DEACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER
+IF LASTKEY()=23 
+ thisform.R_no.value=CH_no
+ THISFORM.BACKKEY='Y'
+ THISFORM.HELPBTN.CLICK
+ENDI 
+        
+
+ENDPROC
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Enabled = .F.
+Format = ""
+Height = 21
+InputMask = ""
+Left = 211
+MaxLength = 0
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 12
+Top = 131
+Width = 331
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "delvname"
+
+
+
+
+
+
+PROCEDURE Click
+THISFORM.F1_HELP_gST('MASTER','NAME','CITY','CODE','GST_NO','NAME',0,'')
+THISFORM.HELPKEY=' '
+IF G_XX
+ SELECT F1HELP
+ THISFORM.DELV_CODE.VALUE=CODE
+ THISFORM.DELVNAME.VALUE=NAME
+ENDIF
+THISFORM.DELV_CODE.SETFOCUS()
+
+
+
+
+ENDPROC
+
+
+
+
+
+
+Caption = "Mod. Reason"
+Height = 20
+Left = 3
+Top = 414
+Visible = .T.
+Width = 72
+TabIndex = 61
+ForeColor = 255,255,255
+BackColor = 128,64,64
+Name = "Label68"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+cmdfind
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 43
+Left = 407
+Height = 25
+Width = 60
+FontBold = .T.
+Caption = "Searc\<h"
+TabIndex = 38
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "cmdfind"
+
+
+
+
+
+PROCEDURE Click
+MTYPE=RTRIM(THISFORM.TYPE.Value)
+MVAR='SELECT A.*,B.NAME,C.ITEM_NAME FROM OUTWARD A,MASTER B,ITEMMAST C '+;
+     'WHERE A.COMP_CODE=?G_COMPCODE AND A.TYPE=?MTYPE AND (A.COMP_CODE=B.COMP_CODE AND A.CODE=B.CODE) AND '+;
+     '(A.COMP_CODE=C.COMP_CODE AND A.ITEM_CODE=C.ITEM_CODE) ORDER BY A.CH_DATE,A.CH_NO,A.TRN_NO'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+SELECT * FROM X0 INTO CURSOR SEARCH
+do form search with 'SEARCH' TO SR_XX
+IF SR_XX
+ THISFORM.R_NO.VALUE=CH_NO
+ SELECT CH_DATE,CH_NO FROM XSEARCH GROUP BY 1,2 ORDER BY 1,2 INTO CURSOR FSEARCH
+ THISFORM.BACKKEY='Y'
+ THISFORM.HELPBTN.CLICK
+ENDI
+ENDPROC
+
+
+
+
+
+dTop = 131
+Left = 159
+Height = 21
+Width = 20
+FontName = "Tahoma"
+FontSize = 8
+Picture = ..\..\windal\buttons\locate.bmp
+DownPicture = ..\..\bawfas
+DisabledPicture = ..\..\bawfas
+Caption = ""
+Enabled = .T.
+TabIndex = 77
+ToolTipText = "Item Master Help"
+Visible = .T.
+ColorSource = 0
+ColorScheme = 1
+ForeColor = 255,255,255
+Name = "delvhlp"
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 3
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Enabled = .T.
+Format = "R"
+Height = 21
+InputMask = "999999"
+Left = 71
+MaxLength = 6
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 11
+Top = 131
+Visible = .T.
+Width = 85
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "delv_code"
+
+
+
+
+
+
+Form1
+
+
+
+
+
+BIHLP
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+cmdnext
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 43
+Left = 470
+Height = 25
+Width = 60
+FontBold = .T.
+Caption = "\<Next"
+TabIndex = 39
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "cmdnext"
+
+
+
+
+
+
+ZPROCEDURE Click
+select fsearch
+if .not. eof()
+ skip
+ thisform.search
+endi 
+ENDPROC
+
+
+
+
+
+
+Height = 72
+Left = 89
+MaxLength = 250
+TabIndex = 35
+Top = 413
+Visible = .T.
+Width = 307
+ForeColor = 255,255,255
+BackColor = 128,64,64
+Name = "mod_reason"
+
+
+
+
+
+
+Form1
+
+
+
+
+
+Label11
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+Form1
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+cmdfirst
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 43
+Left = 533
+Height = 25
+Width = 60
+FontBold = .T.
+Caption = "\<Previous"
+TabIndex = 40
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "cmdfirst"
+
+
+
+
+
+
+]PROCEDURE Click
+select fsearch
+if .not. bof()
+ skip -1
+ thisform.search
+endi 
+ENDPROC
+
+
+
+
+
+
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Time Out"
+Height = 15
+Left = 478
+Top = 615
+Width = 50
+TabIndex = 64
+BackColor = 191,191,191
+Name = "Label11"
+
+
+
+
+
+
+time_out
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Label10
+
+
+
+
+
+TQ
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+cmdtop
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 43
+Left = 596
+Height = 25
+Width = 60
+FontBold = .T.
+Caption = "\<Top"
+TabIndex = 41
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "cmdtop"
+
+
+
+
+
+
+\PROCEDURE Click
+select fsearch
+if .not. bof()
+ go top
+ thisform.search
+endi 
+ENDPROC
+
+
+
+
+
+
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Srv.Tax (Y/N)"
+Height = 15
+Left = 657
+Top = 592
+Width = 65
+TabIndex = 66
+BackColor = 191,191,191
+Name = "Label10"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+staxyn
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+cmdbot
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 42
+Left = 659
+Height = 25
+Width = 60
+FontBold = .T.
+Caption = "\<Bottom"
+TabIndex = 42
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "cmdbot"
+
+
+
+
+
+
+]PROCEDURE Click
+select fsearch
+if .not. eof()
+ go bott
+ thisform.search
+endi 
+ENDPROC
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Rate"
+Height = 15
+Left = 477
+Top = 568
+Width = 45
+TabIndex = 63
+BackColor = 191,191,191
+Name = "Label9"
+
+
+
+
+
+
+Form1
+
+
+
+
+
+Label9
+
+
+
+
+
+label
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+cmdref
+
+
+
+
+
+Form1
+
+
+
+
+
+Top = 42
+Left = 722
+Height = 25
+Width = 60
+FontBold = .T.
+Caption = "\<Refresh"
+TabIndex = 43
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "cmdref"
+
+
+
+
+
+
++PROCEDURE Click
+thisform.refqry
+ENDPROC
+
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+a_Rate
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+gr_no
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+Label8
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+brand
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+freight
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Enabled = .T.
+Format = "R"
+Height = 21
+InputMask = "9999999"
+Left = 538
+MaxLength = 100
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 32
+Top = 590
+Width = 62
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "freight"
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+POHLP
+
+
+
+
+
+Form1
+
+
+
+
+7Top = 398
+Left = 432
+Height = 21
+Width = 20
+FontName = "Tahoma"
+FontSize = 8
+Picture = ..\buttons\locate.bmp
+DownPicture = ..\
+DisabledPicture = ..\
+Caption = ""
+TabIndex = 82
+ToolTipText = "Item Master Help"
+Visible = .F.
+ColorSource = 0
+ColorScheme = 1
+ForeColor = 255,255,255
+Name = "POHLP"
+
+
+
+
+
+0PROCEDURE Click
+MCODE=THISFORM.MCODE.VALUE
+POTYPE='SO'
+MVAR="SELECT A.PO_NO,A.PO_DATE,A.CODE,B.NAME,A.ITEM_CODE,"+;
+     "C.ITEM_NAME,MAX(A.STATUS) STATUS,"+;
+     "SUM(NVL(A.QNTY,0)) QNTY,SUM(NVL(A.WEIGHT,0)) WEIGHT,"+;
+     "A.RATE RATE,MAX(A.cal_type) cal_type "+;
+     "FROM SORDER A,MASTER B,ITEMMAST C "+;
+     "WHERE A.COMP_CODE=?G_COMPCODE AND TYPE=?POTYPE AND A.CODE=?MCODE AND "+;
+     "NVL(A.X_CLEAR,'X')<>'Y' AND "+;
+     "(A.COMP_CODE=B.COMP_CODE AND A.CODE=B.CODE) AND "+;
+     "(A.COMP_CODE=C.COMP_CODE AND A.ITEM_CODE=C.ITEM_CODE)  "+;
+     "GROUP BY A.PO_NO,A.PO_DATE,A.CODE,B.NAME,A.ITEM_CODE,C.ITEM_NAME,A.RATE"
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT PO_NO,CAST(PO_DATE AS DATE) PO_DATE,CODE,NAME,ITEM_CODE,;
+ITEM_NAME,NVL(STATUS,'B') STATUS,CAST(NVL(QNTY,0) AS NUMERIC(6)) QNTY,;
+CAST(NVL(WEIGHT,0) AS NUMERIC(10,3)) WEIGHT,;
+CAST(NVL(RATE,0) AS NUMERIC(8,2)) RATE,;
+000000 S_QNTY,000000.000 S_WEIGHT,;
+NVL(CAL_TYPE,'W') CAL_TYPE FROM X0 ORDER BY 2,1 INTO CURSOR X1
+*BROW
+*     
+MVAR='SELECT PO_NO,ITEM_CODE,RATE,SUM(NVL(QNTY,0)) QNTY,SUM(NVL(WEIGHT,0)) WEIGHT FROM OUTWARD '+;
+     'WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE AND NVL(PO_NO,0)<>0 GROUP BY '+;
+     'PO_NO,ITEM_CODE,RATE'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT PO_NO,ITEM_CODE,CAST(NVL(RATE,0) AS NUMERIC(10,2)) RATE,CAST(NVL(QNTY,0) AS NUMERIC(6)) QNTY,;
+CAST(NVL(WEIGHT,0) AS NUMERIC(10,3)) WEIGHT FROM X0 INTO CURSOR X2
+*
+SELECT X1
+=AFIELDS(MYCUR)
+CREATE CURSOR temp FROM ARRAY MYCUR
+*
+SELECT X1
+GO TOP
+SCAN
+ SCATTER MEMVAR
+ INSERT INTO TEMP FROM MEMVAR
+ENDSCAN
+SCATTER MEMVAR BLANK
+M.PO_DATE=G_BLNKDT
+M.QNTY=0
+M.WEIGHT=0
+SELECT X2
+GO TOP
+SCAN
+ SCATTER MEMVAR
+ M.S_QNTY=NVL(M.QNTY,0)
+ M.S_WEIGHT=NVL(M.WEIGHT,0)
+ M.QNTY=0
+ M.WEIGHT=0
+ INSERT INTO TEMP FROM MEMVAR
+ENDSCAN
+SELECT TEMP
+GO TOP
+*BROW
+*
+SELECT PO_NO,MAX(PO_DATE) PO_DATE,;
+MAX(CODE) CODE,MAX(NAME) NAME,ITEM_CODE,;
+MAX(ITEM_NAME) ITEM_NAME,RATE RATE,;
+MAX(STATUS) STATUS,SUM(QNTY) QNTY,SUM(WEIGHT) WEIGHT,SUM(QNTY-S_QNTY) B_QNTY,;
+SUM(WEIGHT-S_WEIGHT) B_WEIGHT, ;
+MAX(CAL_TYPE) CAL_TYPE FROM TEMP GROUP BY PO_NO,ITEM_CODE,RATE ;
+HAVING SUM(IIF(CAL_TYPE='Q',QNTY-S_QNTY,WEIGHT-S_WEIGHT))>0 ORDER BY 1 INTO CURSOR X1
+*BROW
+*  
+GO TOP
+DEFINE WINDOW MYWIN FROM 10,0 TO 55,125
+ACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER KEYBOARD CHR(23)
+BROW IN WINDOW MYWIN FIELDS PO_NO :P='99999',PO_DATE,;
+ITEM_CODE :9,ITEM_NAME :20,RATE,QNTY :P='999999',WEIGHT :P='999999.999',;
+B_QNTY :P='999999',B_WEIGHT :P='999999.999'
+*BROW
+DEACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER
+IF LASTKEY()=23 
+ MITEM=ITEM_CODE
+ MINAME=ITEM_NAME
+ MSTATUS=STATUS
+ MQ=B_QNTY
+ MW=B_WEIGHT
+ MRATE=RATE
+ CALTYPE=NVL(CAL_TYPE,'W')
+ PONO=PO_NO
+ IF CALTYPE='Q'
+  MAMT=ROUND(MQ*MRATE,2)
+ ELSE
+  MAMT=ROUND(MW*MRATE,2)
+ ENDI 
+ IF CALTYPE='W'
+  MQ=0
+ ELSE
+  MW=0
+ ENDI 
+ SELECT OUTMPGRD
+ REPLACE ITEM_CODE WITH MITEM,ITEM_NAME WITH MINAME,STATUS WITH MSTATUS,;
+ QNTY WITH MQ,WEIGHT WITH MW,RATE WITH MRATE,AMOUNT WITH MAMT,;
+ CAL_TYPE WITH CALTYPE,PO_RATE WITH MRATE,;
+ PO_QNTY WITH MQ,PO_WEIGHT WITH MW,PO_NO WITH PONO
+ENDIF
+THISFORM.GRID1.REFRESH 
+THISFORM.HELPKEY=''
+THISFORM.GRID1.COLUMN2.SETFOCUS
+
+
+ENDPROC
+
+
+
+
+
+PROCEDURE LostFocus
+if THISFORM.DELV_CODE.VALUE<>0
+ PCODE=THISFORM.DELV_CODE.Value
+ MVAR='SELECT NAME,city,gst_no FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?PCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ Endif 
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY=0
+  MESSAGEBOX('!!! Invalid Shipped To Code !!!')
+  thisform.DELV_CODE.value=0
+  THISFORM.DELVNAME.Value=''
+  thisform.DELV_city.Value=''
+  THISFORM.DELV_GST_no.Value=''
+ ELSE
+  THISFORM.DELVNAME.Value=NVL(NAME,'')
+  THISFORM.DELV_CITY.Value=NVL(CITY,'')
+  THISFORM.DELV_GST_NO.Value=NVL(GST_NO,'')
+ ENDI
+ENDIF
+
+ENDPROC
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+if NKEYCODE=28     && F1 HELP
+  THISFORM.HELPKEY='Y'
+  THISFORM.delvHLP.CLICK()
+ endi
+ENDPROC
+PROCEDURE GotFocus
+G_DEFSCH=8.10
+IF THISFORM.MCODE.Value=0
+ THISFORM.MCODE.SetFocus
+ENDI
+IF THISFORM.DELV_CODE.Value=0
+ THISFORM.DELV_CODE.Value=THISFORM.MCODE.VALUE
+ENDI
+ENDPROC
+
+
+
+
+
+Top = 154
+Left = 159
+Height = 21
+Width = 20
+FontBold = .T.
+FontName = "Tahoma"
+FontSize = 11
+Picture = ..\..\gfasorcl\buttons\locate.bmp
+DownPicture = ..\..\tirudal\
+DisabledPicture = ..\..\tirudal\
+Cancel = .F.
+Caption = ""
+TabIndex = 93
+ToolTipText = "Item Master Help"
+Visible = .T.
+SpecialEffect = 0
+ColorSource = 0
+ColorScheme = 15
+ForeColor = 255,0,0
+DisabledForeColor = 3,3,3
+RightToLeft = .T.
+Name = "SOHLP"
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Value = 
+Format = ""
+Height = 21
+InputMask = ""
+Left = 521
+MaxLength = 15
+SelectOnEntry = .F.
+SpecialEffect = 1
+TabIndex = 8
+Top = 86
+Width = 122
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "gp_no"
+
+
+
+
+
+7PROCEDURE Click
+THISFORM.F1_HELP('ITEMMAST','ITEM_NAME','ITEM_CODE','CAT_CODE','ITEMMAST',0,'')
+IF G_XX
+ SELECT F1HELP
+ ICODE=ITEM_CODE
+ INAME=ITEM_NAME
+ SELECT OUTMPGRD
+ REPLACE BITEM_CODE WITH ICODE
+ THISFORM.GRID1.REFRESH
+ENDIF
+SELECT OUTMPGRD
+THISFORM.GRID1.COLUMN18.SETFOCUS()
+
+
+
+
+ENDPROC
+
+
+
+
+
+XTop = 444
+Left = 433
+Height = 21
+Width = 20
+FontName = "Tahoma"
+FontSize = 8
+Picture = ..\..\parafas\buttons\locate.bmp
+DownPicture = ..\..\parafas\
+DisabledPicture = ..\..\parafas\
+Caption = ""
+TabIndex = 55
+ToolTipText = "Item Master Help"
+Visible = .F.
+ColorSource = 0
+ColorScheme = 1
+ForeColor = 255,255,255
+Name = "BIHLP"
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Enabled = .T.
+Format = "R"
+Height = 21
+InputMask = "99.99"
+Left = 538
+MaxLength = 100
+SpecialEffect = 1
+TabIndex = 34
+Top = 613
+Width = 62
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "time_out"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+Label7
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Form1
+
+
+
+
+
+Command3
+
+
+
+
+
+Form1
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .T.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 3
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Enabled = .F.
+Format = "9999999999.99R"
+Height = 21
+InputMask = "999999"
+Left = 89
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 47
+Top = 392
+Width = 50
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "TQ"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .T.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 3
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Enabled = .F.
+Format = "9999999999.99"
+Height = 21
+InputMask = "999999.999"
+Left = 157
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 48
+Top = 392
+Width = 90
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "TW"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label19
+
+
+
+
+
+Form1
+
+
+
+
+
+FontBold = .F.
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Total"
+Height = 21
+Left = 3
+Top = 392
+Width = 36
+TabIndex = 57
+Name = "Label19"
+
+
+
+
+
+
+line
+
+
+
+
+
+line
+
+
+
+
+
+Line1
+
+
+
+
+
+Form1
+
+
+
+
+
+@Height = 245
+Left = 472
+Top = 389
+Width = 0
+Name = "Line1"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label23
+
+
+
+
+
+Form1
+
+
+
+
+
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Freight"
+Height = 15
+Left = 477
+Top = 592
+Width = 50
+TabIndex = 67
+BackColor = 191,191,191
+Name = "Label23"
+
+
+
+
+
+
+line
+
+
+
+
+
+line
+
+
+
+
+
+Line6
+
+
+
+
+
+Form1
+
+
+
+
+
+?Height = 0
+Left = 0
+Top = 389
+Width = 1000
+Name = "Line6"
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+itmhlp
+
+
+
+
+
+Form1
+
+
+
+
+YTop = 422
+Left = 432
+Height = 21
+Width = 20
+FontName = "Tahoma"
+FontSize = 8
+Picture = ..\..\parafas\buttons\locate.bmp
+DownPicture = ..\..\parafas\
+DisabledPicture = ..\..\parafas\
+Caption = ""
+TabIndex = 56
+ToolTipText = "Item Master Help"
+Visible = .F.
+ColorSource = 0
+ColorScheme = 1
+ForeColor = 255,255,255
+Name = "itmhlp"
+
+
+
+
+
+JPROCEDURE Click
+THISFORM.F1_HELP('ITEMMAST','ITEM_NAME','ITEM_CODE','CAT_CODE','ITEMMAST',0,'')
+IF G_XX
+ SELECT F1HELP
+ ICODE=ITEM_CODE
+ INAME=ITEM_NAME
+ SELECT OUTMPGRD
+ REPLACE ITEM_CODE WITH ICODE,ITEM_NAME WITH INAME
+ THISFORM.GRID1.REFRESH
+ENDIF
+SELECT OUTMPGRD
+THISFORM.GRID1.COLUMN6.SETFOCUS()
+
+
+
+
+ENDPROC
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Value = 
+Enabled = .T.
+Format = ""
+Height = 21
+InputMask = ""
+Left = 726
+MaxLength = 1
+SpecialEffect = 1
+TabIndex = 33
+Top = 590
+Width = 62
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "staxyn"
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+Command2
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label47
+
+
+
+
+
+Form1
+
+
+
+
+
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Port"
+Height = 15
+Left = 477
+Top = 392
+Width = 50
+TabIndex = 83
+BackColor = 191,191,191
+Name = "Label47"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Format = ""
+Height = 21
+InputMask = ""
+Left = 538
+MaxLength = 30
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 19
+Top = 392
+Width = 250
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "port"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label48
+
+
+
+
+
+Form1
+
+
+
+
+
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "B.L.No."
+Height = 15
+Left = 477
+Top = 414
+Width = 50
+TabIndex = 84
+BackColor = 191,191,191
+Name = "Label48"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+BL_NO
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Format = ""
+Height = 21
+InputMask = ""
+Left = 538
+MaxLength = 30
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 21
+Top = 414
+Width = 250
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "BL_NO"
+
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+Label6
+
+
+
+
+
+Form1
+
+
+
+
+
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Inv.No."
+Height = 15
+Left = 477
+Top = 436
+Width = 50
+TabIndex = 85
+BackColor = 191,191,191
+Name = "Label6"
+
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+INV_NO
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Format = ""
+Height = 21
+InputMask = ""
+Left = 538
+MaxLength = 30
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 24
+Top = 436
+Width = 250
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "INV_NO"
+
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+Command1
+
+
+
+
+
+Top = 42
+Left = 786
+Height = 25
+Width = 60
+FontBold = .T.
+Caption = "C\<HKLIST"
+TabIndex = 88
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "Command1"
+
+
+
+
+
+
+CPROCEDURE Click
+do form OUTchk WITH thisform.type.value
+ENDPROC
+
+
+
+
+
+
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Gr.No."
+Height = 15
+Left = 477
+Top = 502
+Width = 41
+TabIndex = 78
+BackColor = 191,191,191
+Name = "Label8"
+
+
+
+
+
+
+PROCEDURE Click
+SELECT OUTMPGRD
+GO TOP
+PONO=PO_NO
+do form pmtadv WITH thisform.type.value,THISFORM.MCODE.ValUE,;
+PONO
+ENDPROC
+
+
+
+
+
+
+Top = 42
+Left = 850
+Height = 25
+Width = 60
+FontBold = .T.
+Caption = "P\<mt Adv."
+TabIndex = 87
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "Command2"
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Format = "R"
+Height = 21
+InputMask = "99999.99"
+Left = 538
+MaxLength = 25
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 30
+Top = 568
+Width = 62
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "a_Rate"
+
+
+
+
+
+
+Top = 42
+Left = 913
+Height = 25
+Width = 60
+FontBold = .T.
+Caption = "P\<osting"
+TabIndex = 86
+ColorSource = 3
+ColorScheme = 15
+ForeColor = 0,0,0
+Name = "Command3"
+
+
+
+
+
+
+PROCEDURE Click
+vtp=thisform.type.Value
+vdt=thisform.r_date.Value
+vno=thisform.r_no.Value
+XTP='P'
+DO FORM posting WITH vtp,vDT,vno,XTP
+
+ENDPROC
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Format = ""
+Height = 21
+InputMask = ""
+Left = 538
+MaxLength = 30
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 27
+Top = 502
+Width = 250
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "gr_no"
+
+
+
+
+
+
+FontName = "Tahoma"
+FontSize = 8
+BackStyle = 0
+Caption = "Brand"
+Height = 15
+Left = 477
+Top = 480
+Width = 41
+TabIndex = 79
+BackColor = 191,191,191
+Name = "Label7"
+
+
+
+
+
+FontBold = .F.
+FontItalic = .F.
+FontName = "Tahoma"
+FontSize = 8
+FontUnderline = .F.
+Alignment = 0
+BackStyle = 1
+BorderStyle = 1
+Format = ""
+Height = 21
+InputMask = ""
+Left = 538
+MaxLength = 30
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 26
+Top = 480
+Width = 250
+ForeColor = 0,0,0
+BackColor = 255,255,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+Name = "brand"
+
+
+
+
+
+PROCEDURE Click
+MCODE=THISFORM.MCODE.VALUE
+m_delv_code=thisform.delv_code.value
+POTYPE='SO'
+P_COMPCODE=THISFORM.ACJk_comp_code
+MTNAME=RTRIM(THISFORM.TABLE_item)
+MVAR="SELECT A.PO_NO,A.PO_DATE,A.TRN_NO,A.ITEM_CODE,B.ITEM_NAME,A.PACKING,A.PACK_WEIGHT,A.PACK_CARTON,A.CROP,A.QNTY,A.QTY_TYPE,A.WEIGHT,A.RATE,A.AMT_CAL,A.BK_CODE "+;
+     "FROM SORDER_INV A,&MTNAME B where A.comp_code=?G_COMPCODE and A.TYPE=?POTYPE AND A.CODE=?MCODE AND A.DELV_CODE=?M_DELV_CODE AND "+;
+     "(B.COMP_CODE (+)=?P_COMPCODE AND A.ITEM_CODE=B.ITEM_CODE (+))"
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+   =Aerror(laArr)
+   Messagebox(MVAR+' '+laArr(2))
+ENDIF
+*
+SELECT NVL(PO_NO,000000) PO_NO,CAST(NVL(PO_DATE,G_BLNKDT) AS DATE) PO_DATE,TRN_NO,NVL(ITEM_CODE,0000000000) ITEM_CODE,;
+NVL(ITEM_NAME,SPACE(50)) ITEM_NAME,NVL(PACKING,SPACE(10)) PACKING,;
+CAST(NVL(PACK_WEIGHT,0) AS NUMERIC(10,3)) PACK_WEIGHT,;
+CAST(NVL(PACK_CARTON,0) AS NUMERIC(10,3)) PACK_CARTON,;
+NVL(CROP,SPACE(1)) CROP,NVL(QNTY,000000) PO_QNTY,NVL(QTY_TYPE,SPACE(1)) QTY_TYPE,;
+CAST(NVL(WEIGHT,0) AS NUMERIC(10,3)) PO_WEIGHT,CAST(NVL(RATE,0) AS NUMERIC(10,2)) RATE,NVL(AMT_CAL,'W') AMT_CAL,;
+000000 SL_QNTY,000000.000 SL_WEIGHT,NVL(BK_CODE,000000) BK_CODE FROM X0 ORDER BY 1,2,3 INTO CURSOR X1
+*
+MVAR="SELECT PO_NO,I_ITEM_CODE,I_PACKING,MAX(PACK_WEIGHT) PACK_WEIGHT,"+;
+     "MAX(PACK_CARTON) PACK_CARTON,RATE,SUM(QNTY) QNTY,SUM(WEIGHT) WEIGHT "+;
+     "FROM OUTWARD WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE AND DELV_CODE=?M_DELV_CODE "+;
+     "GROUP BY PO_NO,I_ITEM_CODE,I_PACKING,RATE"
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+   =Aerror(laArr)
+   Messagebox(MVAR+' '+laArr(2))
+ENDIF
+*
+SELECT NVL(PO_NO,000000) PO_NO,NVL(I_ITEM_CODE,0000000000) ITEM_CODE,;
+NVL(I_PACKING,SPACE(10)) PACKING,;
+CAST(NVL(PACK_WEIGHT,0) AS NUMERIC(10,3)) PACK_WEIGHT,;
+CAST(NVL(PACK_CARTON,0) AS NUMERIC(10,3)) PACK_CARTON,;
+CAST(NVL(RATE,0) AS NUMERIC(10,2)) RATE,;
+NVL(QNTY,000000) SL_QNTY,;
+CAST(NVL(WEIGHT,0) AS NUMERIC(10,3)) SL_WEIGHT;
+FROM X0 ORDER BY 1,2 INTO CURSOR X2
+*
+SELECT X1
+=AFIELDS(MYCUR)
+CREATE CURSOR temp FROM ARRAY MYCUR
+*
+SELECT X2
+SCAN
+ SCATTER MEMVAR
+ INSERT INTO TEMP FROM MEMVAR
+ENDSCAN
+SCATTER MEMVAR BLANK
+* 
+SELECT X1
+SCAN
+ SCATTER MEMVAR
+ INSERT INTO TEMP FROM MEMVAR
+ENDSCAN
+SCATTER MEMVAR BLANK
+SELECT TEMP
+GO TOP
+*BROW
+*      
+SELECT PO_NO,MAX(PO_DATE) PO_DATE,MAX(TRN_NO) TRN_NO,ITEM_CODE,MAX(ITEM_NAME) ITEM_NAME,PACKING,RATE,MAX(AMT_CAL) AMT_CAL,;
+MAX(PACK_WEIGHT) PACK_WEIGHT,MAX(PACK_CARTON) PACK_CARTON,MAX(CROP) CROP,MAX(QTY_TYPE) QTY_TYPE,;
+SUM(PO_QNTY) PO_QNTY,SUM(PO_WEIGHT) PO_WEIGHT,;
+SUM(SL_QNTY) SL_QNTY,SUM(SL_WEIGHT) SL_WEIGHT,SUM(PO_QNTY-SL_QNTY) BL_QNTY,;
+SUM(PO_WEIGHT-SL_WEIGHT) BL_WEIGHT,MAX(BK_CODE) BK_CODE FROM TEMP GROUP BY 1,4,6,7 ORDER BY 1,2,3 INTO CURSOR X3
+*
+SELECT * FROM X3 WHERE BL_QNTY>0 ORDER BY 1,2,3 INTO CURSOR X4 
+*
+DEFINE WINDOW MYWIN FROM 10,0 TO 50,150
+ACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER KEYBOARD CHR(23)
+BROWSE IN WINDOW MYWIN FIELDS PO_NO,PO_DATE,ITEM_CODE :P='999999',ITEM_NAME :40,;
+PACKING :10,RATE :P='99999.99',PO_QNTY :P='999999',;
+SL_QNTY :P='999999',BL_QNTY :P='999999',BL_WEIGHT :P='999999.999'
+DEACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER
+THISFORM.PO_NO.Value=PO_NO
+IF THISFORM.PO_NO.VALUE<>0
+ M_TRNNO=1
+ SELECT * FROM X4 WHERE PO_NO=THISFORM.PO_NO.VALUE INTO CURSOR X5 
+ SELECT X5
+ GO TOP
+ DO WHIL .NOT. EOF()
+  INSERT INTO OUTMPGRD(TRN_NO,I_ITEM_CODE,I_ITEM_NAME,I_PACKING,PACK_WEIGHT,PACK_cARTON,QNTY,WEIGHT,RATE,CAL_TYPE,CROP,STATUS,PO_QNTY,PO_WEIGHT) VALUES ;
+  (M_TRNNO,X5.ITEM_CODE,X5.ITEM_NAME,X5.PACKING,X5.PACK_WEIGHT,X5.PACK_CARTON,X5.BL_QNTY,X5.BL_WEIGHT,X5.RATE,X5.AMT_CAL,X5.CROP,X5.QTY_TYPE,X5.BL_QNTY,X5.BL_WEIGHT)
+  M_TRNNO=M_TRNNO+1
+  SKIP
+ ENDD
+ENDI  
+SELECT OUTMPGRD
+GO TOP
+THISFORM.GRID1.Refresh
+THISFORM.BK_CODE.SetFocus
+
+
+
+
+ENDPROC
+
+
+
+
+
+g 
+
+
+g
+
+g
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+8
+
+
+%
+
+
+_
+
+
+
+
+
+Of
+
+
+
+`
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+H
+
+
+
+
+
+newy
+
+T
+
+
+
+-
+T
+
+
+
+-
+T
+
+
+
+-
+T
+
+
+
+a
+T
+
+
+
+a
+
+
+
+
+edit
+
+T
+
+
+
+-
+T
+
+
+
+-
+T
+
+
+
+-
+T
+
+
+
+a
+T
+
+
+
+a
+
+
+
+
+delR
+T
+
+
+
+-
+T
+
+
+
+-
+T
+
+
+
+-
+T
+
+
+
+a
+T
+
+
+
+a
+
+
+
+
+
+
+T
+
+
+
+a
+T
+
+
+
+-
+T
+
+
+
+-
+T
+
+
+
+-
+T
+
+
+
+a
+
+B
+U
+
+THISFORM
+BTNKEY
+CMDNEW
+ENABLED
+CMDEDIT
+CMDDEL
+CMDSAVE
+CMDEXIT:
+%
+
+
+
+new
+
+
+
+
+edit
+
+
+
+
+del
+%
+
+
+
+del!
+%C
+
+
+
+	
+
+
+Y	
+3
+C'
+!!! Enter Valid Reason for Deletion !!!x
+T
+
+
+
+N
+
+T
+
+
+
+
+
+T
+
+
+
+
+T	
+
+
+	
+v
+T
+
+J
+SELECT MAX(MOD_NO) MOD_NO FROM HI_OUTWARD WHERE COMP_CODE=?G_COMPCODE AND 
+TYPE=?MTYPE AND CH_NO=?MRNO
+%C
+
+
+
+X0i
+
+C
+z
+C
+
+
+ C
+x
+
+T
+C
+
+y
+T
+
+M
+insert into hi_OUTWARD SELECT * from OUTWARD where comp_code=?g_compcode and 
+type=?mtype and CH_no=?mrno
+%C
+
+
+i
+{
+C
+z
+C
+
+
+ C
+x
+
+T
+
+
+T
+C$
+T
+
+D
+T
+CC^V
+T
+
+
+UPDATE hi_OUTWARD SET MOD_DEL_user_name=?user_name,MOD_DEL_ent_date=?ent_date,MOD_DEL_ENT_TIME=?ETIME,MOD_TYPE=?MODTYPE,MOD_NO=?MODNO WHERE comp_code=?g_compcode and I
+type=?mtype and CH_no=?mrno AND NVL(MOD_TYPE,'X')='X' AND NVL(MOD_NO,0)=0
+%C
+
+
+i
+
+C
+z
+C
+
+
+ C
+x
+
+
+
+
+
+
+
+
+
+
+
+T
+
+
+
+Y
+
+)
+%
+
+
+
+new
+
+
+
+
+edit
+%
+
+
+
+new
+T
+
+
+
+
+
+T
+
+
+
+
+
+T	
+
+
+
+
+b
+T
+
+6
+SELECT * from OUTWARD where comp_code=?g_compcode and 
+type=?mtype and CH_no=?mrno
+%C
+
+
+
+X0i
+A
+C
+z
+C
+
+
+ C
+x
+
+o
+X0
+X1
+% 
+)
+C
+!!! Challan Already Exist !!!x
+T
+
+
+
+N
+
+T
+
+
+
+Y
+
+
+T
+
+
+
+Y
+
+%
+
+
+
+Yl(
+%
+
+
+
+
+
+
+
+
+
+
+O&
+C
+!!! Invalid Date Range !!!x
+T
+
+
+
+N
+h
+T
+
+
+
+Y
+
+
+%
+
+
+
+Y
+%
+
+Y
+C
+
+	
+%
+
+
+
+
+0
+C
+Entries are freezed upto C
+
+@E_x
+T
+
+
+
+N
+
+
+_
+T
+
+R
+SELECT CODE,NAME,SUP_TYPE FROM  MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE
+%
+
+
+
+YG
+T
+
+
+
+
+
+%C
+
+
+
+X0i
+
+C
+z
+C
+
+
+ C
+x
+
+o
+X0
+X1
+% 
+*$
+C
+!!! Invalid A/c Code !!!x
+T
+
+
+
+N
+C
+T
+
+
+
+Y
+
+!
+o
+OUTMPGRDC 
+
+
+X1
+~	
+T!
+C 
+V]
+T
+
+P
+SELECT ITEM_NAME FROM ITEMMAST WHERE COMP_CODE=?G_COMPCODE AND ITEM_CODE=?MpCODE
+%C
+
+
+
+X0i
+#	
+C
+z
+C
+
+
+ C
+x
+
+o
+X0
+X2
+% 
+
+C!
+	
+C
+Invalid Item Codex
+T
+
+
+
+N
+!
+
+F
+
+
+%
+
+
+
+YR
+$
+%
+
+
+
+edit	
+
+
+Y	N
+
+%C
+
+
+
+J
+7
+C+
+!!! Enter Valid Reason for Modification !!!x
+T
+
+
+
+N
+T
+
+#
+
+edit
+
+
+
+$
+
+
+
+
+%
+
+
+
+Y
+%
+
+
+
+edit
+T
+
+
+
+
+
+T
+
+
+
+
+T	
+
+
+	
+v
+T
+
+J
+SELECT MAX(MOD_NO) MOD_NO FROM HI_OUTWARD WHERE COMP_CODE=?G_COMPCODE AND 
+TYPE=?MTYPE AND CH_NO=?MRNO
+%C
+
+
+
+X0i
+o
+C
+z
+C
+
+
+ C
+x
+
+T
+C
+
+y
+T
+
+M
+insert into hi_outward SELECT * from OUTWARD where comp_code=?g_compcode and 
+type=?mtype and CH_no=?mrno
+%C
+
+
+i
+@
+C
+z
+C
+
+
+ C
+x
+
+T
+
+
+T
+C$
+T
+
+E
+T
+CC^V
+T
+
+
+UPDATE hi_OUTWARD SET MOD_DEL_user_name=?user_name,MOD_DEL_ent_date=?ent_date,MOD_DEL_ENT_TIME=?ETIME,MOD_TYPE=?MODTYPE,MOD_NO=?MODNO WHERE comp_code=?g_compcode and I
+type=?mtype and CH_no=?mrno AND NVL(MOD_TYPE,'X')='X' AND NVL(MOD_NO,0)=0
+%C
+
+
+i
+
+C
+z
+C
+
+
+ C
+x
+
+
+
+
+
+
+
+T%
+
+
+&
+
+
+T'
+
+
+
+
+
+T(
+
+
+
+
+
+T)
+
+
+
+
+
+T*
+
+
++
+
+
+T,
+C
+
+-
+
+V
+T.
+
+
+
+
+
+T
+
+
+T
+C$
+T/
+C
+
+0
+
+V
+T1
+C
+
+2
+
+V
+T3
+C
+
+4
+
+V
+T5
+C
+
+6
+
+V
+T7
+C
+
+8
+
+V
+T9
+C
+
+:
+
+V
+T;
+C
+
+<
+
+V
+T=
+C
+
+>
+
+V
+T?
+
+
+@
+
+
+TA
+
+
+B
+
+
+TC
+
+
+D
+
+
+TE
+C
+
+F
+
+V
+TG
+C
+
+H
+
+V
+TI
+C$
+T
+CC^V
+TJ
+C
+
+
+
+V
+TK
+
+
+L
+
+
+TM
+
+
+N
+
+
+TO
+
+
+P
+
+
+o
+OUTMPGRDQ
+R
+S
+T
+U
+ 
+V
+W
+X
+Y
+Z
+[
+\
+]
+^
+_
+`
+a
+b
+c
+d
+e
+f
+C 
+
+
+MYX1
+#)
+Th
+
+~
+^
+Ti
+C 
+V
+Tj
+C`
+V
+Tk
+CV
+V
+Tl
+C_
+V
+Tm
+Cd
+V
+Tn
+R
+
+To
+CS
+V
+Tp
+CT
+V
+Tq
+CU
+V
+Tr
+W
+
+Ts
+
+
+Tt
+X
+
+Tu
+
+
+%h
+
+TA
+
+
+
+%k
+
+B
+Tv
+W
+
+Tw
+
+
+Tx
+
+
+Ty
+
+
+#
+Tv
+
+
+Tw
+W
+
+Tx
+
+
+Ty
+
+
+T
+
+O
+INSERT INTO OUTWARD(COMP_CODE,COMP_YEAR,TYPE,CH_DATE,CH_NO,GP_DATE,GP_NO,PO_NO,@
+CODE,GR_NO,TPT,TRUCK,USER_NAME,ENT_DATE,TRN_NO,ITEM_CODE,STATUS,D
+QNTY,WEIGHT,DK_wEIGHT,RATE,AMOUNT,CAL_TYPE,PK_1,PK_2,PK_3,SHIP_MARK,B
+PO_QNTY,PO_WEIGHT,PO_RATE,PORT,BL_NO,INV_NO,VES_NAME,BRAND,A_RATE,E
+FREIGHT,GOD_CODE,SERV_TAX_YN,TIME_OUT,BITEM_CODE,ENT_TIME,MOD_REASON,Y
+I_ITEM_CODE,I_ITEM_NAME,I_PACKING,CROP,PACK_WEIGHT,PACK_CARTON,DELV_CODE,BK_CODE) VALUES I
+(?G_COMPCODE,?G_COMPYEAR,?M_TYPE,?M_CH_DATE,?M_CH_NO,?M_GP_DATE,?M_GP_NO,*
+?M_PO_NO,?M_CODE,?M_GR_NO,?M_TPT,?M_TRUCK,A
+?USER_NAME,?ENT_DATE,?M.TRN_NO,?MITEM,?MSTATUS,?M.QNTY,?M.WEIGHT,F
+?M.DK_WEIGHT,?M.RATE,?M.AMOUNT,?MCALTYPE,?M.PK_1,?M.PK_2,?M.PK_3,?MSM,>
+?M.PO_QNTY,?M.PO_WEIGHT,?M.PO_RATE,?M_PORT,?M_BL_NO,?M_INV_NO,E
+?M_VES_NAME,?M_BRAND,?M_A_RATE,?M_FREIGHT,?M_GOD_CODE,?M_SERV_TAX_YN,(
+?M_TIME_OUT,?BITEM,?ETIME,?M_MOD_REASON,i
+?M_I_ITEM_CODE,?M_I_ITEM_NAME,?M_I_PACKING,?M_CROP,?M.PACK_WEIGHT,?M.PACK_CARTON,?M_DELV_CODE,?M_BK_CODE)
+%C
+
+
+i
+
+C
+z
+C
+
+
+ C
+x
+Tz
+
+
+
+ C
+
+
+T{
+
+OT
+
+U
+INSERT INTO STOCK(COMP_CODE,COMP_YEAR,VR_TYPE,VR_DATE,VR_NO,CODE,ITEM_CODE,QNTY,RATE,Q
+AMOUNT,R_QNTY,I_QNTY,TRN_NO,R_WEIGHT,I_WEIGHT,R_BAGS,R_KATTA,I_BAGS,I_KATTA,TYPE,c
+WEIGHT,SHIP_MARK,STK_DATE,PORT,USER_NAME,ENT_DATE,ENT_TIME) VALUES(?G_COMPCODE,?G_COMPYEAR,?M_TYPE,+
+?M_CH_DATE,?M_CH_NO,?M_CODE,?MITEM,?M.QNTY,E
+?M.RATE,?M.AMOUNT,?RQNTY,?IQNTY,?M.TRN_NO,?RWGT,?IWGT,?RBAGS,?RKATTA,P
+?IBAGS,?IKATTA,?MYR,?M.WEIGHT,?MSM,?M_CH_DATE,?M_PORT,?G_USERNAME,?EDATE,?ETIME)
+%C
+
+
+i
+
+C
+z
+C
+
+
+ C
+x
+
+%Cm
+
+
+T|
+Q
+djT
+
+P
+INSERT INTO STOCK(COMP_CODE,COMP_YEAR,VR_TYPE,VR_DATE,VR_NO,CODE,ITEM_CODE,QNTY,U
+R_QNTY,I_QNTY,TRN_NO,R_BAGS,R_KATTA,I_BAGS,I_KATTA,TYPE,USER_NAME,ENT_DATE,ENT_TIME) '
+VALUES(?G_COMPCODE,?G_COMPYEAR,?M_TYPE,+
+?M_CH_DATE,?M_CH_NO,?M_CODE,?BITEM,?M.QNTY,$
+?RQNTY,?IQNTY,?TRNNO,?RBAGS,?RKATTA,.
+?IBAGS,?IKATTA,?MYR,?G_USERNAME,?EDATE,?ETIME)
+%C
+
+
+i
+
+C
+z
+C
+
+
+ C
+x
+
+
+Fg
+
+Th
+h
+
+
+T}
+CC
+COMPUTERNAME5V
+T
+
+P
+UPDATE STOCK SET COMPUTER_NAME=?M_COMPUTER_NAME WHERE COMP_CODE=?G_COMPCODE AND 9
+VR_TYPE=?M_TYPE AND VR_dATE=?M_CH_dATE AND VR_NO=?M_CH_NO
+%C
+
+
+i
+
+C
+z
+C
+
+
+ C
+x
+
+
+
+
+
+
+C
+
+~
+$
+
+
+
+
+%
+
+
+
+N
+C
+
+
+$
+
+
+U
+
+THISFORM
+SAVEBTN
+
+MOD_REASON
+VALUE
+G_AUDIT_TRAIL
+SAVEDATA
+MTYPE
+TYPE
+MRDT
+MRNO
+MVAR
+GNCONNHANDLE
+LAARR
+MODNO
+MOD_NO	
+USER_NAME
+
+G_USERNAME
+ENT_DATE
+MODTYPE
+ETIME
+AUDIT_TRAIL
+MYDEL
+R_DATE
+R_NO
+X0
+X1
+G_SDATE
+G_EDATE
+G_SUPERVISOR
+G_FDATE
+MCODE
+OUTMPGRD	
+ITEM_CODE
+MPCODE
+X2
+BTNKEY
+SETFOCUS	
+COMP_CODE
+COMPCODE	
+M_CH_DATE
+M_CH_NO
+M_TYPE	
+M_GP_DATE
+GP_DATE
+M_GP_NO
+GP_NO
+M_CODE
+M_PORT
+PORT
+M_BL_NO
+BL_NO
+M_INV_NO
+INV_NO
+
+M_VES_NAME
+VES_NAME
+M_BRAND
+BRAND
+M_GR_NO
+GR_NO
+M_TPT
+MTPT
+M_TRUCK
+MTRUCK
+M_A_RATE
+A_RATE	
+M_FREIGHT
+FREIGHT
+
+M_TIME_OUT
+TIME_OUT
+
+M_GOD_CODE
+GOD_CODE
+M_SERV_TAX_YN
+STAXYN
+EDATE
+M_MOD_REASON
+M_DELV_CODE	
+DELV_CODE	
+M_BK_CODE
+BK_CODE
+M_PO_NO
+PO_NO
+TRN_NO
+I_ITEM_CODE
+I_ITEM_NAME	
+I_PACKING
+CROP
+STATUS
+QNTY
+WEIGHT	
+DK_WEIGHT
+RATE
+AMOUNT
+PK_1
+PK_2
+PK_3	
+SHIP_MARK
+CAL_TYPE
+PO_RATE
+PO_QNTY	
+PO_WEIGHT
+
+BITEM_CODE
+PACK_WEIGHT
+PACK_CARTON
+MYX1
+XSNO
+MITEM
+MCALTYPE
+MSTATUS
+MSM
+BITEM
+M_I_ITEM_CODE
+M_I_ITEM_NAME
+M_I_PACKING
+M_CROP
+IQNTY
+RQNTY
+IWGT
+RWGT
+IBAGS
+IKATTA
+RBAGS
+RKATTA
+MDET
+MYR
+TRNNO
+M_COMPUTER_NAME
+CMDNEW
+C
+
+
+
+T
+
+
+
+a
+C-
+ 
+
+
+
+H=
+{
+
+
+
+
+new
+T
+C
+
+
+
+V
+%
+
+	
+
+
+
+
+T
+
+	
+
+
+
+	
+
+
+e]
+T
+
+P
+SELECT MAX(CH_NO) CH_NO FROM OUTWARD WHERE COMP_CODE=?G_COMPCODE AND TYPE=?MTYPE
+%C
+
+
+
+X0i
+E
+C
+z
+C
+
+
+ C
+x
+
+T
+
+	
+
+C
+
+
+
+Ca
+X
+
+
+
+C
+
+	
+
+
+
+
+
+
+edit
+Ca
+
+
+
+
+
+T
+
+
+
+
+
+
+
+T
+
+
+
+
+	
+
+
+C
+
+	
+
+
+
+
+
+
+delD
+T
+
+
+
+
+
+
+
+T
+
+
+
+
+	
+
+
+C-
+
+
+
+
+
+
+
+
+
+
+{
+T
+
+
+
+
+
+C
+
+
+
+
+
+U
+
+THISFORM
+SETBTN
+HELPBTN
+ENABLED
+ENABLEDISABLE
+BTNKEY
+MTYPE
+TYPE
+VALUE
+R_NO
+MVAR
+GNCONNHANDLE
+LAARR
+CH_NO
+SETFOCUS
+MRDT
+R_DATE
+MRNO
+COMPCODE
+
+G_COMPCODE
+CMDNEWy
+=
+o
+OUTMPGRDC
+Q
+C
+Q
+C
+Q
+
+X1
+T
+
+
+
+
+T
+	
+
+
+
+T
+
+
+
+
+
+U
+
+SUM
+AMOUNT
+QNTY
+WEIGHT
+OUTMPGRD
+X1
+THISFORM
+MAMT
+VALUE
+TQ
+TW:
+
+F
+
+
+C
+
+
+ 
+C
+
+
+
+
+
+
+U
+
+GRDDBF
+THISFORM
+GRID1
+SETFOCUS
+ACTIVATECELL	
+ACTIVEROWa
+4
+
+
+
+
+
+
+
+
+%
+
+
+C
+
+	
+s
+MVAR='SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE AND &FILTFLD=?FILTVALUE ORDER BY &FLD1'
+
+\
+MVAR='SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE  ORDER BY &FLD1'
+
+
+C
+
+
+X0i
+o
+X0
+F1HELP
+
+F1_HELP(
+
+F1HELP
+U
+
+TBNAME
+FLD1
+FLD2
+FLD3
+TAGNAME	
+FILTVALUE
+FILTFLD
+GNCONNHANDLE
+MVAR
+X0
+F1HELP
+F1_HELP
+G_XX
+4
+
+
+H
+
+
+
+
+BLNK
+T
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+T
+	
+
+	
+
+T
+
+
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+
+
+
+BLNK
+T
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+T
+	
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+
+U
+
+MYVALUE
+THISFORM
+ICODE
+VALUE	
+ITEM_CODE
+INAME	
+ITEM_NAME
+STATUS
+QNTY
+WEIGHT
+RATE
+AMOUNT
+PUR_CODE
+PURNAME
+PUR_NAME
+TMPTRNNO
+TRN_NO
+LOT
+B_NO
+4
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+	
+
+
+
+
+T
+
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+%
+
+Xz
+T
+
+
+C$
+T
+
+
+
+
+T
+
+
+-
+T
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+
+%
+
+Y
+
+U
+
+MYVALUE
+MYVALUE1
+THISFORM
+R_DATE
+ENABLED
+R_NO
+GP_DATE
+GP_NO
+MCODE
+CDHLP
+GRID1
+ITMHLP
+GR_NO
+MTPT
+MTRUCK
+
+MOD_REASON	
+DELV_CODE
+DELVHLP
+PO_NO
+BK_CODE
+BHLP
+VALUE
+COMPCODE
+
+G_COMPCODE
+HELPBTN
+G_BLNKDT
+MNAME
+MAMTk
+
+4
+
+
+
+
+
+
+
+
+
+%
+
+Yd
++
+C
+ACCESS DENIED
+
+USER MESSAGEx
+
+
+
+
+
+U
+
+FORMTYPE
+USERTST
+G_USERNO
+THISFORM
+FORMNAME	
+G_USERPER
+RELEASE(
+T
+
+C
+
+
+V
+T
+
+
+
+T
+
+
+
+T
+C$
+T	
+CC^V
+T
+
+C
+
+
+V
+%
+
+
+edit
+
+T
+
+E
+
+
+T
+
+D
+
+T
+`
+SELECT MAX(MOD_DEL_NO) MOD_DEL_NO FROM AUDIT_STOCK where comp_code=?g_compcode and VR_type=?VTP 
+and vr_Date=?vdt and vr_no=?vno
+%C
+
+
+X0i
+w
+C
+z
+C
+
+ C
+x
+#
+o
+X0C
+
+Q
+
+X1
+T
+
+
+T
+L
+INSERT INTO AUDIT_STOCK SELECT * FROM STOCK WHERE COMP_CODE=?G_COMPCODE AND ,
+VR_TYPE=?VTP AND VR_dATE=?VDT AND VR_NO=?VNO
+%C
+
+i
+r
+C
+z
+C
+
+ C
+x
+-T
+
+UPDATE AUDIT_STOCK SET MOD_DEL_USER_NAME=?G_USERNAME,MOD_DEL_ENT_DATE=?EDATE,MOD_DEL_NO=?M_MOD_DEL_NO,MOD_DEL_TYPE=?M_MOD_TYPE,b
+MOD_DEL_REASON=?M_MOD_REASON,MOD_DEL_ENT_TIME=?ETIME WHERE comp_code=?g_compcode and VR_type=?VTP 7
+and vr_Date=?vdt and vr_no=?vno AND NVL(MOD_DEL_NO,0)=0
+%C
+
+i
+
+C
+z
+C
+
+ C
+x
+^
+T
+C
+Delete FROM STOCK WHERE COmp_code=?g_compcode and VR_TYPE=?vtp AND 
+
+vr_no=?vno
+%C
+
+i
+
+C
+z
+C
+
+ C
+x
+^
+T
+C
+Delete from OUTWARD where comp_code=?g_compcode and type=?vtp  and 
+
+CH_no=?vno
+%C
+
+i
+!
+C
+z
+C
+
+ C
+x
+
+U
+
+VTP
+THISFORM
+TYPE
+VALUE
+VDT
+MRDT
+VNO
+MRNO
+EDATE
+ETIME
+M_MOD_REASON
+
+MOD_REASON
+SAVEBTN
+
+M_MOD_TYPE
+MVAR
+GNCONNHANDLE
+LAARR
+
+MOD_DEL_NO
+X0
+X1
+M_MOD_DEL_NO
+
+T
+
+
+
+
+
+T
+y
+SELECT R_DATE,R_NO FROM PURCHASE A WHERE A.COMP_CODE=?G_COMPCODE AND A.TYPE=?MTYPE      GROUP BY R_dATE,R_NO ORDER BY 1,2
+C
+
+
+X0i
+o
+X0
+FSEARCH
+#)
+C
+
+
+U	
+
+MTYPE
+THISFORM
+TYPE
+VALUE
+MVAR
+GNCONNHANDLE
+X0
+FSEARCH
+SEARCH
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+T
+
+
+T
+
+
+
+
+s
+T
+C
+select * from PURCHASE where COMP_CODE=?G_COMPCODE AND type=?MTYPE 
+and R_dATE=?MRDT AND R_no=?MRNO
+C	
+
+
+X0i
+o
+X0
+X1
+
+
+
+
+
+F
+
+U
+
+THISFORM
+R_DATE
+VALUE
+R_NO
+MRDT
+MRNO
+MTYPE
+TYPE
+MVAR
+GNCONNHANDLE
+X0
+X1
+GETVAL
+FSEARCH	
+T
+
+
+
+C
+
+D
+T
+
+
+
+C
+
+D
+T
+
+
+
+C
+
+
+
+T
+
+
+
+C
+
+
+T
+
+
+
+C
+
+
+
+T
+
+	
+
+C	
+
+
+
+T
+
+
+
+
+C
+
+
+
+
+T
+
+
+
+C
+
+
+
+T
+
+
+
+C
+
+
+
+T
+
+
+
+C
+
+
+
+T
+
+
+
+C
+
+
+
+T
+
+
+
+C
+
+
+
+T
+
+
+
+C
+
+
+T
+
+
+
+C
+
+
+T
+
+
+
+C
+
+
+
+T
+
+
+
+C
+
+
+
+T
+
+
+
+C
+
+
+T
+
+
+
+C
+
+
+
+T
+
+
+
+C
+
+
+T
+
+
+
+C
+
+
+T
+
+
+
+C
+
+
+T
+
+
+
+
+\
+T
+O
+SELECT NAME,CITY,GST_NO FROM MASTER WHERE comp_code=?g_compcode and CODE=?MCODE
+%C
+
+
+X0i
+
+C
+z
+C
+
+ C
+x
+
+o
+X0
+X1
+T
+
+!
+
+C"
+
+
+
+T
+
+#
+
+C#
+
+
+
+T
+
+$
+
+C$
+
+
+
+T
+
+
+
+
+\
+T
+O
+SELECT NAME,CITY,GST_NO FROM MASTER WHERE comp_code=?g_compcode and CODE=?MCODE
+%C
+
+
+X0i
+
+C
+z
+C
+
+ C
+x
+
+o
+X0
+X1
+T
+
+%
+
+C"
+
+
+
+T
+
+&
+
+C#
+
+
+
+T
+
+'
+
+C$
+
+
+
+T
+
+
+
+
+\
+T
+O
+SELECT NAME,CITY,GST_NO FROM MASTER WHERE comp_code=?g_compcode and CODE=?MCODE
+%C
+
+
+X0i
+
+C
+z
+C
+
+ C
+x
+
+o
+X0
+X1
+T
+
+(
+
+C"
+
+
+
+C
+
+)
+*
+
+F+
+
+T,
+C
+
+-
+
+V
+T.
+
+
+
+
+
+T/
+
+
+0
+
+T
+
+SELECT A.TRN_NO,A.PO_NO,A.I_ITEM_CODE,A.I_ITEM_NAME,A.I_PACKING,A.CROP,A.ITEM_CODE,B.ITEM_NAME,A.STATUS,A.QNTY,A.WEIGHT,A.DK_WEIGHT,A.RATE,A.AMOUNT,
+A.PK_1,A.PK_2,A.PK_3,A.SHIP_MARK,A.BITEM_CODE,A.CAL_TYPE,A.PO_QNTY,A.PO_WEIGHT,A.PO_RATE,A.PACK_WEIGHT,A.PACK_CARTON FROM OUTWARD A,ITEMMAST B "
+WHERE A.COMP_CODE=?G_COMPCODE AND #
+a.type=?PTYPE and A.CH_NO=?RNO AND 7
+(A.COMP_CODE=B.COMP_CODE AND A.ITEM_CODE=B.ITEM_CODE)  
+%C
+
+
+X0i
+O
+C
+z
+C
+
+ C
+x
+
+o
+X01
+
+X1
+#)
+~q	
+^
+T2
+C2
+
+
+T3
+C3
+
+
+
+T4
+C4
+
+
+
+T5
+C5
+
+
+
+T6
+C6
+
+
+
+T7
+C7
+
+
+
+T8
+C8
+
+
+T9
+C9
+
+
+T:
+C:
+
+
+T;
+C;
+
+
+T<
+C<
+
+
+
+T=
+C=
+
+
+T>
+C>
+
+
+T?
+C?
+
+
+T
+C
+
+
+T@
+C@
+
+
+TA
+CA
+
+
+TB
+CB
+
+
+TC
+CC
+
+
+
+TD
+CD
+
+
+
+TE
+CE
+
+
+TF
+CF
+
+
+r
+OUTMPGRD
+
+F+
+
+#)
+C
+
+)
+G
+
+
+C
+
+H
+
+UI
+
+THISFORM
+R_DATE
+VALUE
+CH_DATE
+GP_DATE
+GP_NO
+MCODE
+CODE
+PORT
+BL_NO
+INV_NO
+BRAND
+GR_NO
+VES_NAME
+MTPT
+TPT
+MTRUCK
+TRUCK
+A_RATE
+FREIGHT
+GOD_CODE
+STAXYN
+SERV_TAX_YN
+TIME_OUT
+
+MOD_REASON	
+DELV_CODE
+PO_NO
+BK_CODE
+MVAR
+GNCONNHANDLE
+LAARR
+X0
+X1
+MNAME
+NAME
+CITY
+GST_NO
+DELVNAME	
+DELV_CITY
+DELV_GST_NO
+BK_NAME
+GRID1
+INIT
+OUTMPGRD
+PTYPE
+TYPE
+RDT
+RNO
+R_NO
+TRN_NO
+I_ITEM_CODE
+I_ITEM_NAME	
+I_PACKING
+CROP
+STATUS	
+ITEM_NAME
+WEIGHT
+QNTY
+RATE
+AMOUNT
+CAL_TYPE
+PO_QNTY	
+PO_WEIGHT
+PO_RATE
+PK_1
+PK_2
+PK_3	
+SHIP_MARK
+
+BITEM_CODE
+PACK_WEIGHT
+PACK_CARTON
+REFRESH
+SUMVALUE
+T
+
+
+
+
+
+T
+
+
+
+FT
+d
+SELECT A.R_DATE,A.R_NO,A.BILL_DATE,A.BILL_NO,B.name,SUM(NVL(A.BILL_AMT,0)) BILL_AMT FROM PURCHASE A,O
+MASTER B where A.COMP_CODE=?G_COMPCODE AND A.type=?Vtp AND A.R_DATE>=?MRDT AND 5
+(A.COMP_CODE=B.COMP_CODE AND A.CODE=B.CODE) GROUP BY E
+A.R_dATE,A.R_NO,A.BILL_DATE,A.BILL_NO,B.NAME ORDER BY A.R_DATE,A.R_NO
+%C
+
+
+MX0i
+
+C
+z
+C
+
+ C
+x
+
+	b
+o
+MX0C
+
+DQ
+	
+C
+
+
+DQ
+
+C
+
+
+Q
+
+
+
+X1 
+s,
+
+
+(-s
+t,
+!
+12
+ENTER
+KEYBOARD CHR(23)$
+	
+	
+
+
+
+
+
+
+
+u,
+
+{2
+ENTER
+
+
+%C|
+T
+
+
+
+
+T
+	
+
+	
+
+
+	
+
+
+
+U
+
+VTP
+THISFORM
+TYPE
+VALUE
+MRDT
+R_DATE
+MYVAR
+GNCONNHANDLE
+LAARR
+R_NO	
+BILL_DATE
+BILL_NO
+NAME
+BILL_AMT
+MX0
+X1
+MYWIN
+ENTER	
+LOSTFOCUS(	
+%
+
+
+
+edit!	
+F
+
+T
+
+
+T
+
+SOT
+?
+SELECT A.*,B.NAME,B.ADD1,B.ADD2,B.ADD3,B.CITY,b.tel_no_o,b.tin,9
+C.ITEM_NAME,G.NAME P_NAME,D.NAME BK_NAME,E.NAME BK_NAME1,;
+F.NAME BK_NAME2 FROM SORDER A,MASTER B,ITEMMAST C,MASTER D,!
+MASTER E,MASTER F,MASTER G WHERE A
+A.COMP_CODE=?G_COMPCODE AND A.TYPE=?POTYPE AND A.PO_NO=?PONO AND .
+A.COMP_CODE=B.COMP_CODE AND A.CODE=B.CODE AND 8
+A.COMP_CODE=C.COMP_CODE AND A.ITEM_CODE=C.ITEM_CODE AND 9
+A.COMP_CODE=D.COMP_CODE (+) AND A.BK_CODE=D.CODE (+) AND :
+A.COMP_CODE=E.COMP_CODE (+) AND A.BK_CODE1=E.CODE (+) AND :
+A.COMP_CODE=F.COMP_CODE (+) AND A.BK_CODE2=F.CODE (+) AND 5
+C.COMP_CODE=G.COMP_CODE (+) AND C.P_CODE=G.CODE (+)  +
+ORDER BY A.TYPE,A.Po_date,A.Po_no,A.TRN_NO 
+%C
+
+
+X0i
+?
+C
+z
+C
+
+ C
+x
+o
+X0C	
+
+DQ	
+
+
+
+
+
+C
+C2XQ
+C
+C2XQ
+C
+C2XQ
+C
+C2XQ
+C
+C2XQ
+C
+C2XQ
+C
+CXQ
+C
+
+Q
+CC
+
+
+DQ
+C
+
+Q
+C
+C2XQ
+C
+
+Q
+C
+C2XQ
+C
+
+Q
+C
+C2XQ
+
+
+C
+CPXQ
+C 
+
+Q 
+CC!
+
+
+N
+Q!
+CC"
+
+
+NQ"
+#
+C$
+C2XQ$
+C%
+C2XQ%
+C&
+
+NQ&
+CC'
+
+
+NQ'
+CC(
+
+
+NQ(
+C)
+
+QQ)
+CC*
+
+
+NQ*
+CC+
+
+
+NQ+
+CC,
+
+
+NQ,
+C-
+
+QQ-
+CC.
+
+
+NQ.
+CC/
+
+
+NQ/
+CC0
+
+
+NQ0
+C1
+
+QQ1
+CC2
+
+
+NQ2
+C3
+CXQ3
+C4
+CXQ4
+C5
+CXQ5
+C6
+CXQ6
+C7
+CXQ7
+C8
+CXQ8
+C9
+CXQ9
+C:
+CXQ:
+C;
+CXQ;
+C<
+CXQ<
+C=
+CXQ=
+C>
+CXQ>
+C?
+CXQ?
+C@
+CXQ@
+CA
+CXQA
+CB
+CXQB
+CC
+CXQC
+CD
+CXQD
+CE
+CXQE
+CF
+CXQF
+CG
+CXQG
+CH
+CXQH
+CI
+CXQI
+CJ
+CXQJ
+CK
+CXQK
+CL
+CXQL
+CM
+CXQM
+CN
+CXQN
+CO
+CXQO
+CP
+CXQP
+CQ
+CXQQ
+CR
+CXQR
+CS
+C2XQS
+CT
+CXQT
+CU
+C2XQU
+C
+C2XQV
+
+QW
+CX
+C(XQX
+
+X2
+% 
+	
+C
+Invalid Po.No.x
+
+
+[
+\
+
+	
+
+
+U]
+
+THISFORM
+SAVEBTN
+OUTMPGRD
+PONO
+PO_NO
+POTYPE
+MVAR
+GNCONNHANDLE
+LAARR
+PO_DATE
+TRN_NO
+TYPE
+CODE
+NAME
+ADD1
+ADD2
+ADD3
+CITY
+TEL_NO_O
+TIN
+DUE
+D_DATE
+G_BLNKDT
+BK_CODE
+BK_NAME
+BK_CODE1
+BK_NAME1
+BK_CODE2
+BK_NAME2	
+ITEM_CODE	
+ITEM_NAME
+QUALITY
+QNTY
+WEIGHT
+RATE
+STATUS
+S_M
+M_T
+BARDYN
+DAMI
+DANE	
+DANE_TYPE	
+BROKERAGE
+
+BROKERAGE1
+
+BROKERAGE2
+B_P
+B_OUR
+B_OUR1
+B_OUR2
+B_PO
+C_D
+M_M
+M_L
+M_A
+M_FM
+M_C
+M_CH
+M_BYG
+M_AW
+M_W
+M_WH
+M_LO
+M_ST
+M_PR
+M_CO
+M_CG
+M_BR
+M_DF
+M_D
+M_STONE
+M_HUSK
+M_PG
+A_L
+A_A
+A_S
+A_CG
+A_LG
+A_DF
+A_AM
+CYEAR
+PKD
+ED
+RED
+REMARKS
+TAX_FORM
+F_FOR
+QLY
+M_S_NO
+P_NAME
+X0
+X2
+MCODE
+SETFOCUSu#
+4
+
+
+
+
+
+
+
+
+
+%
+
+
+C
+
+	
+y
+MVAR='SELECT &FLD1,&FLD2,&FLD3,&FLD4 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE AND &FILTFLD=?FILTVALUE ORDER BY &FLD1'
+
+!b
+MVAR='SELECT &FLD1,&FLD2,&FLD3,&FLD4 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE  ORDER BY &FLD1'
+
+
+C
+	
+
+X0i
+o
+X0
+F1HELP#
+
+F1_HELP_gST(
+
+F1HELP
+U
+
+TBNAME
+FLD1
+FLD2
+FLD3
+FLD4
+TAGNAME	
+FILTVALUE
+FILTFLD
+GNCONNHANDLE
+MVAR
+X0
+F1HELP
+F1_HELP_GST
+G_XX
+
+
+
+
+%
+
+j
+
+F
+
+T
+
+
+
+
+%
+
+^
+
+
+
+
+
+
+
+	
+
+f
+
+
+
+%
+
+
+
+F
+
+T
+
+
+
+
+%
+
+
+
+%
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+OUTMPGRD
+GVALUE
+THISFORM
+GRID1	
+ACTIVEROW
+SUMVALUE
+PORT
+SETFOCUS
+RELATIVECOLUMN
+ITMHLP
+CLICK
+BIHLP
+4
+
+
+T
+
+C	
+  /  /   #
+T
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+COMMISSION
+H|
+
+
+
+
+
+
+OU
+*
+T
+
+	
+
+OUTWARD CHALLAN RECORDS
+T
+
+
+
+OUTWARD
+
+%
+
+
+T
+
+
+
+T
+
+
+
++
+T
+
+
+INVCC
+ZA	
+.ITEMMAST*
+T
+
+
+INVCC
+ZA
+.PACKING
+T
+a
+T
+
+
+
+
+T
+
+
+
+
+T
+
+
+ 
+T
+
+
+
+
+
+T
+
+
+
+
+C-
+ 
+
+
+C
+
+
+T
+
+
+ 
+U
+	
+GFORMTYPE
+THISFORM
+MRDT
+MRNO
+ESCKEY
+TYPE
+VALUE
+NATURE
+LABEL13
+CAPTION
+FORMNAME
+
+G_COMPCODE
+ACJK_COMP_CODE
+
+TABLE_ITEM
+
+G_COMPYEAR
+TABLE_PACKING
+MYKEY
+BTNKEY
+SAVEBTN
+HELPKEY
+COMPCODE
+ENABLEDISABLE
+SETBTN
+BACKKEY
+
+U
+
+
+H
+"
+
+
+
+
+newm
+
+T
+
+N
+T
+C
+
+
+
+V
+T
+
+
+
+
+
+T
+
+
+	
+
+
+
+
+
+
+edit
+
+T
+
+E
+T
+C
+
+
+
+V
+T
+
+
+
+
+
+T
+
+
+
+
+
+
+
+
+del"
+T
+
+D
+T
+C
+
+
+
+V
+T
+
+
+
+
+
+T
+
+
+
+
+
+T
+C$
+T
+CC^V
+T
+C
+
+
+
+V
+T
+CC
+COMPUTERNAME5V
+T
+`
+SELECT MAX(MOD_DEL_NO) MOD_DEL_NO FROM AUDIT_STOCK where comp_code=?g_compcode and VR_type=?VTP 
+and vr_Date=?vdt and vr_no=?vno
+%C
+
+
+X0i
+E
+C
+z
+C
+
+ C
+x
+#
+o
+X0C
+
+Q
+
+X1
+T
+
+
+T
+L
+INSERT INTO AUDIT_STOCK SELECT * FROM STOCK WHERE COMP_CODE=?G_COMPCODE AND ,
+VR_TYPE=?VTP AND VR_dATE=?VDT AND VR_NO=?VNO
+%C
+
+i
+@
+C
+z
+C
+
+ C
+x
+TT
+
+UPDATE AUDIT_STOCK SET MOD_DEL_USER_NAME=?G_USERNAME,MOD_DEL_ENT_DATE=?EDATE,MOD_DEL_NO=?M_MOD_DEL_NO,MOD_DEL_TYPE=?M_MOD_TYPE,
+MOD_DEL_REASON=?M_MOD_REASON,MOD_DEL_ENT_TIME=?ETIME,MOD_DEL_COMPUTER_NAME=?M_COMPUTER_NAME WHERE comp_code=?g_compcode and VR_type=?VTP 7
+and vr_Date=?vdt and vr_no=?vno AND NVL(MOD_DEL_NO,0)=0
+%C
+
+i
+
+C
+z
+C
+
+ C
+x
+
+U
+
+THISFORM
+SAVEBTN
+
+M_MOD_TYPE
+VTP
+TYPE
+VALUE
+VDT
+R_DATE
+VNO
+R_NO
+MRDT
+MRNO
+EDATE
+ETIME
+M_MOD_REASON
+
+MOD_REASON
+M_COMPUTER_NAME
+MVAR
+GNCONNHANDLE
+LAARR
+
+MOD_DEL_NO
+X0
+X1
+M_MOD_DEL_NO
+setbtn,
+
+
+
+
+
+validate<
+
+
+
+
+mainform"
+
+
+
+
+sumvalue%
+
+
+
+
+
+grdadditem&
+
+
+
+
+f1_help '
+
+
+
+	
+fldselect(
+
+
+
+
+enabledisable+
+
+
+
+
+usertst/
+
+
+
+
+mydel/
+
+
+
+
+refqry5
+
+
+
+
+search6
+
+
+
+
+getval58
+
+
+
+
+purhlpAD
+
+
+
+
+podetailG
+
+
+
+
+f1_help_gstS
+
+
+
+
+KeyPressnU
+
+
+
+
+InitV
+
+
+
+
+LoadY
+
+
+
+
+audit_trailY
+
+
+
+1
+
+qqAA
+A
+6
+q1
+1b
+A
+aq
+A
+
+
+
+
+q
+A
+
+
+A
+A
+r111"
+A
+!
+A
+
+A
+Ra
+A
+A
+RqA
+A
+A
+Q1
+A
+!A
+A
+A
+
+
+
+A
+!A
+A
+q
+A
+RAQqA
+A
+A
+A
+S1b
+A
+aq
+A
+
+
+
+
+q
+A
+
+A
+21111Q1
+
+QQQQQQQQ111QQ
+
+Q211Q
+
+
+Q
+
+
+
+
+
+
+A
+!
+
+
+
+
+
+
+
+
+A
+.@q
+B
+
+q
+A
+1q
+A
+A
+q
+A
+	q
+A
+
+B
+A
+A
+QA
+3
+
+!
+qQq
+
+A
+A
+!aaqaaA1A
+2
+1113
+q
+3
+1
+A
+Aa4
+q
+
+Q111111111111Q111111111111A
+2
+
+11111111111111111!!1111111111111A
+"A
+3
+q
+a!
+A
+3
+Q
+
+Q
+
+
+A
+	
+A
+1
+q
+A
+q
+A
+q
+A
+q
+A
+3
+1bAqQ
+
+3
+11
+
+12A!
+q
+4
+2
+A
+!2
+A
+!2
+A
+!q
+Q11
+A
+Q
+
+Q
+aaaaaaaaaaaaaaaaaaaAaa!A
+q
+Q
+A
+
+3
+31d
+A
+A
+"
+A
+11
+A
+3
+q
+
+
+,
+A
+Y
+
+A
+A
+2
+1
+!A
+Aa14
+
+q
+1
+
+
+B
+A
+q
+1q
+A
+q
+A
+B
+A
+5
+q
+1
+qA
+
+A
+
+11!
+3
+5
+
+q
+Q11
+Qq
+QA
+
+
+Q	
+A
+1
+q
+A
+Dq
+A
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+9
+
+).
+
+"
+
+
+	
+
+H.
+
+1
+
+C
+
+)
+
+2
+
+2
+
+f
+
+.
+
+2
+
+3
+
+m
+
+2
+
+3
+
+S5
+
+w
+
+<
+
+s5
+
+}8
+
+
+
+Z
+
+8
+
+<
+
+
+
+
+
+<
+
+=
+
+
+
+
+
+=
+
+D
+
+
+
+
+
+D
+
+E
+
+
+
+
+
+F
+
+QG
+
+
+
+
+
+nG
+
+EU
+
+'
+
+
+
+bU
+
+Y
+
+
+
+2
+
+Y
+
+6g
+
+
+
+D
+
+Xg
+
+i
+
+
+
+N
+
+6i
+
+k
+
+
+
+e
+
+#k
+
+m
+
+ 
+
+
+
+n
+
+n
+
+@
+
+
+
+9n
+
+%u
+
+E
+
+
+)
+
+
+g
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

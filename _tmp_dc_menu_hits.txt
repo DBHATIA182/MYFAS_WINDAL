@@ -1,0 +1,21 @@
+327:DEFINE BAR 2 OF salerecord PROMPT "\<Empty Truck Record"
+329:DEFINE BAR 4 OF salerecord PROMPT "\<Dispatch Challan" ;
+331:DEFINE BAR 5 OF salerecord PROMPT "Dispatch Cha\<llan Ret\<urn"
+337:DEFINE BAR 11 OF salerecord PROMPT "\<Consignment Challan"
+339:DEFINE BAR 13 OF salerecord PROMPT "\<Consignment Challan Return"
+346:ON SELECTION BAR 2 OF salerecord do form outward_empty_truck_records
+347:ON BAR 3 OF salerecord ACTIVATE POPUP gatepass
+348:ON SELECTION BAR 4 OF salerecord do form dcadd WITH 'DC',CTOD("  /  /    "),0,''
+349:ON SELECTION BAR 5 OF salerecord do form dcadd WITH 'DR',CTOD("  /  /    "),0,''
+379:DEFINE POPUP gatepass MARGIN RELATIVE SHADOW COLOR SCHEME 4
+380:DEFINE BAR 1 OF gatepass PROMPT "Add/Edit/Delete"
+381:DEFINE BAR 2 OF gatepass PROMPT "Checklist"
+382:ON SELECTION BAR 1 OF gatepass do FORM inward with 'OU',G_BLNKDT,0
+383:ON SELECTION BAR 2 OF gatepass do FORM inward_CHK with 'OU'
+393:DEFINE BAR 6 OF salebill PROMPT "Gatepass Printing"
+398:DEFINE BAR 11 OF salebill PROMPT "Truck No. Feeding"
+414:ON SELECTION BAR 6 OF salebill do form gatepnt WITH 'SL',0,0,'N'
+434:ON SELECTION BAR 1 OF exportchal do form dcadd WITH 'EC',CTOD("  /  /    "),0,''
+435:ON SELECTION BAR 2 OF exportchal do form dcchk WITH 'EC'
+761:DEFINE BAR 10 OF stockrepor PROMPT "Stock Reg.Dispatch Challan"
+816:DEFINE BAR 1 OF consigneer PROMPT "Pending Challan"

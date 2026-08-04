@@ -19498,6 +19498,622 @@ app.get('/api/gstr1-hsn-detail', async (req, res) => {
   }
 });
 
+// ============================================================
+// VFP-faithful Dispatch Challan module — uses SALE table
+// TYPE = 'DC' (Dispatch Challan)  |  'DR' (DC Return)
+// Rights key: USERS.F11 (FORMNAME='DCHALAN'), positions 1-4 = open/add/edit/delete
+// ============================================================
+
+const DC_SALE_PARTY_SCHEDULE = 11.2;
+const DC_ALLOWED_TYPES = ['DC', 'DR'];
+
+function isDcAllowedType(t) {
+  return DC_ALLOWED_TYPES.includes(String(t || '').trim().toUpperCase());
+}
+
+/** Read F11 from USERS for the given user — same function shape as fetchDispatchChallanUserF11String but explicit DC label */
+async function fetchDcUserF11String(user_name, comp_uid) {
+  const u = String(user_name || '').trim().toUpperCase();
+  if (!u) return { f11: '', source: 'empty_user' };
+  const schemas = isEffectiveCompUid(comp_uid) ? [String(comp_uid).trim(), null] : [null];
+  const tables = ['DAL.USERS', 'USERS'];
+  for (const sch of schemas) {
+    for (const t of tables) {
+      const sql = `SELECT F11 FROM ${t} WHERE UPPER(TRIM(USER_NAME)) = :u AND ROWNUM = 1`;
+      try {
+        const rows = await runQuery(sql, { u }, sch, { suppressDbErrorLog: true });
+        const raw = rows?.[0]?.F11 ?? rows?.[0]?.f11;
+        if (raw != null && String(raw).trim() !== '') {
+          return { f11: String(raw).trim(), source: t };
+        }
+      } catch (err) {
+        // ignore table-not-found / column-not-found errors
+      }
+    }
+  }
+  return { f11: '', source: 'none' };
+}
+
+function dcPermissionsFromF11(f11) {
+  const s = String(f11 || '');
+  const bit = (i) => (s.length > i ? s.charAt(i) === '1' : false);
+  if (!s) {
+    return { canOpen: true, canAdd: true, canEdit: true, canDelete: true, flags: 'legacy_no_f11' };
+  }
+  return { canOpen: bit(0), canAdd: bit(1), canEdit: bit(2), canDelete: bit(3), flags: 'f11' };
+}
+
+/** GET /api/dc-sale-permissions?comp_uid=&user_name= */
+app.get('/api/dc-sale-permissions', async (req, res) => {
+  try {
+    const { comp_uid, user_name } = req.query;
+    if (!comp_uid || !user_name) {
+      return res.status(400).json({ error: 'comp_uid and user_name are required' });
+    }
+    const { f11, source } = await fetchDcUserF11String(user_name, comp_uid);
+    res.json({ f11, source, ...dcPermissionsFromF11(f11) });
+  } catch (err) {
+    console.error('❌ dc-sale-permissions error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** GET /api/dc-sale-form-context?comp_code=&comp_uid=&comp_year= */
+app.get('/api/dc-sale-form-context', async (req, res) => {
+  try {
+    const { comp_code, comp_uid, comp_year } = req.query;
+    if (!comp_code || !comp_uid) {
+      return res.status(400).json({ error: 'comp_code and comp_uid are required' });
+    }
+    const row = await runCompdetHeaderRow(comp_code, comp_uid, parseCompYearOpt(comp_year));
+    if (!row) return res.status(404).json({ error: 'compdet row not found' });
+    enrichCompdetSalePrintGlobals(row);
+    const tv = (k) => {
+      const v = rowValueCI(row, k);
+      if (v == null || typeof v === 'object') return null;
+      return String(v).trim();
+    };
+    // VFP globals relevant to DC module
+    res.json({
+      G_FIN_YEAR: row.G_FIN_YEAR ?? computeGFinYearFromCompdetRow(row),
+      G_COMP_YEAR: Number(row.COMP_YEAR ?? row.comp_year ?? 0) || 0,
+      COMP_S_DT: tv('comp_s_dt'),
+      COMP_E_DT: tv('comp_e_dt'),
+      G_DISP_CHALLAN_RATE_CHK: tv('disp_challan_rate_chk') ?? tv('g_disp_challan_rate_chk') ?? 'N',
+      G_SORDER_TYPE: tv('sorder_type') ?? tv('g_sorder_type') ?? '',
+      G_SORDER_QW: tv('sorder_qw') ?? tv('g_sorder_qw') ?? 'Q',
+      G_SO_RATE_CHK: tv('so_rate_chk') ?? tv('g_so_rate_chk') ?? 'N',
+      G_WGTKQ: tv('wgtkq') ?? tv('g_wgtkq') ?? 'K',
+      G_AUDIT_TRAIL: tv('audit_trail') ?? tv('g_audit_trail') ?? 'N',
+    });
+  } catch (err) {
+    console.error('❌ dc-sale-form-context error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** GET /api/dc-sale-lookups?comp_code=&comp_uid= */
+app.get('/api/dc-sale-lookups', async (req, res) => {
+  try {
+    const { comp_code, comp_uid } = req.query;
+    if (!comp_code || !comp_uid) {
+      return res.status(400).json({ error: 'comp_code and comp_uid are required' });
+    }
+    const partySql = `
+      SELECT M.CODE, M.NAME, M.CITY, M.GST_NO
+      FROM MASTER M
+      WHERE M.COMP_CODE = :comp_code
+        AND ROUND(NVL(M.SCHEDULE, 0), 2) = :sched
+      ORDER BY M.NAME, M.CITY, M.CODE`;
+    const brokerSql = `
+      SELECT M.CODE, M.NAME, M.CITY
+      FROM MASTER M
+      WHERE M.COMP_CODE = :comp_code
+        AND ROUND(NVL(M.SCHEDULE, 0), 2) = :sched
+      ORDER BY M.NAME, M.CODE`;
+    const itemSql = `
+      SELECT ITEM_CODE, ITEM_NAME, NVL(UNIT_WGT, 0) AS UNIT_WGT
+      FROM ITEMMAST
+      WHERE COMP_CODE = :comp_code
+      ORDER BY ITEM_NAME, ITEM_CODE`;
+    const markaSql = `SELECT DISTINCT TRIM(MARKA) AS MARKA FROM MARKA WHERE COMP_CODE = :comp_code ORDER BY 1`;
+    const godownSql = `SELECT GOD_CODE, GOD_NAME FROM GODOWN WHERE COMP_CODE = :comp_code ORDER BY GOD_CODE`;
+    const [parties, brokers, items, markas, godowns] = await Promise.all([
+      runQuery(partySql, { comp_code, sched: DC_SALE_PARTY_SCHEDULE }, comp_uid),
+      runQuery(brokerSql, { comp_code, sched: DC_SALE_PARTY_SCHEDULE }, comp_uid).catch(() => []),
+      runQuery(itemSql, { comp_code }, comp_uid).catch(() => []),
+      runQuery(markaSql, { comp_code }, comp_uid).catch(() => []),
+      runQuery(godownSql, { comp_code }, comp_uid).catch(() => []),
+    ]);
+    res.json({
+      parties: parties || [],
+      brokers: brokers || [],
+      items: items || [],
+      markas: markas || [],
+      godowns: godowns || [],
+    });
+  } catch (err) {
+    console.error('❌ dc-sale-lookups error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** GET /api/dc-sale-next-bill-no?comp_code=&comp_uid=&dc_type=DC|DR */
+app.get('/api/dc-sale-next-bill-no', async (req, res) => {
+  try {
+    const { comp_code, comp_uid, dc_type } = req.query;
+    if (!comp_code || !comp_uid || !dc_type) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, dc_type required' });
+    }
+    const mtype = String(dc_type).trim().toUpperCase();
+    if (!isDcAllowedType(mtype)) {
+      return res.status(400).json({ error: 'dc_type must be DC or DR' });
+    }
+    const sql = `
+      SELECT NVL(MAX(TO_NUMBER(TRIM(TO_CHAR(BILL_NO)))), 0) + 1 AS NEXT_BILL_NO
+      FROM SALE
+      WHERE COMP_CODE = :comp_code
+        AND TRIM(TO_CHAR(TYPE)) = :mtype`;
+    const rows = await runQuery(sql, { comp_code, mtype }, comp_uid);
+    res.json({ next_bill_no: Number(rows?.[0]?.NEXT_BILL_NO ?? rows?.[0]?.next_bill_no ?? 1) || 1 });
+  } catch (err) {
+    console.error('❌ dc-sale-next-bill-no error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** GET /api/dc-sale-raw?comp_code=&comp_uid=&dc_type=&bill_no= */
+app.get('/api/dc-sale-raw', async (req, res) => {
+  try {
+    const { comp_code, comp_uid, dc_type, bill_no } = req.query;
+    if (!comp_code || !comp_uid || !dc_type || bill_no == null) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, dc_type, bill_no required' });
+    }
+    const mtype = String(dc_type).trim().toUpperCase();
+    if (!isDcAllowedType(mtype)) {
+      return res.status(400).json({ error: 'dc_type must be DC or DR' });
+    }
+    const sql = `
+      SELECT
+        S.BILL_NO, S.B_TYPE, S.BILL_DATE, S.V_DATE, S.CODE, S.BK_CODE,
+        S.GR_NO, S.TRUCK_NO, S.TPT, S.FORM, S.BILL_AMT, S.REMARKS,
+        S.CH_NO, S.SB_NO, S.SB_TYPE, S.SB_DATE, S.USER_NAME, S.ENT_DATE,
+        S.TRN_NO, S.ITEM_CODE, S.LOT, S.STATUS, S.B_NO, S.SUP_CODE,
+        S.QNTY, S.WEIGHT, S.RATE, S.AMOUNT, S.GOD_CODE, S.SUP_DATE,
+        S.PACKING, S.SO_NO, S.MARKA, S.COST_CODE,
+        NVL(M.NAME,'') AS PARTY_NAME, NVL(I.ITEM_NAME,'') AS ITEM_NAME
+      FROM SALE S
+      LEFT JOIN MASTER M ON M.COMP_CODE = S.COMP_CODE AND M.CODE = S.CODE
+      LEFT JOIN ITEMMAST I ON I.COMP_CODE = S.COMP_CODE AND I.ITEM_CODE = S.ITEM_CODE
+      WHERE S.COMP_CODE = :comp_code
+        AND TRIM(TO_CHAR(S.TYPE)) = :mtype
+        AND TRIM(TO_CHAR(S.BILL_NO)) = TRIM(TO_CHAR(:bill_no))
+      ORDER BY S.TRN_NO`;
+    const rows = await runQuery(sql, { comp_code, mtype, bill_no: String(bill_no).trim() }, comp_uid);
+    if (!rows || rows.length === 0) return res.status(404).json({ error: 'not found' });
+    const h = rows[0];
+    const header = {
+      bill_no: h.BILL_NO ?? h.bill_no,
+      b_type: h.B_TYPE ?? h.b_type ?? 'N',
+      bill_date: h.BILL_DATE ?? h.bill_date,
+      v_date: h.V_DATE ?? h.v_date,
+      code: h.CODE ?? h.code,
+      bk_code: h.BK_CODE ?? h.bk_code,
+      gr_no: h.GR_NO ?? h.gr_no,
+      truck_no: h.TRUCK_NO ?? h.truck_no,
+      tpt: h.TPT ?? h.tpt,
+      form: h.FORM ?? h.form,
+      bill_amt: h.BILL_AMT ?? h.bill_amt,
+      remarks: h.REMARKS ?? h.remarks,
+      ch_no: h.CH_NO ?? h.ch_no,
+      party_name: h.PARTY_NAME ?? h.party_name,
+    };
+    const lines = rows.map((r) => ({
+      trn_no: r.TRN_NO ?? r.trn_no,
+      item_code: r.ITEM_CODE ?? r.item_code,
+      item_name: r.ITEM_NAME ?? r.item_name,
+      lot: r.LOT ?? r.lot,
+      status: r.STATUS ?? r.status,
+      b_no: r.B_NO ?? r.b_no,
+      sup_code: r.SUP_CODE ?? r.sup_code,
+      qnty: r.QNTY ?? r.qnty,
+      weight: r.WEIGHT ?? r.weight,
+      rate: r.RATE ?? r.rate,
+      amount: r.AMOUNT ?? r.amount,
+      god_code: r.GOD_CODE ?? r.god_code,
+      sup_date: r.SUP_DATE ?? r.sup_date,
+      packing: r.PACKING ?? r.packing,
+      so_no: r.SO_NO ?? r.so_no,
+      marka: r.MARKA ?? r.marka,
+      cost_code: r.COST_CODE ?? r.cost_code,
+    }));
+    res.json({ header, lines });
+  } catch (err) {
+    console.error('❌ dc-sale-raw error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** GET /api/dc-sale-list?comp_code=&comp_uid=&dc_type=&from_date=&to_date=&code=&offset=&limit= */
+app.get('/api/dc-sale-list', async (req, res) => {
+  try {
+    const { comp_code, comp_uid, dc_type } = req.query;
+    if (!comp_code || !comp_uid || !dc_type) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, dc_type required' });
+    }
+    const mtype = String(dc_type).trim().toUpperCase();
+    if (!isDcAllowedType(mtype)) return res.status(400).json({ error: 'dc_type must be DC or DR' });
+
+    const conditions = [
+      `S.COMP_CODE = :comp_code`,
+      `TRIM(TO_CHAR(S.TYPE)) = :mtype`,
+    ];
+    const binds = { comp_code, mtype };
+
+    if (req.query.from_date) {
+      conditions.push(`TRUNC(S.BILL_DATE) >= TRUNC(TO_DATE(:from_date,'DD-MM-YYYY'))`);
+      binds.from_date = req.query.from_date;
+    }
+    if (req.query.to_date) {
+      conditions.push(`TRUNC(S.BILL_DATE) <= TRUNC(TO_DATE(:to_date,'DD-MM-YYYY'))`);
+      binds.to_date = req.query.to_date;
+    }
+    if (req.query.code && String(req.query.code).trim()) {
+      conditions.push(`UPPER(TRIM(S.CODE)) = UPPER(TRIM(:code))`);
+      binds.code = String(req.query.code).trim();
+    }
+    if (req.query.bill_no && String(req.query.bill_no).trim()) {
+      conditions.push(`TRIM(TO_CHAR(S.BILL_NO)) = TRIM(TO_CHAR(:bill_no))`);
+      binds.bill_no = String(req.query.bill_no).trim();
+    }
+
+    const where = conditions.join(' AND ');
+    const sql = `
+      SELECT
+        S.BILL_NO, S.B_TYPE, S.BILL_DATE, S.CODE, S.BK_CODE,
+        NVL(M.NAME,'') AS PARTY_NAME, NVL(B.NAME,'') AS BROKER_NAME,
+        S.TRUCK_NO, S.TPT, S.GR_NO, S.CH_NO, S.BILL_AMT,
+        SUM(S.QNTY) AS TOTAL_QNTY, SUM(S.WEIGHT) AS TOTAL_WEIGHT, SUM(S.AMOUNT) AS TOTAL_AMOUNT,
+        COUNT(DISTINCT S.ITEM_CODE) AS ITEM_COUNT
+      FROM SALE S
+      LEFT JOIN MASTER M ON M.COMP_CODE = S.COMP_CODE AND M.CODE = S.CODE
+      LEFT JOIN MASTER B ON B.COMP_CODE = S.COMP_CODE AND B.CODE = S.BK_CODE
+      WHERE ${where}
+      GROUP BY S.BILL_NO, S.B_TYPE, S.BILL_DATE, S.CODE, S.BK_CODE, M.NAME, B.NAME, S.TRUCK_NO, S.TPT, S.GR_NO, S.CH_NO, S.BILL_AMT
+      ORDER BY S.BILL_DATE DESC, TO_NUMBER(TRIM(TO_CHAR(S.BILL_NO))) DESC`;
+    const rows = await runQuery(sql, binds, comp_uid);
+    res.json({ rows: rows || [] });
+  } catch (err) {
+    console.error('❌ dc-sale-list error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** GET /api/dc-sale-pending?comp_code=&comp_uid=&from_date=&to_date=&code= — pending DCs (dispatched but not sale-billed) */
+app.get('/api/dc-sale-pending', async (req, res) => {
+  try {
+    const { comp_code, comp_uid } = req.query;
+    if (!comp_code || !comp_uid) {
+      return res.status(400).json({ error: 'comp_code and comp_uid required' });
+    }
+    // VFP DCPND: balance = DC qty - DR qty (and SL/CN/CH reversals) grouped by ch_no+item+lot+status
+    const conditions = [`S.COMP_CODE = :comp_code`, `S.TYPE IN ('DC','DR','SL','CN','CH')`];
+    const binds = { comp_code };
+    if (req.query.from_date) {
+      conditions.push(`TRUNC(S.BILL_DATE) >= TRUNC(TO_DATE(:from_date,'DD-MM-YYYY'))`);
+      binds.from_date = req.query.from_date;
+    }
+    if (req.query.to_date) {
+      conditions.push(`TRUNC(S.BILL_DATE) <= TRUNC(TO_DATE(:to_date,'DD-MM-YYYY'))`);
+      binds.to_date = req.query.to_date;
+    }
+    if (req.query.code && String(req.query.code).trim()) {
+      conditions.push(`UPPER(TRIM(S.CODE)) = UPPER(TRIM(:code))`);
+      binds.code = String(req.query.code).trim();
+    }
+    const where = conditions.join(' AND ');
+    const sql = `
+      SELECT
+        S.CH_NO, S.CODE, NVL(M.NAME,'') AS PARTY_NAME,
+        S.ITEM_CODE, NVL(I.ITEM_NAME,'') AS ITEM_NAME,
+        S.LOT, S.STATUS, S.GOD_CODE, S.SUP_CODE,
+        SUM(CASE WHEN S.TYPE='DC' THEN NVL(S.QNTY,0) ELSE 0 END) AS DC_QNTY,
+        SUM(CASE WHEN S.TYPE='DR' THEN NVL(S.QNTY,0) ELSE 0 END) AS DR_QNTY,
+        SUM(CASE WHEN S.TYPE='DC' THEN NVL(S.WEIGHT,0) ELSE 0 END) AS DC_WEIGHT,
+        SUM(CASE WHEN S.TYPE='DR' THEN NVL(S.WEIGHT,0) ELSE 0 END) AS DR_WEIGHT,
+        SUM(CASE WHEN S.TYPE='DC' THEN NVL(S.QNTY,0) ELSE 0 END)
+          - SUM(CASE WHEN S.TYPE IN ('DR','SL','CN','CH') THEN NVL(S.QNTY,0) ELSE 0 END) AS BAL_QNTY,
+        SUM(CASE WHEN S.TYPE='DC' THEN NVL(S.WEIGHT,0) ELSE 0 END)
+          - SUM(CASE WHEN S.TYPE IN ('DR','SL','CN','CH') THEN NVL(S.WEIGHT,0) ELSE 0 END) AS BAL_WEIGHT
+      FROM SALE S
+      LEFT JOIN MASTER M ON M.COMP_CODE = S.COMP_CODE AND M.CODE = S.CODE
+      LEFT JOIN ITEMMAST I ON I.COMP_CODE = S.COMP_CODE AND I.ITEM_CODE = S.ITEM_CODE
+      WHERE ${where}
+      GROUP BY S.CH_NO, S.CODE, M.NAME, S.ITEM_CODE, I.ITEM_NAME, S.LOT, S.STATUS, S.GOD_CODE, S.SUP_CODE
+      HAVING (
+        SUM(CASE WHEN S.TYPE='DC' THEN NVL(S.QNTY,0) ELSE 0 END)
+          - SUM(CASE WHEN S.TYPE IN ('DR','SL','CN','CH') THEN NVL(S.QNTY,0) ELSE 0 END)
+      ) > 0
+      ORDER BY S.CH_NO, S.ITEM_CODE, S.LOT`;
+    const rows = await runQuery(sql, binds, comp_uid);
+    res.json({ rows: rows || [] });
+  } catch (err) {
+    console.error('❌ dc-sale-pending error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** POST /api/dc-sale-save — add / edit / delete for DC or DR */
+app.post('/api/dc-sale-save', async (req, res) => {
+  let conn;
+  try {
+    const body = req.body || {};
+    const comp_code = String(body.comp_code || '').trim();
+    const comp_uid = String(body.comp_uid || '').trim();
+    const comp_year = parseCompYearOpt(body.comp_year);
+    const user_name = String(body.user_name || '').trim().toUpperCase();
+    const mode = String(body.mode || '').trim().toLowerCase(); // add | edit | delete
+    const dc_type = String(body.dc_type || '').trim().toUpperCase(); // DC | DR
+    const b_type = String(body.b_type ?? 'N').trim() || 'N';
+    const header = body.header && typeof body.header === 'object' ? body.header : {};
+    const linesIn = Array.isArray(body.lines) ? body.lines : [];
+    const mod_reason = String(body.mod_reason || '').trim();
+
+    if (!comp_code || !comp_uid || !user_name || !['add', 'edit', 'delete'].includes(mode)) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, user_name, mode=add|edit|delete required' });
+    }
+    if (!isDcAllowedType(dc_type)) {
+      return res.status(400).json({ error: 'dc_type must be DC or DR' });
+    }
+    const bill_date = String(header.bill_date || body.bill_date || '').trim();
+    if (!bill_date) return res.status(400).json({ error: 'bill_date (DD-MM-YYYY) required' });
+
+    // Rights check via F11
+    const { f11 } = await fetchDcUserF11String(user_name, comp_uid);
+    const perms = dcPermissionsFromF11(f11);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access denied (F11 pos 1).' });
+    if (mode === 'add' && !perms.canAdd) return res.status(403).json({ error: 'You cannot add (F11 pos 2).' });
+    if (mode === 'edit' && !perms.canEdit) return res.status(403).json({ error: 'You cannot edit (F11 pos 3).' });
+    if (mode === 'delete' && !perms.canDelete) return res.status(403).json({ error: 'You cannot delete (F11 pos 4).' });
+
+    const compdet = await runCompdetHeaderRow(comp_code, comp_uid, comp_year);
+    if (!compdet) return res.status(400).json({ error: 'compdet not found' });
+    enrichCompdetSalePrintGlobals(compdet);
+    const comp_year_val = Number(compdet?.COMP_YEAR ?? compdet?.comp_year ?? comp_year ?? 0) || 0;
+
+    // Date range check vs company period
+    const compSdt = rowValueCI(compdet, 'comp_s_dt');
+    const compEdt = rowValueCI(compdet, 'comp_e_dt');
+    if (compSdt && compEdt) {
+      try {
+        const [dd, mm, yyyy] = bill_date.split('-').map(Number);
+        const bd = new Date(yyyy, mm - 1, dd);
+        const parts = (s) => {
+          const d = String(s);
+          // Try parse as 'DD-MM-YYYY' or Date obj
+          if (s instanceof Date) return s;
+          const [a, b, c] = d.split(/[-\/]/).map(Number);
+          return new Date(c, b - 1, a);
+        };
+        const sd = parts(compSdt);
+        const ed = parts(compEdt);
+        if (bd < sd || bd > ed) {
+          return res.status(400).json({ error: `Bill date ${bill_date} is outside company period.` });
+        }
+      } catch (_) { /* skip date check on parse error */ }
+    }
+
+    const connCfg = { user: comp_uid, password: comp_uid, connectString: activeDbConfig.connectString };
+    conn = await getDbConnection(connCfg);
+
+    const bill_no_param = body.bill_no != null ? String(body.bill_no).trim() : null;
+
+    // DELETE — mydel: remove all lines for this challan
+    if (mode === 'delete') {
+      if (!bill_no_param) return res.status(400).json({ error: 'bill_no required for delete' });
+      await conn.execute(
+        `DELETE FROM SALE WHERE COMP_CODE=:cc AND TRIM(TO_CHAR(TYPE))=:tp AND NVL(TRIM(B_TYPE),' ')=NVL(TRIM(:bt),' ') AND TRIM(TO_CHAR(BILL_NO))=TRIM(TO_CHAR(:bn))`,
+        { cc: comp_code, tp: dc_type, bt: b_type, bn: bill_no_param },
+        { autoCommit: false }
+      );
+      await conn.commit();
+      return res.json({ ok: true, mode: 'delete', bill_no: bill_no_param });
+    }
+
+    // Auto-number on add
+    let bill_no_use = bill_no_param;
+    if (mode === 'add') {
+      if (!bill_no_use) {
+        const maxR = await conn.execute(
+          `SELECT NVL(MAX(TO_NUMBER(TRIM(TO_CHAR(BILL_NO)))),0)+1 AS NB FROM SALE WHERE COMP_CODE=:cc AND TRIM(TO_CHAR(TYPE))=:tp`,
+          { cc: comp_code, tp: dc_type },
+          { outFormat: oracledb.OUT_FORMAT_OBJECT }
+        );
+        bill_no_use = String(Number(maxR.rows?.[0]?.NB ?? maxR.rows?.[0]?.nb ?? 1) || 1);
+      } else {
+        // Duplicate check
+        const exR = await conn.execute(
+          `SELECT COUNT(*) AS CNT FROM SALE WHERE COMP_CODE=:cc AND TRIM(TO_CHAR(TYPE))=:tp AND NVL(TRIM(B_TYPE),' ')=NVL(TRIM(:bt),' ') AND TRIM(TO_CHAR(BILL_NO))=TRIM(TO_CHAR(:bn))`,
+          { cc: comp_code, tp: dc_type, bt: b_type, bn: bill_no_use },
+          { outFormat: oracledb.OUT_FORMAT_OBJECT }
+        );
+        if (Number(exR.rows?.[0]?.CNT ?? exR.rows?.[0]?.cnt) > 0) {
+          try { await conn.rollback(); } catch (_) {}
+          return res.status(400).json({ error: `Challan number ${bill_no_use} already exists.` });
+        }
+      }
+    } else {
+      // edit
+      if (!bill_no_use) return res.status(400).json({ error: 'bill_no required for edit' });
+      // mydel then re-insert
+      await conn.execute(
+        `DELETE FROM SALE WHERE COMP_CODE=:cc AND TRIM(TO_CHAR(TYPE))=:tp AND NVL(TRIM(B_TYPE),' ')=NVL(TRIM(:bt),' ') AND TRIM(TO_CHAR(BILL_NO))=TRIM(TO_CHAR(:bn))`,
+        { cc: comp_code, tp: dc_type, bt: b_type, bn: bill_no_use },
+        { autoCommit: false }
+      );
+    }
+
+    if (!linesIn.length) {
+      try { await conn.rollback(); } catch (_) {}
+      return res.status(400).json({ error: 'At least one line item is required.' });
+    }
+
+    // For DC: ch_no = bill_no (disabled in UI per VFP spec).  For DR: ch_no = user entry (ref DC).
+    const code = String(header.code || '').trim();
+    const ch_no = dc_type === 'DC' ? String(bill_no_use) : String(header.ch_no || '').trim();
+    const bk_code = String(header.bk_code || '').trim() || null;
+    const truck_no = String(header.truck_no || '').trim();
+    const tpt = String(header.tpt || '').trim();
+    const gr_no = String(header.gr_no || '').trim();
+    const form_val = String(header.form || '').trim();
+    const remarks = String(header.remarks || '').trim();
+    const v_date = String(header.v_date || bill_date).trim();
+    const mod_reason_val = mod_reason || null;
+
+    let bill_amt = 0;
+    let trn_no = 1;
+    const insertSql = `
+      INSERT INTO SALE (
+        COMP_CODE, COMP_YEAR, TYPE, BILL_NO, B_TYPE, BILL_DATE, V_DATE,
+        CODE, BK_CODE, GR_NO, TRUCK_NO, TPT, FORM, BILL_AMT,
+        ITEM_CODE, LOT, STATUS, B_NO, SUP_CODE, QNTY, WEIGHT, RATE, AMOUNT,
+        GOD_CODE, TRN_NO, SUP_DATE, REMARKS, USER_NAME, ENT_DATE,
+        CH_NO, PACKING, SO_NO, MARKA, COST_CODE, MOD_REASON
+      ) VALUES (
+        :comp_code, :comp_year, :dc_type, :bill_no, :b_type,
+        TO_DATE(:bill_date,'DD-MM-YYYY'), TO_DATE(:v_date,'DD-MM-YYYY'),
+        :code, :bk_code, :gr_no, :truck_no, :tpt, :form_val, :bill_amt,
+        :item_code, :lot, :status, :b_no, :sup_code, :qnty, :weight, :rate, :amount,
+        :god_code, :trn_no, TO_DATE(:sup_date,'DD-MM-YYYY'), :remarks, :user_name, SYSDATE,
+        :ch_no, :packing, :so_no, :marka, :cost_code, :mod_reason_val
+      )`;
+
+    for (let i = 0; i < linesIn.length; i++) {
+      const ln = linesIn[i];
+      const qnty = Number(ln.qnty) || 0;
+      const packing = Number(ln.packing) || 0;
+      const weight = Math.round((Number(ln.weight) || 0) * 1000) / 1000;
+      const rate = Math.round((Number(ln.rate) || 0) * 100) / 100;
+      const amount = Math.round((Number(ln.amount) || 0) * 100) / 100;
+      bill_amt += amount;
+      const sup_date_raw = String(ln.sup_date || bill_date).trim();
+      const binds_line = {
+        comp_code, comp_year: comp_year_val, dc_type, bill_no: String(bill_no_use),
+        b_type, bill_date, v_date, code, bk_code, gr_no, truck_no, tpt,
+        form_val, bill_amt: 0, // updated below on first line
+        item_code: String(ln.item_code || '').trim(),
+        lot: String(ln.lot || '').trim() || null,
+        status: String(ln.status || 'B').trim().toUpperCase().slice(0,1),
+        b_no: String(ln.b_no || '').trim() || null,
+        sup_code: String(ln.sup_code || '').trim() || null,
+        qnty, weight, rate, amount,
+        god_code: String(ln.god_code || '').trim() || null,
+        trn_no: trn_no++,
+        sup_date: sup_date_raw,
+        remarks, user_name, ch_no,
+        packing, so_no: String(ln.so_no || '').trim() || null,
+        marka: String(ln.marka || '').trim() || null,
+        cost_code: String(ln.cost_code || '').trim() || null,
+        mod_reason_val,
+      };
+      await conn.execute(insertSql, binds_line, { autoCommit: false });
+    }
+
+    // Update BILL_AMT on first line (header-level value)
+    bill_amt = Math.round(bill_amt * 100) / 100;
+    await conn.execute(
+      `UPDATE SALE SET BILL_AMT=:amt WHERE COMP_CODE=:cc AND TRIM(TO_CHAR(TYPE))=:tp AND TRIM(TO_CHAR(BILL_NO))=TRIM(TO_CHAR(:bn)) AND TRN_NO=1`,
+      { amt: bill_amt, cc: comp_code, tp: dc_type, bn: String(bill_no_use) },
+      { autoCommit: false }
+    );
+
+    await conn.commit();
+    res.json({ ok: true, mode, bill_no: bill_no_use, bill_amt, lines_saved: linesIn.length });
+  } catch (err) {
+    console.error('❌ dc-sale-save error:', err.message);
+    if (conn) { try { await conn.rollback(); } catch (_) {} }
+    res.status(500).json({ error: err.message });
+  } finally {
+    if (conn) { try { await conn.close(); } catch (_) {} }
+  }
+});
+
+/** GET /api/dc-sale-print?comp_code=&comp_uid=&dc_type=&bill_no= — data for printing a single challan */
+app.get('/api/dc-sale-print', async (req, res) => {
+  try {
+    const { comp_code, comp_uid, dc_type, bill_no } = req.query;
+    if (!comp_code || !comp_uid || !dc_type || bill_no == null) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, dc_type, bill_no required' });
+    }
+    const mtype = String(dc_type).trim().toUpperCase();
+    if (!isDcAllowedType(mtype)) return res.status(400).json({ error: 'dc_type must be DC or DR' });
+
+    const sql = `
+      SELECT
+        S.BILL_NO, S.B_TYPE, S.BILL_DATE, S.V_DATE, S.CODE, S.BK_CODE,
+        NVL(M.NAME,'') AS PARTY_NAME, NVL(M.CITY,'') AS PARTY_CITY, NVL(M.GST_NO,'') AS PARTY_GST,
+        NVL(B.NAME,'') AS BROKER_NAME,
+        S.GR_NO, S.TRUCK_NO, S.TPT, S.FORM, S.BILL_AMT, S.REMARKS, S.CH_NO,
+        S.TRN_NO, S.ITEM_CODE, NVL(I.ITEM_NAME,'') AS ITEM_NAME,
+        S.LOT, S.STATUS, S.QNTY, S.WEIGHT, S.RATE, S.AMOUNT, S.PACKING,
+        S.GOD_CODE, S.MARKA, S.SO_NO
+      FROM SALE S
+      LEFT JOIN MASTER M ON M.COMP_CODE = S.COMP_CODE AND M.CODE = S.CODE
+      LEFT JOIN MASTER B ON B.COMP_CODE = S.COMP_CODE AND B.CODE = S.BK_CODE
+      LEFT JOIN ITEMMAST I ON I.COMP_CODE = S.COMP_CODE AND I.ITEM_CODE = S.ITEM_CODE
+      WHERE S.COMP_CODE = :comp_code
+        AND TRIM(TO_CHAR(S.TYPE)) = :mtype
+        AND TRIM(TO_CHAR(S.BILL_NO)) = TRIM(TO_CHAR(:bill_no))
+      ORDER BY S.TRN_NO`;
+    const rows = await runQuery(sql, { comp_code, mtype, bill_no: String(bill_no).trim() }, comp_uid);
+    if (!rows || rows.length === 0) return res.status(404).json({ error: 'Challan not found' });
+    const h = rows[0];
+    const header = {
+      bill_no: h.BILL_NO ?? h.bill_no,
+      b_type: h.B_TYPE ?? h.b_type,
+      bill_date: h.BILL_DATE ?? h.bill_date,
+      v_date: h.V_DATE ?? h.v_date,
+      code: h.CODE ?? h.code,
+      party_name: h.PARTY_NAME ?? h.party_name,
+      party_city: h.PARTY_CITY ?? h.party_city,
+      party_gst: h.PARTY_GST ?? h.party_gst,
+      bk_code: h.BK_CODE ?? h.bk_code,
+      broker_name: h.BROKER_NAME ?? h.broker_name,
+      gr_no: h.GR_NO ?? h.gr_no,
+      truck_no: h.TRUCK_NO ?? h.truck_no,
+      tpt: h.TPT ?? h.tpt,
+      form: h.FORM ?? h.form,
+      bill_amt: h.BILL_AMT ?? h.bill_amt,
+      remarks: h.REMARKS ?? h.remarks,
+      ch_no: h.CH_NO ?? h.ch_no,
+      dc_type: mtype,
+    };
+    const lines = rows.map((r) => ({
+      trn_no: r.TRN_NO ?? r.trn_no,
+      item_code: r.ITEM_CODE ?? r.item_code,
+      item_name: r.ITEM_NAME ?? r.item_name,
+      lot: r.LOT ?? r.lot,
+      status: r.STATUS ?? r.status,
+      qnty: r.QNTY ?? r.qnty,
+      weight: r.WEIGHT ?? r.weight,
+      rate: r.RATE ?? r.rate,
+      amount: r.AMOUNT ?? r.amount,
+      packing: r.PACKING ?? r.packing,
+      god_code: r.GOD_CODE ?? r.god_code,
+      marka: r.MARKA ?? r.marka,
+      so_no: r.SO_NO ?? r.so_no,
+    }));
+    res.json({ header, lines });
+  } catch (err) {
+    console.error('❌ dc-sale-print error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================
+// End Dispatch Challan (SALE-based) routes
+// ============================================================
+
 resolveActiveDbConfig()
   .then((cfg) => {
     activeDbConfig = cfg;

@@ -1,0 +1,1903 @@
+PROCEDURE_COUNT 65
+
+===== validate (481 lines) =====
+PROCEDURE validate
+IF THISFORM.SAVEBTN='new' .OR. THISFORM.SAVEBTN='edit' .or. THISFORM.SAVEBTN='del'
+	thisform.SAVEDATA='Y'
+	IF  THISFORM.SAVEBTN='del'
+	 IF EMPTY(THISFORM.MOD_reason.Value) AND G_AUDIT_TRAIL='Y'
+	  MESSAGEBOX('!!! Enter Valid Reason To Delete !!!')
+	  THISFORM.SAVEDATA='N'
+	 ELSE
+      mtype=thisform.type.value
+	  mrdt=thisform.mrdt
+	  mrno=thisform.mrno
+	  THISFORM.AUdit_trail
+	  THISFORM.MYDEL('D')
+	 ENDI 
+	ENDI
+	IF THISFORM.SAVEBTN='new' .or. THISFORM.SAVEBTN='edit'
+*----------------------------- VALIDATION STARTS
+		IF THISFORM.SAVEBTN='new'
+		  mtype=thisform.type.value
+		  mrdt=thisform.r_date.Value
+		  mrno=thisform.r_no.value
+	   	  mvar='SELECT * from purchase where comp_code=?g_compcode and '+;
+				 'type=?mtype and r_date=?mrdt and r_no=?mrno'
+		  If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			 =Aerror(laArr)
+			 Messagebox(MVAR+' '+laArr(2))
+          Endif  	
+          SELECT * FROM X0 INTO CURSOR X1
+		  IF _tally<>0
+				MESSAGEBOX('!!! Purchase Already Exist !!!')
+				thisform.SAVEDATA='N'
+		  ELSE
+				thisform.SAVEDATA='Y'
+		  ENDI
+		ELSE
+			thisform.SAVEDATA='Y'
+		ENDI
+*
+		IF THISFORM.SAVEBTN='new'
+		 IF THISFORM.TYPE.Value='PU'
+		   MTYPE=RTRIM(THISFORM.TYPE.Value)
+		   MCODE=RTRIM(THISFORM.MCODE.Value)
+		   MBNO=RTRIM(THISFORM.BILL_NO.VALUE)
+		   MVAR='SELECT * from purchase where COMP_CODE=?G_COMPCODE AND TYPE=?MTYPE AND '+;
+		        'CODE=?MCODE AND BILL_NO=?MBNO'
+		   If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			 =Aerror(laArr)
+			 Messagebox(MVAR+' '+laArr(2))
+           Endif  	
+           SELECT * FROM X0 INTO CURSOR X1
+		   IF _tally<>0
+			MESSAGEBOX('!!! Purchase Bill Already Exist On Dt. '+TRANS(R_DATE,'@E')+' '+str(r_no,6)+ '!!!')
+			thisform.SAVEDATA='N'
+		   ELSE
+			thisform.SAVEDATA='Y'
+		   ENDIF
+		 ENDI 
+		ELSE
+			thisform.SAVEDATA='Y'
+		ENDI
+
+*
+		IF THISFORM.SAVEDATA='Y'
+			IF THISFORM.r_date.VALUE<G_SDATE .OR. THISFORM.r_date.VALUE>G_EDATE
+				MESSAGEBOX('!!! Invalid Date Range !!!')
+				thisform.SAVEDATA='N'
+			ELSE
+				thisform.SAVEDATA='Y'
+			ENDI
+		ENDI
+*
+  	    IF THISFORM.SAVEDATA='Y'
+		 IF G_SUPERVISOR<>'Y' AND !EMPTY(G_FDATE)
+		  IF THISFORM.R_DATE.Value<=G_FDATE
+		   MESSAGEBOX('Entries are freezed upto '+TRANSFORM(G_FDATE,'@E'))
+		   THISFORM.SAVEDATA='N'
+		  ENDI
+		 ENDI
+		ENDIF
+*		
+		IF THISFORM.SAVEDATA='Y'
+			IF THISFORM.MBAMT.VALUE=0
+				MESSAGEBOX('!!! Bill Amount Should Not Be Zero !!!')
+				thisform.SAVEDATA='N'
+			ELSE
+				thisform.SAVEDATA='Y'
+			ENDI
+		ENDI
+*
+        MVAR='SELECT CODE,NAME FROM  MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE'
+		IF THISFORM.SAVEDATA='Y'
+		    MCODE=RTRIM(THISFORM.MCODE.VALUE)
+			If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			 =Aerror(laArr)
+			 Messagebox(MVAR+' '+laArr(2))
+            Endif  	
+            SELECT * FROM X0 INTO CURSOR X1
+			IF _TALLY=0
+				MESSAGEBOX('!!! Invalid A/c Code !!!')
+				thisform.SAVEDATA='N'
+			ELSE
+				thisform.SAVEDATA='Y'
+			ENDI
+		ENDI
+*
+*
+        IF THISFORM.SAVEDATA='Y' 
+		 IF THISFORM.CGST_AMT.VALUE<>0
+            MCODE=RTRIM(THISFORM.CGST_CODE.Value)
+            If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+            ENDIF
+            SELECT * FROM X0 INTO CURSOR X1             		    
+			IF _TALLY=0
+ 			 MESSAGEBOX('!!! Invalid CGST Code !!!')
+			 thisform.SAVEDATA='N'
+			ELSE
+			 thisform.SAVEDATA='Y'
+			ENDI
+		 ENDI	
+		ENDI
+*
+		IF THISFORM.SAVEDATA='Y' 
+		 IF THISFORM.SGST_AMT.VALUE<>0
+            MCODE=RTRIM(THISFORM.SGST_CODE.Value)
+            If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+            ENDIF
+            SELECT * FROM X0 INTO CURSOR X1             		    
+			IF _TALLY=0
+ 			 MESSAGEBOX('!!! Invalid SGST Code !!!')
+			 thisform.SAVEDATA='N'
+			ELSE
+			 thisform.SAVEDATA='Y'
+			ENDI
+		 ENDI	
+		ENDI
+*
+		IF THISFORM.SAVEDATA='Y' 
+		 IF THISFORM.IGST_AMT.VALUE<>0
+            MCODE=RTRIM(THISFORM.IGST_CODE.Value)
+            If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+            ENDIF
+            SELECT * FROM X0 INTO CURSOR X1             		    
+			IF _TALLY=0
+ 			 MESSAGEBOX('!!! Invalid IGST Code !!!')
+			 thisform.SAVEDATA='N'
+			ELSE
+			 thisform.SAVEDATA='Y'
+			ENDI
+		 ENDI	
+		ENDIF
+
+		IF THISFORM.SAVEDATA='Y'
+			IF THISFORM.ADDEXP.VALUE<>0 
+             MCODE=RTRIM(THISFORM.ADD_CODE.Value)
+             If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+             ENDIF
+             SELECT * FROM X0 INTO CURSOR X1             		    
+			 IF _TALLY=0
+					MESSAGEBOX('!!! Invalid ADD EXP Code !!!')
+					thisform.SAVEDATA='N'
+			 ELSE
+					thisform.SAVEDATA='Y'
+			 ENDIF
+			ENDI 
+		ENDI
+*
+        IF THISFORM.SAVEDATA='Y'
+		 SELECT * FROM DCTMPGRD WHERE ITEM_CODE<>0 INTO CURSOR X1
+		 GO TOP
+		 SCAN
+		  ICODE=ITEM_CODE
+		  MVAR='SELECT item_CODE FROM ITEMMAST WHERE '+;
+		       'COMP_CODE=?G_COMPCODE AND ITEM_CODE=?ICODE'
+          If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+          ENDIF
+          SELECT * FROM X0 INTO CURSOR X1             		    
+  		  IF _TALLY=0
+		   MESSAGEBOX('!!! Invalid Item Code '+ICODE+'  !!!')
+		   thisform.SAVEDATA='N'
+		   EXIT
+		  ELSE
+		   thisform.SAVEDATA='Y'
+		  ENDI
+		  SELECT X1
+		 ENDSCAN  
+		ENDI
+*
+        IF THISFORM.SAVEDATA='Y'
+         IF THISFORM.SAVEBtn='edit' AND G_AUDIT_TRAIL='Y'
+          IF EMPTY(THISFORM.MOD_reason.Value)
+           MESSAGEBOX('!!! Enter Valid Reason for Modification !!!')
+           THISFORM.SAVEDATA='N'
+          ENDI
+         endi
+        ENDIF
+        IF THISFORM.SAVEDATA='Y'
+         SELECT DCTMPGRD
+         GO TOP
+         IF ITEM_CODE=0
+          MESSAGEBOX('!!! Invalid Input In Grid !!!')
+          THISFORM.SAVEDATA='N'
+         ENDI
+        ENDI
+	IF THISFORM.SAVEDATA='Y'
+	        MVVTP=''
+	        MVVDT=G_BLNKDT
+	        MVVNO=0
+	        MCTRN_NO=0
+	        MXCLEAR=''
+			IF THISFORM.SAVEBTN='edit'
+			 M_VR_TYPE=THISFORM.TYPE.Value
+			 M_VR_dATE=THISFORM.MRDT
+			 M_VR_NO=THISFORM.MRNO
+			 THISFORM.MYDEL('E')
+			ENDIF
+			IF THISFORM.DC_bill_no.Value=0
+			 IF THISFORM.TYPE.VALUE='DX'
+			  MDETAIL='DEBIT NOTE BILL DATE '+RTRIM(THISFORM.BILL_dATE.VALUE)+' '+RTRIM(THISFORM.BILL_NO.VALUE)+' '+RTRIM(THISFORM.REMARKS.Value)			
+			 ELSE
+			  MDETAIL='CREDIT NOTE BILL DATE '+RTRIM(THISFORM.REMARKS.Value)			
+			 ENDI 
+			ELSE
+			 MDETAIL='BILL NO.:'+LTRIM(STR(THISFORM.DC_BILL_no.VALUE,6))+' DT.:'+TRANS(THISFORM.BILL_Date.VALUE)+' '+RTRIM(THISFORM.BILL_NO.VALUE)+'  '+RTRIM(THISFORM.REMARKS.Value)
+			ENDI
+			M_comp_code=THISFORM.compcode.VALUE
+			M_r_date=THISFORM.r_date.VALUE
+			M_r_no=THISFORM.r_no.VALUE
+			M_TYPE=thisform.type.value
+			M_BILL_Date=THISFORM.BILL_Date.VALUE
+			M_DC_BILL_no=THISFORM.DC_BILL_no.VALUE
+			M_DC_B_TYPE=RTRIM(THISFORM.DC_B_TYPE.Value)
+			M_CODE=RTRIM(thisform.MCODE.value)
+			M_BILL_AMT=thisform.MBAMT.value
+			M_ADDEXP=THISFORM.ADDEXP.VALUE
+			M_BILL_AMT=THISFORM.MBAMT.VALUE
+			M_USER_NAME=G_USERNAME
+			M_ENT_DATE=DATE()
+			M_REMARKS=RTRIM(THISFORM.REMARKS.Value)
+			M_CGST_CODE=RTRIM(THISFORM.CGST_CODE.Value)
+			M_SGST_CODE=RTRIM(THISFORM.SGST_CODE.Value)
+			M_IGST_CODE=RTRIM(THISFORM.IGST_CODE.VALUE)
+			M_ADD_CODE=RTRIM(THISFORM.ADD_CODE.Value)
+			M_GSTR_YN=RTRIM(THISFORM.GSTR_yn.Value)
+			M_ENT_TIME=RTRIM(TIME())
+			M_MOD_REASON=RTRIM(THISFORM.MOD_Reason.Value)
+			M_S_P=RTRIM(THISFORM.S_P.Value)
+			ETIME=RTRIM(TIME())
+			M_BILL_NO=RTRIM(THISFORM.BILL_NO.Value)
+			*
+			M_IRN_NO=RTRIM(THISFORM.IRN_NO.Value)
+			M_ACK_NO=RTRIM(THISFORM.ACK_NO.Value)
+			M_SIGNED_QR_CODE=RTRIM(THISFORM.SIGNED_QR_CODE.Value)
+			*
+			M_TCS_OTHERS=RTRIM(THISFORM.TCS_others.Value)
+			*
+			SELECT TRN_NO,ITEM_CODE,PUR_CODE,QNTY,WEIGHT,;
+			AMT_CAL,RATE,AMOUNT,;
+			CGST_PER,SGST_PER,IGST_PER,CGST_AMT,SGST_AMT,IGST_AMT;
+		    FROM DCTMPGRD WHERE ITEM_CODE<>0 ORDER BY TRN_NO INTO CURSOR MYX1
+			STORE 0 TO TQ,TW
+			GO TOP
+			ICD=ITEM_CODE
+			XSNO=1
+			SCAN
+				SCATTER MEMVAR
+				MITEM=ITEM_CODE
+				TQ=TQ+QNTY
+				TW=TW+WEIGHT
+				IF XSNO>1
+					M_BILL_AMT=0
+					M_ADDEXP=0
+              	ENDIF
+              	TRFAMT=(M.AMOUNT)
+              	IF THISFORM.TCS_others.Value<>'T'
+				 IF THISFORM.TYPE.VALUE='DX'
+					CRAMT=0 &&TRFAMT
+					DRAMT=TRFAMT*-1
+				 ELSE
+					CRAMT=TRFAMT*-1
+					DRAMT=0
+				 ENDIF
+				ELSE
+				 IF THISFORM.TYPE.VALUE='DX'
+					CRAMT=TRFAMT
+					DRAMT=0
+				 ELSE
+					DRAMT=TRFAMT
+					CRAMT=0
+				 ENDIF
+				ENDIF
+				M.TAXABLE=M.AMOUNT
+				TRFAMT=M.TAXABLE
+				M_PUR_CODE=RTRIM(M.PUR_CODE)
+MVAR='INSERT INTO PURCHASE(COMP_CODE,COMP_YEAR,R_DATE,R_NO,TYPE,BILL_DATE,'+;
+     'DC_BILL_NO,DC_B_TYPE,CODE,BILL_AMT,ADDEXP,USER_NAME,ENT_DATE,REMARKS,'+;
+     'CGST_CODE,SGST_CODE,IGST_CODE,TAX_CODE,'+;
+     'TRN_NO,ITEM_CODE,QNTY,WEIGHT,'+;
+     'AMT_CAL,RATE,AMOUNT,PUR_CODE,CGST_PER,SGST_PER,'+;
+	 'IGST_PER,CGST_AMT,SGST_AMT,IGST_AMT,INPUT_YN,ENT_TIME,MOD_REASON,S_P,BILL_NO,IRN_NO,ACK_NO,SIGNED_QR_CODE,TCS_OTHERS) VALUES '+;
+     '(?G_COMPCODE,?G_COMPYEAR,?M_R_DATE,?M_R_NO,?M_TYPE,?M_BILL_DATE,'+;
+     '?M_DC_BILL_NO,?M_DC_B_TYPE,?M_CODE,?M_BILL_AMT,?M_ADDEXP,'+;
+     '?M_USER_NAME,?M_ENT_DATE,?M_REMARKS,'+;
+     '?M_CGST_CODE,?M_SGST_CODE,?M_IGST_CODE,?M_ADD_CODE,'+;
+     '?M.TRN_NO,?MITEM,?M.QNTY,?M.WEIGHT,'+;
+     '?M.AMT_CAL,?M.RATE,?M.AMOUNT,?M_PUR_CODE,?M.CGST_PER,'+;
+	 '?M.SGST_PER,?M.IGST_PER,?M.CGST_AMT,?M.SGST_AMT,?M.IGST_AMT,?M_GSTR_YN,?ETIME,?M_MOD_REASON,?M_S_P,?M_BILL_NO,'+;
+	 '?M_IRN_NO,?M_ACK_NO,?M_SIGNED_QR_CODE,?M_TCS_OTHERS)'
+                If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+			                  MDET=MVAR+'   '+laArr(2)
+ 			                  INSERT INTO TMP(DET) VALUES (MDET)
+ 			                  SELECT * FROM TMP
+ 			                  BROW
+                ENDIF
+	            *
+	            IF M.QNTY<>0 AND M.WEIGHT<>0 AND M.RATE=0
+	             M_TCS_PER=M.QNTY
+	             M_tCS_ON_AMT=M.WEIGHT
+	            ELSE
+	             M_TCS_PER=0
+	             M_TCS_ON_AMT=0 
+	            ENDI
+				*	
+				M_BILL_NO=LTRIM(STR(THISFORM.DC_bill_no.Value,6))
+				MVAR='INSERT into ledger(comp_code,COMP_YEAR,vr_type,vr_Date,'+;
+				     'vr_no,code,dr_amt,cr_amt,DETAIL,dc_code,TRN_NO,V_dATE,TCS_PER,TCS_ON_AMT,INV_NO,INV_DATE,USER_NAME,ENT_DATE,ENT_TIME) values '+;
+				     '(?G_COMPCODE,?G_COMPYEAR,?M_type,?M_r_date,?M_R_NO,'+;
+				     '?M_PUR_CODE,?DRAMT,?CRAMT,?MDETAIL,?M_CODE,?M.TRN_NO,?M_R_DATE,?M_TCS_PER,?M_TCS_ON_AMT,?M_BILL_NO,?M_BILL_DATE,?M_USER_NAME,?M_ENT_DATE,?M_ENT_TIME)'
+                If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+                ENDIF
+				     
+                *
+				SELECT MYX1
+				XSNO=XSNO+1
+			ENDSCAN
+			GO TOP
+			M_PCODE=RTRIM(PUR_CODE)
+*
+            M.TRN_NO=101
+			IF THISFORM.TYPE.VALUE='DX'
+				DRAMT=THISFORM.MBAMT.VALUE
+				CRAMT=0
+			ELSE
+				DRAMT=0
+				CRAMT=THISFORM.MBAMT.VALUE
+			ENDIF
+			*MDETAIL='B.No.:'+LTRIM(STR(THISFORM.DC_BILL_NO.Value,6))+' '+RTRIM(THISFORM.REMARKS.Value)
+			XDETAIL=MDETAIL
+			M_BILL_AMT=THISFORM.MBamt.VALUE
+			MVAR='INSERT into ledger(comp_code,COMP_YEAR,vr_type,vr_Date,vr_no,code,'+;
+			     'dr_amt,cr_amt,DETAIL,dc_code,BILL_DATE,BILL_NO,V_DATE,TRN_NO,USER_NAME,ENT_DATE,ENT_TIME) '+; 
+			     'values '+;
+				 '(?G_COMPCODE,?G_COMPYEAR,?M_type,?M_R_date,?M_R_NO,'+;
+				 '?M_CODE,?DRAMT,?CRAMT,?MDETAIL,?M_PCODE,?M_BILL_DATE,'+;
+				 '?M_R_NO,?M_R_DATE,?M.TRN_NO,?M_USER_NAME,?M_ENT_DATE,?M_ENT_TIME)'
+            If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+            ENDIF
+				 
+*
+			IF THISFORM.CGST_AMT.VALUE<>0
+			 M.TRN_NO=102
+			 IF THISFORM.TYPE.VALUE='DX'
+					CRAMT=THISFORM.CGST_AMT.VALUE
+					DRAMT=0
+			 ELSE
+					CRAMT=0
+					DRAMT=THISFORM.CGST_AMT.VALUE
+			 ENDI
+			 MVAR='INSERT into ledger(comp_code,COMP_YEAR,vr_type,vr_Date,vr_no,code,dr_amt,cr_amt,DETAIL,dc_code,TRN_NO,V_DATE,USER_NAME,ENT_DATE,ENT_TIME) VALUES '+;
+				  '(?G_COMPCODE,?G_COMPYEAR,?M_type,?M_R_DATE,?M_r_no,'+;
+				  '?M_CGST_CODE,?DRAMT,?CRAMT,?MDETAIL,?M_CODE,'+;
+				  '?M.TRN_NO,?M_R_DATE,?M_USER_NAME,?M_ENT_DATE,?M_ENT_TIME)'
+             If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+             ENDIF
+				  
+			ENDIF
+*
+			IF THISFORM.SGST_AMT.VALUE<>0
+			 M.TRN_NO=103
+				IF THISFORM.TYPE.VALUE='DX'
+					CRAMT=THISFORM.SGST_AMT.VALUE
+					DRAMT=0
+				ELSE
+					CRAMT=0
+					DRAMT=THISFORM.SGST_AMT.VALUE
+				ENDI
+			 MVAR='INSERT into ledger(comp_code,COMP_YEAR,vr_type,vr_Date,vr_no,code,dr_amt,cr_amt,DETAIL,dc_code,TRN_NO,V_DATE,USER_NAME,ENT_DATE,ENT_TIME) VALUES '+;
+				  '(?G_COMPCODE,?G_COMPYEAR,?M_type,?M_R_DATE,?M_r_no,'+;
+				  '?M_SGST_CODE,?DRAMT,?CRAMT,?MDETAIL,?M_CODE,'+;
+				  '?M.TRN_NO,?M_R_DATE,?M_USER_NAME,?M_ENT_DATE,?M_ENT_TIME)'
+             If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+             ENDIF
+			ENDIF
+*
+			IF THISFORM.IGST_AMT.VALUE<>0
+			    M.TRN_NO=104
+				IF THISFORM.TYPE.VALUE='DX'
+					CRAMT=THISFORM.IGST_AMT.VALUE
+					DRAMT=0
+				ELSE
+					CRAMT=0
+					DRAMT=THISFORM.IGST_AMT.VALUE
+				ENDI
+			 MVAR='INSERT into ledger(comp_code,COMP_YEAR,vr_type,vr_Date,vr_no,code,dr_amt,cr_amt,DETAIL,dc_code,TRN_NO,V_DATE,USER_NAME,ENT_DATE,ENT_TIME) VALUES '+;
+				  '(?G_COMPCODE,?G_COMPYEAR,?M_type,?M_R_DATE,?M_r_no,'+;
+				  '?M_IGST_CODE,?DRAMT,?CRAMT,?MDETAIL,?M_CODE,'+;
+				  '?M.TRN_NO,?M_R_DATE,?M_USER_NAME,?M_ENT_DATE,?M_ENT_TIME)'
+             If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+             ENDIF
+			ENDIF
+*			
+
+            IF THISFORM.ADDEXP.Value<>0
+			    M.TRN_NO=105
+				IF THISFORM.TYPE.VALUE='DX'
+					CRAMT=THISFORM.ADDEXP.VALUE
+					DRAMT=0
+				ELSE
+					CRAMT=0
+					DRAMT=THISFORM.ADDEXP.VALUE
+				ENDI
+			 MVAR='INSERT into ledger(comp_code,COMP_YEAR,vr_type,vr_Date,vr_no,code,dr_amt,cr_amt,DETAIL,dc_code,TRN_NO,V_DATE,USER_NAME,ENT_DATE,ENT_TIME) VALUES '+;
+				  '(?G_COMPCODE,?G_COMPYEAR,?M_type,?M_R_DATE,?M_r_no,'+;
+				  '?M_ADD_CODE,?DRAMT,?CRAMT,?MDETAIL,?M_CODE,'+;
+				  '?M.TRN_NO,?M_R_DATE,?M_USER_NAME,?M_ENT_DATE,?M_ENT_TIME)'
+             If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+             ENDIF
+            ENDIF
+*
+            
+		    IF THISFORM.TYPE.VALUE='DX'
+				DRAMT=THISFORM.MBAMT.VALUE
+				CRAMT=0
+			ELSE
+				DRAMT=0
+				CRAMT=THISFORM.MBAMT.VALUE
+			ENDIF
+			*
+		    MVAR='INSERT into bills(comp_code,COMP_YEAR,vr_type,vr_Date,'+;
+			      'vr_no,code,BILL_Date,BILL_no,B_TYPE,dr_amt,cr_amt,V_DATE,DETAIL,TRN_NO) values '+;
+			      '(?G_COMPCODE,?G_COMPYEAR,?M_type,?M_R_DATE,?M_r_no,'+;
+			      '?M_CODE,?M_BILL_Date,?M_DC_BILL_NO,?M_DC_B_TYPE,?DRAMT,?CRAMT,'+;
+			      '?M_R_DATE,?MDETAIL,1)'
+            If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+            ENDIF
+			*	
+			THISFORM.AUdit_trail
+			thisform.cmdnew.setfocus()
+		ENDI
+	ENDI
+ENDI
+IF thisform.SAVEDATA='N'
+	thisform.r_date.SETFOCUS()
+ENDI
+
+ENDPROC
+
+===== mainform (32 lines) =====
+PROCEDURE mainform
+THISFORM.SETBTN()
+thisform.helpbtn.enabled=.T.
+THISFORM.ENABLEDISABLE(.F.,' ')
+DO CASE
+CASE THISFORM.BTNKEY='new' 
+ THISFORM.ENABLEDISABLE(.T.,'X')
+ M_TYPE=RTRIM(THISFORM.TYPE.Value)
+ MVAR='SELECT MAX(R_NO) R_NO FROM PURCHASE WHERE COMP_CODE=?G_COMPCODE AND TYPE=?M_TYPE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ Endif 
+ M_R_NO=NVL(R_NO,0)
+ THISFORM.R_NO.Value=NVL(M_R_NO,0)+1
+ thisform.R_DATE.setfocus()
+ *
+CASE THISFORM.BTNKEY='edit' 
+ THISFORM.ENABLEDISABLE(.T.,'')
+ THISFORM.MRDT=THISFORM.R_DATE.VALUE
+ THISFORM.MRNO=THISFORM.R_NO.VALUE
+ THISFORM.OCOde=THISFORM.MCODE.VALUE
+ thisform.R_date.setfocus()
+CASE THISFORM.BTNKEY='del'
+ THISFORM.MRDT=THISFORM.R_DATE.VALUE
+ THISFORM.MRNO=THISFORM.R_NO.VALUE
+ THISFORM.ENABLEDISABLE(.F.,'')
+CASE THISFORM.BTNKEY=''
+ thisform.compcode.value=g_compcode
+ thisform.cmdnew.setfocus()
+endCASE
+ENDPROC
+
+===== sumvalue (14 lines) =====
+PROCEDURE sumvalue
+SELECT SUM(AMOUNT) AMOUNT,SUM(QNTY) QNTY,SUM(WEIGHT) WEIGHT,;
+SUM(CGST_AMT) CGST_AMT,SUM(SGST_AMT) SGST_aMT,;
+SUM(IGST_AMT) IGST_AMT FROM DCTMPGRD INTO CURSOR X1
+THISFORM.MAMT.VALUE=AMOUNT
+THISFORM.CGST_AMT.Value=CGST_AMT
+THISFORM.SGST_AMT.Value=SGST_AMT
+THISFORM.IGST_AMT.Value=IGST_AMT
+THISFORM.TQ.VALUE=QNTY
+THISFORM.TW.VALUE=WEIGHT
+THISFORM.MBAMT.VALUE=(THISFORM.MAMT.VALUE+THISFORM.CGST_AMT.VALUE+;
+THISFORM.SGST_AMT.Value+THISFORM.IGST_AMT.Value+;
+THISFORM.ADDEXP.VALUE)
+ENDPROC
+
+===== grdadditem (10 lines) =====
+PROCEDURE grdadditem
+SELECT GRDDBF
+*IF EOF()
+* APPEND BLANK
+* REPLACE SR_NO WITH RECNO()
+*ENDI 
+thisform.grId1.SetFocus()
+thisform.grid1.ActivateCell(thisform.grid1.ActiveRow+1, 1)
+
+ENDPROC
+
+===== f1_help (13 lines) =====
+PROCEDURE f1_help
+PARAMETERS tbname,fld1,fld2,FLD3,tagname,FILTVALUE,FILTFLD
+IF !EMPTY(FILTVALUE) AND !EMPTY(FILTFLD)
+ MVAR='SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE AND &FILTFLD=?FILTVALUE ORDER BY 1'
+ELSE
+ MVAR='SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE  ORDER BY 1'
+ENDI
+SQLEXEC(GNCONNHANDLE,MVAR,'X0')
+SELECT * FROM X0 INTO CURSOR F1HELP
+DO FORM F1_HELP WITH 'F1HELP'  TO G_XX
+
+
+ENDPROC
+
+===== fldselect (7 lines) =====
+PROCEDURE fldselect
+PARA MYVALUE
+DO CASE
+ CASE MYVALUE<>'BLNK'
+ CASE MYVALUE='BLNK'
+ENDCASE
+ENDPROC
+
+===== enabledisable (75 lines) =====
+PROCEDURE enabledisable
+PARA MYVALUE,MYVALUE1
+THISFORM.R_DATE.ENABLED=MYVALUE
+THISFORM.R_NO.ENABLED=MYVALUE
+THISFORM.BILL_DATE.ENABLED=MYVALUE
+THISFORM.DC_BILL_NO.ENABLED=MYVALUE
+THISFORM.DC_B_TYPE.Enabled=MYVALUE
+THISFORM.MCODE.ENABLED=MYVALUE
+THISFORM.cdhlp.ENABLED=MYVALUE
+THISFORM.GRID1.ENABLED=MYVALUE
+THISFORM.ITMHLP.ENABLED=MYVALUE
+THISFORM.ADDEXP.ENABLED=MYVALUE
+THISFORM.REMARKS.Enabled=MYVALUE
+THISFORM.ADD_CODE.Enabled=MYVALUE
+THISFORM.ADDHLP.Enabled=MYVALUE
+*
+THISFORM.SGSTHLP.Enabled=MYVALUE
+THISFORM.CGSThlp.Enabled=MYVALUE
+THISFORM.IGSThlp.Enabled=MYVALUE
+THISFORM.SGST_CODE.Enabled=MYVALUE
+THISFORM.IGST_CODE.Enabled=MYVALUE
+THISFORM.CGST_CODE.Enabled=MYVALUE
+thisform.GSTR_yn.Enabled=MYVALUE
+THISFORM.MOD_Reason.Enabled=MYVALUE
+THISFORM.GEXIT.Enabled=MYVALUE
+THISFORM.GDEL.Enabled=MYVALUE
+THISFORM.S_P.Enabled=MYVALUE
+thisform.tcs_others.Enabled=myvalue
+*
+myvalue=.f.
+IF MYVALUE1='X'
+ *thisform.r_date.value=date()
+ *THISFORM.R_NO.VALUE=0
+ thisform.compcode.value=g_compcode
+ thisform.helpbtn.enabled=.F.
+ thisform.bill_date.value=ctod("  /  /    ")
+ thisform.DC_bill_no.value=0
+ THISFORM.DC_B_TYPE.Value=''
+ thisform.mcode.value=''
+ thisform.mname.value=''
+ THISFORM.GST_NO.Value=''
+ thisform.mamt.value=0
+ thisform.mbamt.value=0
+ THISFORM.ADDEXP.VALUE=0
+ THISFORM.ESCKEY=''
+ THISFORM.F1KEY=''
+ THISFORM.TQ.VALUE=0
+ THISFORM.TW.VALUE=0
+ THISFORM.REMARKS.Value=''
+ *
+ THISFORM.CGST_CODE.Value=G_CGST_CODE
+ THISFORM.SGST_CODE.Value=G_SGST_CODE
+ THISFORM.IGST_CODE.Value=G_IGST_CODE
+ *
+ THISFORM.CGST_AMT.Value=0
+ THISFORM.SGST_AMT.Value=0
+ THISFORM.IGST_AMT.Value=0
+ *
+ THISFORM.ADD_CODE.Value=''
+ THISFORM.GSTr_yn.Value='Y'
+ THISFORM.MOD_Reason.Value=''
+ THISFORM.BILL_NO.Value=''
+ *
+ THISFORM.S_P.Value='P'
+ *
+ THISFORM.IRN_NO.Value=''
+ THISFORM.ACK_NO.Value=''
+ THISFORM.SIGNED_QR_CODE.Value=''
+ *
+ THISFORM.TCS_others.Value='O'
+ENDI
+IF MYVALUE1='Y'
+ENDI
+
+ENDPROC
+
+===== usertst (9 lines) =====
+PROCEDURE usertst
+PARA FORMTYPE
+DO USERTST WITH G_USERNO,THISFORM.FORMNAME,FORMTYPE
+IF G_USERPER<>'Y'
+ MESSAGEBOX('ACCESS DENIED',0,'USER MESSAGE')
+ THISFORM.RELEASE
+ENDI  
+
+ENDPROC
+
+===== mydel (44 lines) =====
+PROCEDURE mydel
+PARAMETERS MODTYPE
+M_MODTYPE=MODTYPE
+vtp=thisform.type.Value
+vdt=thisform.mrdt
+vno=thisform.mrno
+*
+**********************************************AUDTI TABLE LEDGER
+mvar='insert into hi_pur SELECT * from purchase where comp_code=?g_compcode and '+;
+     'type=?VTP and r_date=?Vdt and r_no=?Vno'
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+Endif  	  
+USER_NAME=G_USERNAME
+ENT_DATE=DATE()
+mvar='UPDATE hi_pur SET MOD_TYPE=?M_MODTYPE WHERE comp_code=?g_compcode and '+;
+     'type=?VTP and r_date=?Vdt and r_no=?Vno'
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+ENDIF	
+*
+mvar='Delete from ledger where comp_code=?g_compcode and vr_type=?vtp '+;
+     'and vr_Date=?vdt and vr_no=?vno' 
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+Endif         
+mvar='Delete from bills where comp_code=?g_compcode and vr_type=?vtp '+;
+	 'and vr_Date=?vdt and vr_no=?vno'
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+Endif  
+*       
+mvar='Delete from purchase where comp_code=?g_compcode and type=?vtp  and '+;
+	 'r_date=?vdt and r_no=?vno'
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+Endif         
+
+ENDPROC
+
+===== damical (6 lines) =====
+PROCEDURE damical
+SELECT SUM(DAMIAMT-TOT_COMM) TDAMI FROM PURCHASE WHERE CODE=THISFORM.MCODE.VALUE AND R_DATE<=THISFORM.R_dATE.VALUE AND ;
+R_DATE<>THISFORM.MRDT AND R_NO<>THISFORM.MRNO INTO CURSOR X1
+THISFORM.TOT_COMM.VALUE=NVL(TDAMI,0)+THISFORM.MDAMI.VALUE
+
+ENDPROC
+
+===== refqry (10 lines) =====
+PROCEDURE refqry
+MTYPE=THISFORM.TYPE.VALUE
+MVAR='SELECT R_DATE,R_NO FROM PURCHASE A WHERE A.COMP_CODE=?G_COMPCODE AND A.TYPE=?MTYPE;
+      GROUP BY R_dATE,R_NO ORDER BY 1,2'
+SQLEXEC(GNCONNHANDLE,MVAR,'X0')
+SELECT * FROM X0 INTO CURSOR FSEARCH
+GO TOP
+THISFORM.SEARCH()
+
+ENDPROC
+
+===== search (15 lines) =====
+PROCEDURE search
+thisform.R_DATE.value=R_DATE
+THISFORM.R_NO.VALUE=R_NO
+MRDT=R_DATE
+MRNO=R_NO
+MTYPE=THISFORM.TYPE.Value
+MVAR='select * from PURCHASE where COMP_CODE=?G_COMPCODE AND type=?MTYPE '+;
+     'and R_dATE=?MRDT AND R_no=?MRNO'
+SQLEXEC(GNCONNHANDLE,MVAR,'X0')
+SELECT * FROM X0 INTO CURSOR X1     
+THISFORM.GETVAL
+SELECT FSEARCH
+
+
+ENDPROC
+
+===== getval (81 lines) =====
+PROCEDURE getval
+THISFORM.BILL_DATE.VALUE=CAST(NVL(BILL_DATE,G_BLNKDT) AS DATE)
+THISFORM.DC_BILL_NO.VALUE=NVL(DC_BILL_NO,0)
+THISFORM.DC_B_TYPE.Value=NVL(DC_B_TYPE,'')
+Thisform.mcode.value=NVL(CODE,0)
+thisform.mbamt.value=NVL(BILL_AMT,0)
+THISFORM.ADDEXP.VALUE=NVL(ADDEXP,0)
+THISFORM.MBAMT.VALUE=NVL(BILL_AMT,0)
+THISFORM.REMARKS.Value=NVL(REMARKS,'')
+THISFORM.ADD_CODE.Value=NVL(TAX_CODE,'')
+THISFORM.CGST_CODE.Value=NVL(CGST_CODE,'')
+THISFORM.SGST_CODE.Value=NVL(SGST_CODE,'')
+THISFORM.IGST_CODE.Value=NVL(IGST_CODE,'')
+THISFORM.GStr_yn.Value=NVL(INPUT_YN,'Y')
+THISFORM.MOD_reason.Value=NVL(MOD_REASON,'')
+thisform.S_P.Value=NVL(S_P,'')
+THISFORM.BILL_NO.Value=NVL(BILL_NO,'')
+THISFORM.TCS_others.Value=NVL(TCS_OTHERS,'O')
+*
+THISFORM.IRN_NO.Value=NVL(IRN_NO,'')
+THISFORM.ACK_NO.VALUE=NVL(ACK_NO,'')
+THISFORM.SIGNED_QR_CODE.Value=NVL(SIGNED_QR_CODE,'')
+*
+MCODE=RTRIM(THISFORM.MCODE.VALUE)
+mvar='SELECT NAME,L_C,gst_no FROM MASTER WHERE comp_code=?g_compcode and CODE=?MCODE'
+If SQLExec(GNCONNHANDLE,Mvar,"X0") <=0
+ 					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+Endif     
+SELECT * FROM X0 INTO CURSOR X1
+THISFORM.MNAME.VALUE=NVL(NAME,'')
+THISFORM.L_C.Value=NVL(L_C,'L')
+THISFORM.GST_NO.Value=NVL(GST_NO,'')
+*
+thisform.grid1.init()
+SELECT DCTMPGRD
+M_TYPE=RTRIM(THISFORM.TYPE.VALUE)
+M_R_DATE=THISFORM.R_date.Value
+M_R_NO=THISFORM.R_NO.VALUE
+MVAR='SELECT A.TRN_NO,A.ITEM_CODE,B.ITEM_NAME,A.QNTY,'+;
+     'A.WEIGHT,A.AMT_CAL,A.RATE,A.AMOUNT,'+;
+     'A.CGST_PER,A.SGST_PER,A.IGST_PER,A.CGST_AMT,A.SGST_AMT,A.IGST_AMT,'+;
+     'A.PUR_CODE,C.NAME FROM PURCHASE A,ITEMMAST B,MASTER C '+;
+     'WHERE A.COMP_CODE=?G_COMPCODE AND a.type=?M_TYPE '+;
+     'and A.R_DATE=?M_R_DATE AND A.R_NO=?M_R_NO AND '+;
+     '(A.COMP_CODE=B.COMP_CODE AND A.ITEM_CODE=B.ITEM_CODE) AND '+;
+     '(A.COMP_CODE=C.COMP_CODE AND A.PUR_CODE=C.CODE) '+;
+     'ORDER BY A.TRN_NO'
+If SQLExec(GNCONNHANDLE,Mvar,"X0") <=0
+					=Aerror(laArr)
+					Messagebox(MVAR+' '+laArr(2))
+Endif      
+SELECT * FROM X0 ORDER BY TRN_NO INTO CURSOR MXY1
+GO TOP
+SCAN  
+ SCATTER MEMVAR
+ M.TRN_NO=NVL(M.TRN_NO,0)
+ M.ITEM_CODE=NVL(M.ITEM_CODE,'')
+ M.ITEM_NAME=NVL(M.ITEM_NAME,'')
+ M.QNTY=NVL(M.QNTY,0)
+ M.WEIGHT=NVL(M.WEIGHT,0)
+ M.AMT_CAL=NVL(M.AMT_CAL,'W')
+ M.RATE=NVL(M.RATE,0)
+ M.AMOUNT=NVL(M.AMOUNT,0)
+ M.CGST_PER=NVL(M.CGST_PER,0)
+ M.SGST_PER=NVL(M.SGST_PER,0)
+ M.IGST_PER=NVL(M.IGST_PER,0)
+ M.CGST_AMT=NVL(M.CGST_AMT,0)
+ M.SGST_AMT=NVL(M.SGST_AMT,0)
+ M.IGST_AMT=NVL(M.IGST_AMT,0)
+ M.PUR_CODE=NVL(M.PUR_CODE,'')
+ M.P_NAME=NVL(M.NAME,'')
+ INSERT INTO DCTMPGRD FROM MEMVAR
+ENDSCAN
+SELECT DCTMPGRD
+GO TOP 
+THISFORM.GRID1.REFRESH()
+doevents
+THISFORM.SUMVALUE()
+ 
+ENDPROC
+
+===== f1_help_pan (16 lines) =====
+PROCEDURE f1_help_pan
+PARAMETERS tbname,fld1,fld2,FLD3,FLD4,FLD5,FILTVALUE,FILTFLD
+IF !EMPTY(FILTVALUE) AND !EMPTY(FILTFLD)
+ MVAR="SELECT &FLD1,&FLD2,&FLD3,&FLD4,&FLD5 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE AND &FILTFLD=?FILTVALUE ORDER BY 1"
+ELSE
+ MVAR="SELECT &FLD1,&FLD2,&FLD3,&FLD4,&FLD5 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE ORDER BY 1"
+ENDI
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT NVL(NAME,SPACE(40)) NAME,NVL(CITY,SPACE(20)) CITY,;
+NVL(CODE,SPACE(6)) CODE,NVL(PAN,SPACE(10)) PAN,NVL(GST_NO,SPACE(15)) GST_NO;
+FROM X0 INTO CURSOR F1HELP
+DO FORM F1_HELP_PAN WITH 'F1HELP'  TO G_XX
+ENDPROC
+
+===== audit_trail (52 lines) =====
+PROCEDURE audit_trail
+DO CASE
+ CASE THISFORM.SAVEBtn='new'
+  m_mod_type='N'
+  vtp=RTRIM(thisform.type.Value)
+  vdt=THISFORM.R_date.VALUE
+  vno=THISFORM.R_NO.VALUE
+ CASE THISFORM.SAVEBtn='edit' 
+  M_MOD_TYPE='E'
+  vtp=RTRIM(thisform.type.Value)
+  vdt=thisform.mrdt
+  vno=thisform.mrno
+ CASE thisform.savebtn='del'
+  M_MOD_TYPE='D'
+  vtp=RTRIM(thisform.type.Value)
+  vdt=thisform.mrdt
+  vno=thisform.mrno
+endcase 
+*
+**********************************************AUDTI TABLE LEDGER
+EDATE=DATE()
+ETIME=RTRIM(TIME())
+M_MOD_REASON=RTRIM(THISFORM.MOD_reason.Value)
+*
+MVAR='SELECT MAX(MOD_DEL_NO) MOD_DEL_NO FROM AUDIT_LEDGER where comp_code=?g_compcode and vr_type=?vtp '+;
+     'and vr_Date=?vdt and vr_no=?vno'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF	 
+SELECT NVL(MOD_DEL_NO,0)+1 MOD_DEL_NO FROM X0 INTO CURSOR X1
+*
+M_MOD_DEL_NO=MOD_DEL_NO
+*	 
+MVAR='INSERT INTO AUDIT_LEDGER SELECT * FROM ledger where comp_code=?g_compcode and vr_type=?vtp '+;
+     'and vr_Date=?vdt and vr_no=?vno'
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF	 
+*
+
+MVAR='UPDATE AUDIT_LEDGER SET MOD_DEL_USER_NAME=?G_USERNAME,MOD_DEL_ENT_DATE=?EDATE,MOD_DEL_NO=?M_MOD_DEL_NO,MOD_DEL_TYPE=?M_MOD_TYPE,'+;
+     'MOD_DEL_ENT_TIME=?ETIME,MOD_DEL_REASON=?M_MOD_REASON WHERE comp_code=?g_compcode and vr_type=?vtp '+;
+     'and vr_Date=?vdt and vr_no=?vno AND NVL(MOD_DEL_NO,0)=0'
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF	 
+***********************************************************************************
+
+ENDPROC
+
+===== Load (5 lines) =====
+PROCEDURE Load
+
+
+
+ENDPROC
+
+===== Init (36 lines) =====
+PROCEDURE Init
+PARA GFORMTYPE,GVRDATE,GVRNO
+THISFORM.MRDT=CTOD("  /  /   ")
+THISFORM.MRNO=0
+THISFORM.ESCKEY=''
+THISFORM.F1KEY=''
+THISFORM.TYPE.VALUE=GFORMTYPE
+THISFORM.NATURE='COMMISSION'
+DO CASE
+CASE THISFORM.TYPE.VALUE='DX'
+ THISFORM.label23.CAPTION='DEBIT NOTE '
+ THISFORM.FORMNAME='PURCHASE'
+CASE THISFORM.TYPE.Value='CX'
+ THISFORM.label23.CAPTION='CREDIT NOTE'
+ THISFORM.FORMNAME='PURCHASE'
+ENDCASE 
+MYKEY=.T.
+THISFORM.BTNKEY=''
+THISFORM.SAVEBTN=''
+THISFORM.HELPKEY=' '
+THISFORM.TYPE.VALUE=GFORMTYPE
+thisform.compcode.value=g_compcode
+THISFORM.ENABLEDISABLE(.F.,' ')
+THISFORM.SETBTN()
+THISFORM.BACKKEY=' '
+IF !EMPTY(GVRDATE) AND !EMPTY(GVRNO)
+ THISFORM.BACKKEY='Y'
+ THISFORM.R_DATE.VALUE=GVRDATE
+ THISFORM.R_NO.VALUE=GVRNO
+ THISFORM.HELPBTN.CLICK
+ELSE
+ *THISFORM.REFQRY() 
+ENDI
+
+
+ENDPROC
+
+===== KeyPress (28 lines) =====
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+if nkeycode=27
+ GVALUE=THISFORM.GRID1.ACTIVEROW
+ IF GVALUE<>0
+  THISFORM.SUMVALUE
+  thisform.ADDEXP.setfocus
+ ELSE
+  THISFORM.RELEASE 
+ ENDI 
+ENDI 
+IF NKEYCODE=28 
+ GVALUE=THISFORM.GRID1.ACTIVEROW
+ IF GVALUE<>0
+  IF THISFORM.GRID1.RELATIVECOLUMN = 2
+   THISFORM.ITMHLP.CLICK
+  ENDI 
+  IF THISFORM.GRID1.RELATIVECOLUMN = 4
+   THISFORM.PURHLP.CLICK
+  ENDI 
+  
+  IF THISFORM.GRID1.RELATIVECOLUMN = 8
+   THISFORM.CALBTN.CLICK
+  ENDI 
+ ENDI 
+ENDI
+
+ENDPROC
+
+===== LostFocus (9 lines) =====
+PROCEDURE LostFocus
+SELECT DCTMPGRD
+IF EOF()
+ INSERT INTO DCTMPGRD (TRN_NO) VALUES (1)
+ENDIF
+GO TOP
+THISFORM.GRID1.Refresh
+THISFORM.GRID1.COLUMN2.SETFOCUS 
+ENDPROC
+
+===== LostFocus (28 lines) =====
+PROCEDURE LostFocus
+*IF THISFORM.SAVEBTN='edit'
+* IF THISFORM.R_DATE.VALUE<>THISFORM.MRDT
+*  MTYPE=THISFORM.TYPE.VALUE
+*  MRDT=THISFORM.R_DATE.VALUE
+*  MVAR='SELECT MAX(R_NO) M_R_NO FROM PURCHASE WHERE COMP_CODE=?G_COMPCODE AND  '+;
+       'TYPE=?MTYPE AND R_DATE=?MRDT'
+*  If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+*			      =Aerror(laArr)
+*			      Messagebox(MVAR+' '+laArr(2))
+*  Endif  	
+*  SELECT * FROM X0 INTO CURSOR X1
+*  THISFORM.R_NO.VALUE=NVL(M_R_NO,0)+1
+* ENDI
+*ELSE
+* MTYPE=THISFORM.TYPE.VALUE
+* MRDT=THISFORM.R_DATE.VALUE
+* MVAR='SELECT MAX(R_NO) M_R_NO FROM PURCHASE WHERE COMP_CODE=?G_COMPCODE AND '+;
+       'TYPE=?MTYPE AND R_DATE=?MRDT'
+* If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+*			      =Aerror(laArr)
+*			      Messagebox(MVAR+' '+laArr(2))
+* Endif  	
+* SELECT * FROM X0 INTO CURSOR X1
+* THISFORM.R_NO.VALUE=NVL(M_R_NO,0)+1
+*ENDI 
+
+ENDPROC
+
+===== GotFocus (5 lines) =====
+PROCEDURE GotFocus
+IF EMPTY(THISFORM.R_dATE.Value)
+ THISFORM.R_dATE.Value=DATE()
+ENDI
+ENDPROC
+
+===== Click (47 lines) =====
+PROCEDURE Click
+IF THISFORM.BACKKEY<>'Y'
+ XTYPE=RTRIM(THISFORM.TYPE.VALUE)
+ MVAR='SELECT A.R_DATE,A.R_NO,A.BILL_DATE,A.BILL_NO,B.name,SUM(NVL(A.BILL_AMT,0)) BILL_AMT '+;
+      'FROM PURCHASE A,'+;
+      'MASTER B where A.COMP_CODE=?G_COMPCODE AND A.type=?Xtype AND '+;
+      'A.COMP_CODE=B.COMP_CODE AND A.CODE=B.CODE GROUP BY '+;
+      'A.R_dATE,A.R_NO,A.BILL_DATE,A.BILL_NO,B.NAME ORDER BY A.R_DATE,A.R_NO'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ Endif  
+ SELECT CAST(R_dATE AS DATE) R_DATE,R_NO,CAST(BILL_dATE AS DATE) BILL_dATE,;
+ NVL(BILL_NO,'') BILL_NO,NAME,;
+ CAST(NVL(BILL_AMT,0) AS NUMERIC(13,2)) BILL_AMT;
+ FROM X0 INTO CURSOR QUERY
+ LABELWIDTH='R.DATE              R.NO.                 BILL DATE       BILL NO             NAME                                                        NET AMOUNT              '                                       
+ G_EDITHELP='Y'
+ DO FORM NEDITHLP WITH 'query','100,100,100,100,300,100',6,1000,LABELWIDTH TO G_XX
+ IF G_XX 
+  thisform.r_date.value=CAST(r_date AS DATE)
+  thisform.r_no.value=r_no
+ ELSE
+  THISFORM.R_dATE.VALUE=G_BLNKDT
+  THISFORM.R_NO.VALUE=0 
+ ENDI
+ENDI
+THISFORM.BACKKEY=''
+XTYPE=THISFORM.TYPE.Value
+MRDT=THISFORM.R_DATE.Value
+MRNO=THISFORM.R_NO.VALUE
+MVAR='select * from purchase where COMP_CODE=?G_COMPCODE AND type=?Xtype and '+;
+     'r_date=?MRDT and r_no=?MRNO'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+Endif  	
+SELECT * FROM X0 INTO CURSOR X1                  
+IF _TALLY<>0 
+ THISFORM.GETVAL
+ THISFORM.ENABLEDISABLE(.F.,'')
+ thisform.cmdnew.enabled=.F.
+ thisform.cmdedit.enabled=.T.
+ thisform.cmddel.enabled=.T.
+ THISFORM.cmdedit.setfocus()
+ENDI
+ENDPROC
+
+===== LostFocus (23 lines) =====
+PROCEDURE LostFocus
+IF THISFORM.BTNKEY='new' and !empty(thisform.r_Date.value) and thisform.r_no.value<>0
+ MTYPE=THISFORM.TYPE.VALUE
+ MRDT=THISFORM.R_DATE.Value
+ MRNO=THISFORM.R_NO.VALUE
+ MVAR='SELECT * FROM PURCHASE WHERE COMP_CODE=?G_COMPCODE AND TYPE=?MTYPE AND ;
+ R_DATE=?MRDT AND R_NO=?MRNO'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ Endif  
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY<>0
+  thisform.backkey='Y'
+  thisform.r_date.value=CAST(r_date AS DATE)
+  thisform.r_no.value=NVL(r_no,0)
+  thisform.helpbtn.click
+ ENDI
+ THISFORM.MRDT=THISFORM.R_DATE.VALUE
+ THISFORM.MRNO=THISFORM.R_NO.VALUE
+ENDI
+
+ENDPROC
+
+===== LostFocus (8 lines) =====
+PROCEDURE LostFocus
+IF THISFORM.TCS_others.Value='T' OR THISFORM.TCS_others.Value='O'
+ELSE
+ MESSAGEBOX('!! Valid Input are T/O Only !!')
+ THISFORM.TCS_others.Value=''
+ THISFORM.TCS_others.SetFocus
+ENDI 
+ENDPROC
+
+===== KeyPress (7 lines) =====
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+ if NKEYCODE=28     && F1 HELP
+  THISFORM.HELPKEY='Y'
+  THISFORM.cdHLP.CLICK()
+ endi
+ENDPROC
+
+===== GotFocus (4 lines) =====
+PROCEDURE GotFocus
+GMCODE=0
+G_DEFSCH=0
+ENDPROC
+
+===== Click (16 lines) =====
+PROCEDURE Click
+MVAR='SELECT GST_NO FROM GST_PROFILE WHERE COMP_CODE=?G_COMPCODE'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT NVL(GST_NO,'') GST_NO FROM X0 INTO CURSOR X1
+IF EMPTY(GST_NO)
+ MESSAGEBOX('!!! Direct E.WAY. Not Activated !!!')
+ELSE
+ DO FORM SALE_EINV_PRINT WITH THISFORM.TYPE.VALUE,thisform.R_date.Value,thisform.R_date.Value,;
+ thisform.R_no.Value,thisform.R_no.Value,''
+ENDI
+
+
+ENDPROC
+
+===== KeyPress (5 lines) =====
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+
+
+ENDPROC
+
+===== DeleteColumn (4 lines) =====
+PROCEDURE DeleteColumn
+LPARAMETERS nIndex
+
+ENDPROC
+
+===== Init (60 lines) =====
+PROCEDURE Init
+CREATE CURSOR DCTMPGRD ;
+(TRN_NO N(3),ITEM_CODE N(4),ITEM_NAME C(20),PUR_CODE C(6),P_NAME C(30),QNTY N(10,3),;
+WEIGHT N(13,3),AMT_CAL C(1),RATE N(10,4),AMOUNT N(13,2),;
+CGST_PER N(5,2),SGST_PER N(5,2),IGST_PER N(5,2),CGST_AMT N(10,2),;
+SGST_AMT N(10,2),IGST_AMT N(10,2),TST C(1))
+THISFORM.GRID1.RECORDSOURCE='DCTMPGRD' 
+THISFORM.GRID1.COLUMNCOUNT=17
+THISFORM.GRID1.COLUMN1.WIDTH=33
+THISFORM.GRID1.COLUMN2.WIDTH=45
+THISFORM.GRID1.COLUMN3.WIDTH=93
+THISFORM.GRID1.COLUMN4.WIDTH=50
+THISFORM.GRID1.COLUMN5.WIDTH=100
+THISFORM.GRID1.COLUMN6.WIDTH=65
+THISFORM.GRID1.COLUMN7.WIDTH=70
+THISFORM.GRID1.COLUMN8.WIDTH=30
+THISFORM.GRID1.COLUMN9.WIDTH=70
+THISFORM.GRID1.COLUMN10.WIDTH=75
+THISFORM.GRID1.COLUMN11.WIDTH=40
+THISFORM.GRID1.COLUMN12.WIDTH=40
+THISFORM.GRID1.COLUMN13.WIDTH=40
+THISFORM.GRID1.COLUMN14.WIDTH=70
+THISFORM.GRID1.COLUMN15.WIDTH=70
+THISFORM.GRID1.COLUMN16.WIDTH=70
+THISFORM.GRID1.COLUMN17.WIDTH=1
+*
+THISFORM.GRID1.READONLY=.F.
+THISFORM.GRID1.COLUMN14.READONLY=.T.
+THISFORM.GRID1.COLUMN15.READONLY=.T.
+THISFORM.GRID1.COLUMN16.READONLY=.T.
+*
+thisform.grid1.column1.enabled=.f.
+thisform.grid1.column3.enabled=.f.
+THISFORM.GRID1.COLUMN1.HEADER1.CAPTION='S.No.'
+THISFORM.GRID1.COLUMN2.HEADER1.CAPTION='ItemCd'
+THISFORM.GRID1.COLUMN3.HEADER1.CAPTION='Item Name'
+THISFORM.GRID1.COLUMN4.HEADER1.CAPTION='Cr.Code'
+THISFORM.GRID1.COLUMN5.HEADER1.CAPTION='Name'
+THISFORM.GRID1.COLUMN6.HEADER1.CAPTION='Qty./Tcs%'
+THISFORM.GRID1.COLUMN7.HEADER1.CAPTION='Wgt./TOAmt'
+THISFORM.GRID1.COLUMN8.HEADER1.CAPTION='Cal'
+THISFORM.GRID1.COLUMN9.HEADER1.CAPTION='Rate'
+THISFORM.GRID1.COLUMN10.HEADER1.CAPTION='Amount'
+
+THISFORM.GRID1.COLUMN11.HEADER1.CAPTION='Cgst%'
+THISFORM.GRID1.COLUMN12.HEADER1.CAPTION='Sgst%'
+THISFORM.GRID1.COLUMN13.HEADER1.CAPTION='Igst%'
+THISFORM.GRID1.COLUMN14.HEADER1.CAPTION='CgstAmt'
+THISFORM.GRID1.COLUMN15.HEADER1.CAPTION='SgstAmt'
+THISFORM.GRID1.COLUMN16.HEADER1.CAPTION='IgstAmt'
+*
+THISFORM.GRID1.HEADERHEIGHT=20
+thisform.grid1.column5.enabled=.f.
+*
+THISFORM.GRID1.COLUMN2.TEXT1.FORMAT='!'
+*
+thisform.grid1.refresh
+
+
+ENDPROC
+
+===== Refresh (4 lines) =====
+PROCEDURE Refresh
+
+
+ENDPROC
+
+===== ReadMethod (5 lines) =====
+PROCEDURE ReadMethod
+LPARAMETERS cMethod
+
+
+ENDPROC
+
+===== Move (4 lines) =====
+PROCEDURE Move
+LPARAMETERS nLeft, nTop, nWidth, nHeight
+
+ENDPROC
+
+===== ResetToDefault (5 lines) =====
+PROCEDURE ResetToDefault
+
+
+
+ENDPROC
+
+===== AfterRowColChange (136 lines) =====
+PROCEDURE AfterRowColChange
+LPARAMETERS nColIndex
+IF THISFORM.L_C.Value='L' OR THISFORM.L_C.Value='C' OR THISFORM.L_C.Value='I'
+ELSE
+ THISFORM.MCODE.SetFocus
+ENDI 
+*
+IF NCOLINDEX>2 AND NCOLINDEX<4
+ SELECT DCTMPGRD
+ ICODE=ITEM_CODE
+ MVAR='SELECT ITEM_NAME,P_CODE,AMT_CAL,TAX_PER '+;
+      'FROM ITEMMAST WHERE COMP_CODE=?G_COMPCODE AND ITEM_CODE=?ICODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ Endif  
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY=0
+  MESSAGEBOX('!!! Invalid Item Code !!!!')
+  SELECT DCTMPGRD
+  REPL ITEM_CODE WITH 0
+  REPL ITEM_NAME WITH ''
+  THISFORM.GRID1.COLUMN2.SETFOCUS
+ ELSE
+  INAME=NVL(ITEM_NAME,'')
+  PCODE=NVL(P_CODE,'')
+  MCAL=NVL(AMT_CAL,'W')
+  TAXPER=NVL(TAX_PER,0)
+  SELECT DCTMPGRD
+  REPL ITEM_NAME WITH INAME,AMT_CAL WITH MCAL,PUR_CODE WITH PCODE
+  *
+  IF THISFORM.L_C.Value='L'
+   TAXPER=ROUND(TAXPER/2,2)
+   REPLACE SGST_PER WITH TAXPER,CGST_PER WITH TAXPER,IGST_PER WITH 0,IGST_AMT WITH 0
+  ELSE
+   REPLACE SGST_PER WITH 0,CGST_PER WITH 0,IGST_PER WITH TAXPER
+   REPLACE SGST_AMT WITH 0,CGST_AMT WITH 0
+  ENDI 
+  THISFORM.GRID1.COLUMN4.SETFOCUS
+ ENDI 
+ENDIF
+IF NCOLINDEX>4 AND NCOLINDEX<6
+ SELECT DCTMPGRD
+ ICODE=RTRIM(PUR_CODE)
+ MVAR='SELECT NAME '+;
+      'FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?ICODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ Endif  
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY=0
+  MESSAGEBOX('Invalid Credit code')
+  THISFORM.GRID1.COLUMN4.SETFOCUS
+ ELSE
+  PNAME=NVL(NAME,'')
+  SELECT DCTMPGRD
+  REPLACE P_NAME WITH PNAME
+  THISFORM.GRID1.Refresh 
+  THISFORM.GRID1.COLUMN6.SETFOCUS
+ ENDI
+ENDI
+if ncolindex>9 and ncolindex<11
+ select DCTMPGRD
+ IF RATE<>0 
+  if AMT_cal='W'
+   repl amount with round(weight*rate,2)
+  ELSE
+   repl amount with round(qnty*rate,2) 
+  endi 
+ ELSE
+  IF QNTY<>0 AND WEIGHT<>0 
+   M_AMT=ROUND(WEIGHT*QNTY/100,2)
+   M_1=INT(M_AMT)
+   M_2=M_AMT-M_1
+   IF M_2<>0
+    M_AMT=M_1+1
+   ENDIF
+   REPLACE AMOUNT WITH M_AMT
+  ENDI
+ ENDI 
+ THISFORM.GRID1.REFRESH
+ENDIF
+*
+IF NCOLINDEX>11 AND NCOLINDEX<13
+ IF THISFORM.L_C.Value='L'
+  SELECT DCTMPGRD
+  TAXAMT=ROUND((AMOUNT)*CGST_PER/100,2)
+  REPLACE CGST_AMT WITH TAXAMT,SGST_AMT WITH TAXAMT,SGST_PER WITH CGST_PER
+ ENDI 
+ THISFORM.GRID1.Refresh
+ENDI 
+*
+IF NCOLINDEX>12 AND NCOLINDEX<14
+ IF THISFORM.L_C.Value='L'
+  SELECT DCTMPGRD
+  TAXAMT=ROUND((AMOUNT)*SGST_PER/100,2)
+  REPLACE CGST_AMT WITH TAXAMT,SGST_AMT WITH TAXAMT,CGST_PER WITH SGST_PER
+ ENDI 
+ THISFORM.GRID1.Refresh
+ENDI 
+IF NCOLINDEX>13 AND NCOLINDEX<15
+ IF THISFORM.L_C.Value='C'
+  REPLACE CGST_PER WITH 0,SGST_PER WITH 0,CGST_AMT WITH 0,SGST_AMT WITH 0
+  TAXAMT=ROUND((AMOUNT)*IGST_PER/100,2)
+  REPLACE IGST_AMT WITH TAXAMT
+ ENDI 
+ THISFORM.GRID1.Refresh
+ENDI
+if ncolindex>16
+ SELECT DCTMPGRD
+ THISFORM.GRID1.REFRESH 
+ SELECT DCTMPGRD
+ THISFORM.SUMVALUE
+ SELECT DCTMPGRD
+ mrec=reccount()
+ otrnno=trn_no
+ if trn_no=mrec
+  insert into DCTMPGRD (trn_no) values (mrec+1)
+ endi
+ thisform.grid1.refresh
+ if otrnno<mrec
+  select DCTMPGRD
+  if .not. eof()
+   skip
+  endi
+  thisform.grid1.refresh
+  THISFORM.GRID1.COLUMN2.SETFOCUS
+ else   
+  thisform.grid1.ActivateCell(trn_no,1)
+  thisform.grid1.column1.setfocus
+  THISFORM.GRID1.COLUMN2.SETFOCUS
+ endi 
+endi 
+
+ENDPROC
+
+===== BeforeRowColChange (5 lines) =====
+PROCEDURE BeforeRowColChange
+LPARAMETERS nColIndex
+
+
+ENDPROC
+
+===== AddObject (4 lines) =====
+PROCEDURE AddObject
+LPARAMETERS cName, cClass
+
+ENDPROC
+
+===== LostFocus (3 lines) =====
+PROCEDURE LostFocus
+THISFORM.SUMVALUE()
+ENDPROC
+
+===== Click (20 lines) =====
+PROCEDURE Click
+THISFORM.F1_HELP_PAN('MASTER','UPPER(NAME) NAME',"NVL(CITY,'') CITY","CODE","NVL(PAN,'') PAN","NVL(GST_NO,'') GST_NO",'','')
+THISFORM.HELPKEY=''
+IF G_XX
+ SELECT F1HELP
+ IF !EMPTY(G_PUBCODE)
+  THISFORM.MCODE.Value=G_PUBCODE
+  G_PUBCODE=''
+ ELSE
+  THISFORM.MCODE.VALUE=CODE
+  THISFORM.MNAME.VALUE=NAME
+  THISFORM.GST_NO.Value=NVL(GST_NO,'')
+ ENDI 
+ENDIF
+THISFORM.MCODE.SETFOCUS()
+
+
+
+
+ENDPROC
+
+===== KeyPress (7 lines) =====
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+if NKEYCODE=28     && F1 HELP
+  THISFORM.HELPKEY='Y'
+  THISFORM.cgstHLP.CLICK()
+ endi
+ENDPROC
+
+===== Click (16 lines) =====
+PROCEDURE Click
+MVAR='SELECT GST_NO FROM GST_PROFILE WHERE COMP_CODE=?G_COMPCODE'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT NVL(GST_NO,'') GST_NO FROM X0 INTO CURSOR X1
+IF EMPTY(GST_NO)
+ MESSAGEBOX('!!! Direct E.Inv. Not Activated !!!')
+ELSE
+ DO FORM sale_gst_einv_DIRECT WITH THISFORM.TYPE.VALUE,thisform.R_date.Value,thisform.R_date.Value,;
+ thisform.R_no.Value,thisform.R_no.Value,''
+ENDI
+
+
+ENDPROC
+
+===== Click (8 lines) =====
+PROCEDURE Click
+SELECT DCTMPGRD
+GO BOTT
+TRNNO=TRN_NO+1
+INSERT INTO DCTMPGRD (trn_no) VALUES (TRNNO)
+thisform.grid1.refresh 
+THISFORM.GRID1.COLUMN2.SETFOCUS
+ENDPROC
+
+===== Click (13 lines) =====
+PROCEDURE Click
+THISFORM.F1_HELP('MASTER','NAME','CITY','CODE','NAME','','')
+THISFORM.HELPKEY=' '
+IF G_XX
+ SELECT F1HELP
+ THISFORM.cgst_CODE.VALUE=NVL(CODE,0)
+ENDIF
+THISFORM.cgst_CODE.SETFOCUS()
+
+
+
+
+ENDPROC
+
+===== Click (11 lines) =====
+PROCEDURE Click
+THISFORM.USERTST('DELETE')
+IF G_USERPER='Y'
+ select DCTMPGRD
+ delete
+ELSE
+ MESSAGEBOX('ACCESS DENIED')
+ENDI 
+thisform.grid1.refresh
+THISFORM.GRID1.COLUMN2.SETFOCUS
+ENDPROC
+
+===== Click (12 lines) =====
+PROCEDURE Click
+THISFORM.USERTST('ADD')
+THISFORM.BTNKEY='new'
+THISFORM.SAVEBTN='new'
+THISFORM.GRID1.INIT()
+thisform.MAINFORM()
+
+
+
+
+
+ENDPROC
+
+===== GotFocus (4 lines) =====
+PROCEDURE GotFocus
+THISFORM.FORMNAME='PURCHASE'
+THISFORM.USERTST('ACCESS')
+ENDPROC
+
+===== Click (18 lines) =====
+PROCEDURE Click
+THISFORM.USERTST('DELETE')
+IF G_USERPER='Y' OR g_supervisor='Y'
+ IF G_SUPERVISOR<>'Y' AND THISFORM.R_DATE.Value<=G_FDATE
+  MESSAGEBOX('Entries are freezed upto '+TRANSFORM(G_FDATE,'@E'))
+ ELSE
+  THISFORM.BTNKEY='del'
+  THISFORM.SAVEBTN='del'
+  THISFORM.SETBTN()
+  THISFORM.mainform()
+  MESSAGEBOX('!!! Press Save Button To Delete !!!')
+  IF G_AUDIT_TRAIL='Y'
+  THISFORM.MOD_Reason.Enabled=.T.
+  THISFORM.MOD_rEAson.SetFocus
+  ENDI
+ ENDI 
+ENDI
+ENDPROC
+
+===== Click (8 lines) =====
+PROCEDURE Click
+vtp=THISFORM.TYPE.VALUE
+vdt=thisform.R_date.Value
+vno=thisform.R_no.Value
+XTP=''
+DO FORM DCNOTE_PRINT WITH THISFORM.TYPE.VALUE,THISFORM.R_DATE.Value,THISFORM.R_NO.VALUE
+
+ENDPROC
+
+===== Click (62 lines) =====
+PROCEDURE Click
+THISFORM.BTNKEY='save'
+if THISFORM.SAVEBTN='del'
+ cMessageTitle = 'Delete Current Record'
+ cMessageText = '!! Are You Sure To Delete !!'
+ nDialogType = 4 + 32 + 256
+ nAnswer = MESSAGEBOX(cMessageText, nDialogType, cMessageTitle)
+ DO CASE
+  CASE nAnswer = 6
+    thisform.validate()
+    IF G_AUDIT_TRAIL='Y'
+     IF !EMPTY(THISFORM.MOD_Reason.Value)
+      messagebox('!!! Entry Deleted !!!')
+     ELSE
+      messagebox('!!! Entry Not Deleted !!!')      
+     ENDIF
+    ELSE
+     messagebox('!!! Entry Deleted !!!')     
+    ENDI  
+    THISFORM.BTNKEY=' '
+    thisform.grid1.init()
+    THISFORM.MAINFORM()
+    THISFORM.enabledisable(.F.,'X')
+    THISFORM.HELPBTN.ENABLED=.T.
+ *   SELECT FSEARCH
+ *   THISFORM.SEARCH
+  otherwise
+    thisform.cmdnew.enabled=.F.
+    thisform.cmdedit.enabled=.T.
+    thisform.cmddel.enabled=.T.
+    THISFORM.CMDSAVE.ENABLED=.F.
+    THISFORM.SAVEBTN=''
+    THISFORM.cmdEDIT.setfocus() 
+   endcase 
+ENDIF
+if THISFORM.SAVEBTN='edit'
+ THISFORM.SAVEDATA='N'
+ THISFORM.VALIDATE()
+ IF THISFORM.SAVEDATA='Y'
+  THISFORM.BTNKEY=' '
+  thisform.grid1.init()
+  THISFORM.MAINFORM()
+  THISFORM.enabledisable(.F.,'X')
+  THISFORM.HELPBTN.ENABLED=.T.
+*  SELECT FSEARCH
+*  THISFORM.SEARCH
+ ENDI 
+endif
+IF THISFORM.SAVEBTN='new'
+ THIsFORM.SAVEDATA='N'
+ THISFORM.VALIDATE()
+ IF THISFORM.SAVEDATA='Y'
+  THISFORM.BTNKEY=' '
+  *THISFORM.INIT()
+  thisform.grid1.init()
+  THISFORM.MAINFORM()
+  THISFORM.enabledisable(.F.,'X')
+  THISFORM.HELPBTN.ENABLED=.T.
+ ENDI 
+ENDI
+
+ENDPROC
+
+===== Click (17 lines) =====
+ PROCEDURE Click
+THISFORM.F1_HELP('master','NAME','CODE','CITY','MASTER','','')
+IF G_XX
+ SELECT F1HELP
+ ICODE=NVL(CODE,'')
+ INAME=NVL(NAME,'')
+ SELECT DCTMPGRD
+ REPL PUR_CODE WITH ICODE,P_NAME WITH INAME
+ THISFORM.GRID1.COLUMN4.SETFOCUS
+ENDIF
+SELECT DCTMPGRD
+
+
+
+
+
+ENDPROC
+
+===== Click (17 lines) =====
+PROCEDURE Click
+select a.R_date,a.R_no,a.BILL_date,A.BILL_NO,a.code,b.name,a.bK_code,a.item_code,C.ITEM_NAME,;
+a.status,a.qnty,a.weight,a.rate,a.cal,a.amount,;
+a.dami,a.DAMIAMT,A.P_CODE,A.STK_DATE,;
+a.tax_type,a.tax_per,a.tax_amt,a.freight,a.ADDEXP,A.LESSEXP,a.bill_amt,A.TOT_COMM,A.TDS_PER,A.SUR_PER,A.EDU_PER,;
+A.TDS_AMT,A.SUR_AMT,A.EDU_AMT,A.TOT_TDS,A.TDS_CODE,A.INT_NO from PURCHASE a,;
+master b,ITEMMAST c where a.code=b.code and a.ITEM_code=c.ITEM_code;
+and a.type=thisform.type.value order by 1,2 into cursor SEARCH
+do form search with 'SEARCH' TO SR_XX
+IF SR_XX
+ THISFORM.R_NO.VALUE=R_NO
+ THISFORM.R_DATE.VALUE=R_DATE
+ SELECT R_DATE,R_NO FROM XSEARCH GROUP BY 1,2 ORDER BY 1,2 INTO CURSOR FSEARCH
+ THISFORM.BACKKEY='Y'
+ THISFORM.HELPBTN.CLICK
+ENDI
+ENDPROC
+
+===== Click (8 lines) =====
+PROCEDURE Click
+vtp=THISFORM.TYPE.VALUE
+vdt=thisform.R_date.Value
+vno=thisform.R_no.Value
+XTP=''
+DO FORM DCNOTE_CHK WITH THISFORM.TYPE.VALUE
+
+ENDPROC
+
+===== Click (8 lines) =====
+PROCEDURE Click
+vtp=THISFORM.TYPE.VALUE
+vdt=thisform.R_date.Value
+vno=thisform.R_no.Value
+XTP=''
+DO FORM posting WITH vtp,vDT,vno,XTP
+
+ENDPROC
+
+===== Click (13 lines) =====
+PROCEDURE Click
+THISFORM.F1_HELP('MASTER','NAME','CITY','CODE','NAME','','')
+THISFORM.HELPKEY=' '
+IF G_XX
+ SELECT F1HELP
+ THISFORM.ADD_CODE.VALUE=CODE
+ENDIF
+THISFORM.ADD_CODE.SETFOCUS()
+
+
+
+
+ENDPROC
+
+===== LostFocus (4 lines) =====
+PROCEDURE LostFocus
+THISFORM.SUMVALUE()
+
+ENDPROC
+
+===== KeyPress (7 lines) =====
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+if NKEYCODE=28     && F1 HELP
+  THISFORM.HELPKEY='Y'
+  THISFORM.SGSTHLP.CLICK()
+ endi
+ENDPROC
+
+===== LostFocus (16 lines) =====
+PROCEDURE LostFocus
+if !EMPTY(THISFORM.sgst_CODE.VALUE) .AND. THISFORM.SGST_AMT.VALUE<>0   &&.AND. THISFORM.TAX_TYPE.VALUE='L'
+ MCODE=RTRIM(THISFORM.SGST_CODE.VALUE)
+ MVAR='SELECT * FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY=0
+  MESSAGEBOX('!!! Invalid SGST Code !!!')
+  thisform.SGST_code.value=''
+  THISFORM.SGST_CODE.SETFOCUS
+ ENDI
+endi
+ENDPROC
+
+===== Click (13 lines) =====
+PROCEDURE Click
+THISFORM.F1_HELP('MASTER','NAME','CITY','CODE','NAME','','')
+THISFORM.HELPKEY=' '
+IF G_XX
+ SELECT F1HELP
+ THISFORM.SGST_CODE.VALUE=CODE
+ENDIF
+THISFORM.SGST_CODE.SETFOCUS()
+
+
+
+
+ENDPROC
+
+===== Click (13 lines) =====
+PROCEDURE Click
+THISFORM.F1_HELP('MASTER','NAME','CITY','CODE','NAME','','')
+THISFORM.HELPKEY=' '
+IF G_XX
+ SELECT F1HELP
+ THISFORM.IGST_CODE.VALUE=CODE
+ENDIF
+THISFORM.IGST_CODE.SETFOCUS()
+
+
+
+
+ENDPROC
+
+===== KeyPress (5 lines) =====
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+
+
+ENDPROC
+
+===== LostFocus (17 lines) =====
+PROCEDURE LostFocus
+if !EMPTY(THISFORM.IGST_CODE.VALUE) .AND. THISFORM.IGST_AMT.VALUE<>0   &&.AND. THISFORM.TAX_TYPE.VALUE='L'
+ MCODE=RTRIM(THISFORM.IGST_CODE.VALUE)
+ MVAR='SELECT * FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR X1
+
+ IF _TALLY=0
+  MESSAGEBOX('!!! Invalid IGST Code !!!')
+  thisform.IGST_code.value=''
+  THISFORM.IGST_CODE.SETFOCUS
+ ENDI
+endi
+ENDPROC
+
+===== KeyPress (7 lines) =====
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+if NKEYCODE=28     && F1 HELP
+  THISFORM.HELPKEY='Y'
+  THISFORM.IGSTHLP.CLICK()
+ endi
+ENDPROC
+
+===== LostFocus (17 lines) =====
+PROCEDURE LostFocus
+if !EMPTY(THISFORM.ADD_CODE.VALUE) .AND. THISFORM.ADDEXP.VALUE<>0   &&.AND. THISFORM.TAX_TYPE.VALUE='L'
+ MCODE=RTRIM(THISFORM.ADD_CODE.VALUE)
+ MVAR='SELECT * FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR X1
+
+ IF _TALLY=0
+  MESSAGEBOX('!!! Invalid ADD EXP. Code !!!')
+  thisform.ADD_code.value=''
+  THISFORM.ADDEXP.SetFocus
+ ENDI
+endi
+ENDPROC
+
+===== KeyPress (7 lines) =====
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+if NKEYCODE=28     && F1 HELP
+  THISFORM.HELPKEY='Y'
+  THISFORM.ADDHLP.CLICK()
+ endi
+ENDPROC
+
+===== Click (107 lines) =====
+PROCEDURE Click
+IF THISFORM.S_p.Value='S'
+ XTYPE='SL'
+ MCODE=RTRIM(THISFORM.MCODE.Value)
+ MVAR='SELECT bill_no,b_type,bill_date,bk_code,item_code,lot,status,b_no,'+;
+      'sup_code,GOD_CODE,qnty,weight,rate,amount,COST_CODE,SUP_DATE '+;
+      'from sale WHERE COMP_CODE=?G_COMPCODE AND type=?XTYPE AND CODE=?MCODE ORDER BY 1 '
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+ 			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT BILL_NO,CAST(BILL_dATE AS DATE) BILL_DATE,;
+ NVL(B_TYPE,SPACE(1)) B_TYPE,NVL(BK_CODE,SPACE(6)) BK_CODE,;
+ NVL(ITEM_CODE,0000) ITEM_CODE,NVL(LOT,0000) LOT,;
+ NVL(STATUS,SPACE(1)) STATUS,NVL(B_NO,000000) B_NO,;
+ NVL(GOD_CODE,SPACE(6)) GOD_CODE,;
+ NVL(SUP_CODE,SPACE(6)) SUP_CODE,NVL(QNTY,000000) QNTY,;
+ CAST(NVL(WEIGHT,0) AS NUMERIC(13,3)) WEIGHT,CAST(NVL(RATE,0) AS NUMERIC(8,2)) RATE,;
+ CAST(NVL(AMOUNT,0) AS NUMERIC(10,2)) AMOUNT,NVL(COST_CODE,SPACE(6)) COST_CODE,;
+ CAST(NVL(SUP_DATE,G_BLNKDT) AS DATE) SUP_DATE;
+ FROM X0 INTO CURSOR X1  
+ *
+ MVAR='SELECT BILL_NO,BILL_DATE,B_TYPE,SUM(NVL(DR_AMT,0)-NVL(CR_AMT,0)) AMOUNT '+;
+      'FROM BILLS WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE AND '+;
+      'BILL_DATE<?G_SDATE GROUP BY BILL_NO,BILL_DATE,B_TYPE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+ 			                  =Aerror(laArr)
+ 			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ *     
+ SELECT NVL(BILL_NO,000000) BILL_NO,CAST(NVL(BILL_DATE,G_BLNKDT) AS DATE) BILL_DATE,;
+ NVL(B_TYPE,SPACE(1)) B_TYPE,CAST(NVL(AMOUNT,0) AS NUMERIC(13,2)) AMOUNT;
+ FROM X0 WHERE NVL(AMOUNT,0)>0 ORDER BY 2,1 INTO CURSOR X2
+ *
+ SELECT X1
+ =AFIELDS(MYCUR)
+ CREATE CURSOR temp FROM ARRAY MYCUR
+ *
+ SELECT X2
+ SCAN
+  SCATTER MEMVAR
+  INSERT INTO TEMP FROM MEMVAR
+ ENDSCAN
+ *
+ SCATTER MEMVAR BLANK
+ SELECT X1
+ SCAN
+  SCATTER MEMVAR
+  INSERT INTO TEMP FROM MEMVAR
+ ENDSCAN
+ *
+ SELECT TEMP
+ GO TOP
+ DEFINE WINDOW MYWIN FROM 10,0 TO 25,150
+ ACTIVATE WINDOW MYWIN
+ ON KEY LABEL ENTER KEYBOARD CHR(23)
+ BROW IN WINDOW MYWIN FONT 'ARIAL', 8 STYLE 'BU' 
+ DEACTIVATE WINDOW MYWIN
+ ON KEY LABEL ENTER
+ SELECT TEMP
+ GO TOP
+ THISFORM.BILL_DATE.Value=CAST(BILL_DATE AS DATE)
+ THISFORM.DC_BILL_NO.Value=BILL_NO
+ THISFORM.DC_B_TYPE.Value=B_TYPE
+ THISFORM.BILL_dATE.SetFocus
+ELSE
+ MCODE=RTRIM(THISFORM.MCODE.Value)
+ M_TYPE1='PU'
+ M_TYPE2='EV'
+ MVAR='SELECT R_dATE,R_NO,BILL_DATE,BILL_NO,ITEM_CODE,STATUS,QNTY,WEIGHT,RATE,AMOUNT,LOT,B_NO,'+;
+      'B_CODE,RATE,GOD_CODE,MLOT_NO,SO_NO FROM PURCHASE WHERE COMP_CODE=?G_COMPCODE AND '+;
+      'TYPE IN(?M_TYPE1,?M_TYPE2) AND CODE=?MCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			      =Aerror(laArr)
+			      Messagebox(MVAR+' '+laArr(2))
+ Endif       
+ SELECT CAST(R_dATE AS DATE) R_DATE,R_NO,NVL(BILL_NO,SPACE(16)) BILL_NO,;
+ CAST(BILL_DATE AS DATE) BILL_DATE,;
+ ITEM_CODE,STATUS,NVL(QNTY,000000) QNTY,;
+ CAST(NVL(WEIGHT,0) AS NUMERIC(13,3)) WEIGHT,;
+ CAST(NVL(RATE,0) AS NUMERIC(10,2)) RATE,;
+ NVL(LOT,0000) LOT,NVL(B_NO,000000) B_NO,;
+ NVL(B_CODE,SPACE(6)) B_CODE,NVL(GOD_CODE,SPACE(6)) GOD_CODE,;
+ NVL(MLOT_NO,SPACE(30)) MLOT_NO,NVL(SO_NO,000000) SO_NO;
+ FROM X0 ORDER BY R_DATE,R_NO INTO CURSOR X1
+ =AFIELDS(MYCUR)
+ CREATE CURSOR temp FROM ARRAY MYCUR
+ SELECT X1
+ SCAN
+  SCATTER MEMVAR
+  INSERT INTO TEMP FROM MEMVAR
+ ENDSCAN 
+ SELECT TEMP
+ GO TOP
+ DEFINE WINDOW MYWIN FROM 10,0 TO 25,150
+ ACTIVATE WINDOW MYWIN
+ ON KEY LABEL ENTER KEYBOARD CHR(23)
+ BROW IN WINDOW MYWIN FONT 'ARIAL', 8 STYLE 'BU' 
+ DEACTIVATE WINDOW MYWIN
+ ON KEY LABEL ENTER
+ SELECT TEMP
+ THISFORM.BILL_DATE.Value=TEMP.BILL_DATE
+ THISFORM.DC_BILL_NO.Value=TEMP.R_NO
+ THISFORM.BILL_NO.Value=TEMP.BILL_NO
+ THISFORM.BILL_DATE.SetFocus
+ENDI 
+ENDPROC
+

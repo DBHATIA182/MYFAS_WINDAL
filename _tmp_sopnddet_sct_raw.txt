@@ -1,0 +1,3294 @@
+
+
+D
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+VERSION =   3.00
+
+
+
+
+
+dataenvironment
+
+
+
+
+
+dataenvironment
+
+
+
+
+
+Dataenvironment
+
+
+
+
+
+YTop = 0
+Left = 0
+Width = 0
+Height = 0
+DataSource = .NULL.
+Name = "Dataenvironment"
+
+
+
+
+
+
+1
+
+
+
+
+
+1
+
+
+
+
+
+form
+
+
+
+
+
+form
+
+
+
+
+
+Form1
+
+
+
+
+
+sTop = 0
+Left = 0
+Height = 600
+Width = 1330
+DoCreate = .T.
+Caption = "Form1"
+WindowState = 2
+Name = "Form1"
+
+
+
+
+
+PROCEDURE sumvalue
+SELECT SUM(SO_QTY) MT1,SUM(SO_WGT) MT2,SUM(SL_QTY) MT3,;
+SUM(SL_WGT) MT4 FROM SOGRD2 INTO CURSOR X1
+THISFORM.T1.VALUE=MT1
+THISFORM.T2.Value=MT2
+THISFORM.T3.Value=MT3
+THISFORM.T4.Value=MT4
+THISFORM.T5.Value=MT1-MT3
+THISFORM.T6.Value=MT2-MT4
+ENDPROC
+PROCEDURE GotFocus
+THISFORM.GRID1.COLUMN1.SETFOCUS
+ENDPROC
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+IF NKEYCODE=27
+ THISFORM.BTN_QUIT.CLICK
+ENDI
+IF NKEYCODE=28
+ thisform.btn_vou.Click
+ENDI
+ENDPROC
+
+
+
+
+
+5 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+n
+
+F
+
+
+#)&
+T
+
+\
+
+\EXCELL\SOPNDDET
+COPY TO &MFILE TYPE XLS
+
+DO TO_EXCELL WITH '&MFILE'
+
+U
+
+SOGRD2
+MFILE
+DIRPATH
+Click,
+
+
+
+
+1
+q
+Q
+a4
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+r
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+1
+
+F
+
+
+#)"
+
+RPTPRG
+SOPNDDET
+
+
+U
+
+F_SODET
+RPTPRG
+Click,
+
+
+
+
+1
+q
+Q
+!1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+J
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+%
+
+
+P
+
+
+
+
+
+
+e
+
+
+
+
+
+_
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+
+
+
+
+
+U
+
+THISFORM
+RELEASE
+Click,
+
+
+
+
+1
+
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Form1
+
+
+
+
+
+*sumvalue 
+*tdgleg_new 
+
+
+
+
+
+
+grid
+
+
+
+
+
+grid
+
+
+
+
+
+Grid1
+
+
+
+
+
+Form1
+
+
+
+
+FontBold = .F.
+FontName = "Arial"
+FontSize = 9
+DeleteMark = .F.
+GridLines = 3
+GridLineWidth = 1
+HeaderHeight = 18
+Height = 552
+HighlightRow = .T.
+Left = 0
+RecordMark = .F.
+RowHeight = 35
+ScrollBars = 2
+SplitBar = .T.
+TabIndex = 1
+Top = 0
+Width = 1326
+ForeColor = 0,0,0
+BackColor = 206,230,183
+HighlightBackColor = 255,128,64
+HighlightForeColor = 0,0,0
+HighlightStyle = 1
+AllowAutoColumnFit = 0
+Name = "Grid1"
+
+
+
+
+
+PROCEDURE Refresh
+
+
+ENDPROC
+PROCEDURE ReadMethod
+LPARAMETERS cMethod
+
+
+ENDPROC
+PROCEDURE Move
+LPARAMETERS nLeft, nTop, nWidth, nHeight
+
+ENDPROC
+PROCEDURE ResetToDefault
+
+
+
+ENDPROC
+PROCEDURE AfterRowColChange
+LPARAMETERS nColIndex
+
+ENDPROC
+PROCEDURE BeforeRowColChange
+LPARAMETERS nColIndex
+
+
+ENDPROC
+PROCEDURE AddObject
+LPARAMETERS cName, cClass
+
+ENDPROC
+PROCEDURE Init
+CREATE CURSOR SOGRD2(SO_NO N(6),SO_DATE D,BILL_NO N(6),B_TYPE C(1),TYPE C(2),;
+ITEM_CODE N(5),ITEM_NAME C(25),STATUS C(1),RATE N(8,2),CODE C(6),NAME C(40),;
+SO_QTY N(6),SO_WGT N(13,3),SL_QTY N(6),SL_wGT N(13,3),BQTY N(6),BWGT N(13,3),;
+B_NAME C(30),DELV_dATE D,DELV_CITY C(25),RAKE_TRUCK C(1),CLEAR_YN C(1)) 
+*
+*thisform.GRID1.scrollbars=2
+thisform.GRID1.rowheight=20
+THISFORM.GRID1.RECORDSOURCE='SOGRD2' 
+THISFORM.GRID1.COLUMNCOUNT=22
+THISFORM.GRID1.FontBold=.T.
+*
+THISFORM.GRID1.COLUMN1.WIDTH=60
+THISFORM.GRID1.COLUMN2.WIDTH=65
+THISFORM.GRID1.COLUMN3.WIDTH=60
+THISFORM.GRID1.COLUMN4.WIDTH=30
+THISFORM.GRID1.COLUMN5.WIDTH=30
+THISFORM.GRID1.COLUMN6.WIDTH=50
+THISFORM.GRID1.COLUMN7.WIDTH=150
+THISFORM.GRID1.COLUMN8.WIDTH=30
+THISFORM.GRID1.COLUMN9.WIDTH=60
+THISFORM.GRID1.COLUMN10.WIDTH=60
+THISFORM.GRID1.COLUMN11.WIDTH=200
+THISFORM.GRID1.COLUMN12.WIDTH=65
+THISFORM.GRID1.COLUMN13.WIDTH=75
+THISFORM.GRID1.COLUMN14.WIDTH=65
+THISFORM.GRID1.COLUMN15.WIDTH=75
+THISFORM.GRID1.COLUMN16.WIDTH=65
+THISFORM.GRID1.COLUMN17.WIDTH=75
+THISFORM.GRID1.COLUMN18.WIDTH=250
+THISFORM.GRID1.COLUMN19.WIDTH=65
+THISFORM.GRID1.COLUMN20.WIDTH=150
+THISFORM.GRID1.COLUMN21.WIDTH=60
+THISFORM.GRID1.COLUMN22.WIDTH=60
+*
+*
+THISFORM.GRID1.RowHeight=24
+THISFORM.GRID1.FontBOLD=.T.
+*
+THISFORM.GRID1.COLUMN1.READONLY=.F.
+*THISFORM.GRID1.READONLY=.T.
+*THISFORM.GRID1.ScrollBars=0
+*
+THISFORM.GRID1.COLUMN1.HEADER1.CAPTION='O.No.'     &&1
+THISFORM.GRID1.COLUMN2.HEADER1.CAPTION='Date'     &&1
+THISFORM.GRID1.COLUMN3.HEADER1.CAPTION='Inv.No.'     &&1
+THISFORM.GRID1.COLUMN4.HEADER1.CAPTION='Btp'     &&1
+THISFORM.GRID1.COLUMN5.HEADER1.CAPTION='Type'     &&1
+THISFORM.GRID1.COLUMN6.HEADER1.CAPTION='Item'     && 2
+THISFORM.GRID1.COLUMN7.HEADER1.CAPTION='Name'      && 3
+THISFORM.GRID1.COLUMN8.HEADER1.CAPTION='BKH'    && 4
+THISFORM.GRID1.COLUMN9.HEADER1.CAPTION='Rate'    &&5
+THISFORM.GRID1.COLUMN10.HEADER1.CAPTION='Code'     &&6
+THISFORM.GRID1.COLUMN11.HEADER1.CAPTION='Name'     &&6
+THISFORM.GRID1.COLUMN12.HEADER1.CAPTION='O.Qty.' &&7
+THISFORM.GRID1.COLUMN13.HEADER1.CAPTION='O.Wgt.' &&7
+THISFORM.GRID1.COLUMN14.HEADER1.CAPTION='S.Qty.' &&7
+THISFORM.GRID1.COLUMN15.HEADER1.CAPTION='S.Wgt' &&7
+THISFORM.GRID1.COLUMN16.HEADER1.CAPTION='B.Qty.' &&7
+THISFORM.GRID1.COLUMN17.HEADER1.CAPTION='B.Qty.' &&7
+THISFORM.GRID1.COLUMN18.HEADER1.CAPTION='Broker' &&7
+THISFORM.GRID1.COLUMN19.HEADER1.CAPTION='Delv.Dt.' &&7
+THISFORM.GRID1.COLUMN20.HEADER1.CAPTION='Delv.City'
+THISFORM.GRID1.COLUMN21.HEADER1.CAPTION='Rake/Truck' &&7
+THISFORM.GRID1.COLUMN22.HEADER1.CAPTION='Clear' &&7
+*
+THISFORM.GRID1.HEADERHEIGHT=20
+*
+mn=1
+DO WHIL MN<=20
+ MMN=LTRIM(STR(MN,2))
+ MHEAD='THISFORM.GRID1.COLUMN'+MMN+'.HEADER1.FONTBOLD=.T.'
+ &MHEAD
+ *THISFORM.GRID1.COLUMN&MMN.HEADER1.FONTBOLD=.T.
+ MN=MN+1
+ENDD
+*
+MN=1
+DO WHIL MN<=20
+ MMN=LTRIM(STR(MN,2))
+ MHEAD='THISFORM.GRID1.COLUMN'+MMN+'.HEADER1.ALIGNMENT=6'
+ &MHEAD
+ *THISFORM.GRID1.&MHEAD.HEADER1.ALIGNMENT=6
+ MN=MN+1
+ENDD 
+*
+SELECT F_SODET
+GO TOP
+STORE 0 TO T1,T2,T3,T4,T5,T6,M_SR_NO
+DO WHIL .NOT. EOF()
+ SCATTER MEMVAR
+ IF M_SR_NO=0
+  M_SO_NO=M.SO_NO
+  STORE 0 TO ST1,ST2,ST3,ST4,ST5,ST6
+  M_SR_NO=1
+ ENDIF
+ ST1=ST1+M.SO_QTY
+ ST2=ST2+M.SO_WGT
+ ST3=ST3+M.SL_QTY
+ ST4=ST4+M.SL_WGT
+ M.BQTY=ST1-ST3
+ M.BWGT=ST2-ST4
+ INSERT INTO SOGRD2 FROM MEMVAR
+ SKIP
+ IF SO_NO<>M_SO_NO .OR. EOF()
+  INSERT INTO SOGRD2 (ITEM_NAME) VALUES ('-------------------------')
+  M_SR_NO=0
+ ENDI
+ENDD
+THISFORM.SUMvalue
+SELECT SOGRD2
+GO TOP
+THISFORM.GRID1.REFRESH 
+GO TOP
+*THISFORM.GRID1.COLUMN1.SETFOCUS
+THIS.REFRESH
+DOEVENTS
+
+ENDPROC
+
+
+
+
+
+8 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+%
+
+
+
+
+
+
+
+
+
+
+!
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+F
+
+
+T
+
+
+T
+
+
+T
+
+
+T
+C
+V
+HJ
+
+
+
+SL	
+
+
+E	
+0
+DO FORM &G_SALE_FORM WITH VTP,VDT,VNO,MTP,''
+ 
+
+
+PU
+
+
+
+DN
+0
+DO FORM &G_PURCHASE_FORM WITH VTP,VDT,VNO,''
+
+
+
+CV!%
+
+VOUCHER
+
+
+
+
+
+
+
+
+BVY%
+
+VOUCHER
+
+
+
+
+
+
+
+
+JV%
+
+VOUCHER
+
+
+
+
+
+
+
+
+CN
+
+CNADD
+
+
+
+
+
+
+DN
+
+VOUCHER
+
+
+
+
+
+SL	
+
+
+E	4&
+
+sale_EXP
+
+
+
+
+
+
+
+
+TVZ
+
+TDS
+
+
+
+
+SV
+
+bikri
+
+
+
+
+KV
+
+Cbikri
+
+
+
+
+
+SO
+
+SORDER
+
+
+
+
+U
+
+SOGRD2
+VDT
+SO_DATE
+VNO
+BILL_NO
+VTP
+TYPE
+MTP
+B_TYPE
+VOUCHER
+CNADD
+SALE_EXP
+TDS
+BIKRI
+CBIKRI
+SORDER
+Click,
+
+
+
+
+1
+q
+
+
+
+
+
+1Q1Q1Q11a111Q11A
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
++
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+3
+
+
+%
+
+
+1
+
+
+
+
+
+
+
+
+
+
+g
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+H
+o
+SOGRD2C
+Q
+C
+Q
+C
+Q
+C
+Q
+
+X1
+T
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+T
+
+
+
+
+
+T
+
+
+
+
+
+U
+
+SUM
+SO_QTY
+MT1
+SO_WGT
+MT2
+SL_QTY
+MT3
+SL_WGT
+MT4
+SOGRD2
+X1
+THISFORM
+T1
+VALUE
+T2
+T3
+T4
+T5
+T6
+
+
+
+
+
+
+
+U
+
+THISFORM
+GRID1
+COLUMN1
+SETFOCUSR
+
+
+
+
+
+%
+
+)
+
+
+
+
+
+
+%
+
+K
+
+
+
+
+
+
+U
+
+NKEYCODE
+NSHIFTALTCTRL
+THISFORM
+BTN_QUIT
+CLICK
+BTN_VOU
+sumvalue,
+
+
+
+
+
+GotFocusc
+
+
+
+
+KeyPress
+
+
+
+1
+1111qq2
+2
+
+
+A
+
+A
+1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+
+
+)
+
+H
+
+
+
+
+
+
+
+g
+
+
+
+
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+dArial, 0, 9, 5, 15, 12, 32, 3, 0
+Arial, 1, 10, 6, 16, 13, 34, 3, 0
+Arial, 1, 9, 6, 15, 12, 32, 3, 0
+
+
+
+
+
+
+PROCEDURE Click
+SELECT SOGRD2
+GO TOP
+MFILE='\'+DIRPATH+'\EXCELL\SOPNDDET'
+COPY TO &MFILE TYPE XLS
+DO TO_EXCELL WITH '&MFILE'
+
+
+
+ENDPROC
+
+
+
+
+
+
+XTop = 552
+Left = 169
+Height = 25
+Width = 85
+Caption = "\<Excell"
+Name = "btn_xls"
+
+
+
+
+
+
+btn_xls
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+UPROCEDURE Click
+SELECT F_SODET
+GO top
+DO FORM RPTPRG WITH 'SOPNDDET',''
+ENDPROC
+
+
+
+
+
+
+fTop = 552
+Left = 85
+Height = 25
+Width = 85
+Caption = "\<Report"
+TabIndex = 12
+Name = "BTN_RPT"
+
+
+
+
+
+
+Form1
+
+
+
+
+
+BTN_RPT
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+FontBold = .T.
+FontItalic = .F.
+FontName = "Arial"
+FontSize = 9
+FontUnderline = .F.
+Alignment = 3
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Enabled = .F.
+Format = ""
+Height = 20
+InputMask = "99999999"
+Left = 990
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 4
+Top = 556
+Width = 63
+ForeColor = 0,0,0
+BackColor = 0,128,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+BorderColor = 128,128,192
+Name = "T3"
+
+
+
+
+
+
+Form1
+
+
+
+
+
+T3
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+FontBold = .T.
+FontItalic = .F.
+FontName = "Arial"
+FontSize = 9
+FontUnderline = .F.
+Alignment = 3
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Enabled = .F.
+Format = ""
+Height = 20
+InputMask = "99999999"
+Left = 1155
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 5
+Top = 556
+Width = 63
+ForeColor = 0,0,0
+BackColor = 0,128,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+BorderColor = 128,128,192
+Name = "T5"
+
+
+
+
+
+
+Form1
+
+
+
+
+
+T5
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+fTop = 552
+Left = 1
+Height = 25
+Width = 85
+Caption = "\<Voucher"
+TabIndex = 11
+Name = "btn_vou"
+
+
+
+
+
+
+Form1
+
+
+
+
+
+btn_vou
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+Form1
+
+
+
+
+
+T6
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+T4
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+commandbutton
+
+
+
+
+
+commandbutton
+
+
+
+
+
+BTN_QUIT
+
+
+
+
+
+Form1
+
+
+
+
+
+eTop = 552
+Left = 253
+Height = 25
+Width = 85
+Caption = "\<Quit"
+TabIndex = 2
+Name = "BTN_QUIT"
+
+
+
+
+
+
+.PROCEDURE Click
+THISFORM.Release
+
+ENDPROC
+
+
+
+
+
+
+Form1
+
+
+
+
+
+T1
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+T2
+
+
+
+
+
+textbox
+
+
+
+
+
+textbox
+
+
+
+
+
+Form1
+
+
+
+
+
+Label1
+
+
+
+
+
+label
+
+
+
+
+
+label
+
+
+
+
+
+tBackStyle = 0
+Caption = "TOTAL :-"
+Height = 17
+Left = 782
+Top = 558
+Width = 37
+TabIndex = 6
+Name = "Label1"
+
+
+
+
+
+FontBold = .T.
+FontItalic = .F.
+FontName = "Arial"
+FontSize = 10
+FontUnderline = .F.
+Alignment = 3
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Enabled = .F.
+Format = "9999999999.99R"
+Height = 20
+InputMask = "9999999999.99"
+Left = 889
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 7
+Top = 556
+Width = 100
+ForeColor = 0,128,128
+BackColor = 255,128,64
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+BorderColor = 128,128,192
+Name = "T2"
+
+
+
+
+
+FontBold = .T.
+FontItalic = .F.
+FontName = "Arial"
+FontSize = 9
+FontUnderline = .F.
+Alignment = 3
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Enabled = .F.
+Format = ""
+Height = 20
+InputMask = "99999999"
+Left = 825
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 3
+Top = 556
+Width = 63
+ForeColor = 0,0,0
+BackColor = 0,128,255
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+BorderColor = 128,128,192
+Name = "T1"
+
+
+
+
+
+FontBold = .T.
+FontItalic = .F.
+FontName = "Arial"
+FontSize = 10
+FontUnderline = .F.
+Alignment = 3
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Enabled = .F.
+Format = "9999999999.99R"
+Height = 20
+InputMask = "9999999999.99"
+Left = 1054
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 10
+Top = 556
+Width = 100
+ForeColor = 0,128,128
+BackColor = 255,128,64
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+BorderColor = 128,128,192
+Name = "T4"
+
+
+
+
+
+FontBold = .T.
+FontItalic = .F.
+FontName = "Arial"
+FontSize = 10
+FontUnderline = .F.
+Alignment = 3
+BackStyle = 1
+BorderStyle = 1
+Value = 0
+Enabled = .F.
+Format = "9999999999.99R"
+Height = 20
+InputMask = "9999999999.99"
+Left = 1219
+SelectOnEntry = .T.
+SpecialEffect = 1
+TabIndex = 9
+Top = 556
+Width = 100
+ForeColor = 0,128,128
+BackColor = 255,128,64
+DisabledBackColor = 255,255,255
+DisabledForeColor = 0,0,0
+BorderColor = 128,128,192
+Name = "T6"
+
+
+
+
+
+6PROCEDURE Click
+SELECT SOGRD2
+vdt=so_date
+vno=BILL_no
+vtp=type
+MTP=RTRIM(B_TYPE)
+do case
+ case vtp='SL' AND MTP<>'E'
+  DO FORM &G_SALE_FORM WITH VTP,VDT,VNO,MTP,''
+ CASE VTP='PU' OR VTP='DN'
+  DO FORM &G_PURCHASE_FORM WITH VTP,VDT,VNO,''
+ CASE VTP='CV'
+  DO FORM VOUCHER WITH VDT,VNO,VTP,MTP,''
+ CASE VTP='BV'
+  DO FORM VOUCHER WITH VDT,VNO,VTP,MTP,''
+ CASE VTP='JV' 
+  DO FORM VOUCHER WITH VDT,VNO,VTP,MTP,''
+ CASE VTP='CN'
+  DO FORM CNADD WITH VTP,VDT,VNO,MTP
+ CASE VTP='DN'
+  DO FORM VOUCHER WITH VTP,VDT,VNO
+ CASE VTP='SL' AND MTP='E'
+  do form sale_EXP WITH VTP,VDT,VNO,MTP,''
+ CASE VTP='TV'
+  DO FORM TDS WITH VTP,VNO
+ CASE VTP='SV'
+  do form bikri WITH VTP,VNO
+ CASE VTP='KV' 
+  do form Cbikri WITH VDT,VNO,VTP
+ CASE VTP='SO'
+  DO FORM SORDER WITH VTP,VDT,VNO 
+ENDCASE
+   
+ENDPROC
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+f
+
+
+%
+
+
+
+
+
+
+
+
+4
+
+o
+
+
+V
+
+
+
+
+
+
+
+
+
+
+
+U
+
+
+
+U
+
+
+
+
+
+
+
+U
+
+CMETHOD
+
+
+
+
+
+
+
+U
+
+NLEFT
+NTOP
+NWIDTH
+NHEIGHT
+
+U
+
+
+
+
+
+
+
+U
+	
+NCOLINDEX
+
+
+
+
+
+U
+	
+NCOLINDEX
+
+
+
+
+
+U
+
+CNAME
+CCLASSU	ch
+SOGRD2
+
+N
+
+D
+
+N
+
+C
+
+C
+
+N
+
+C
+
+C	
+
+N
+
+
+C
+
+C(
+
+N
+
+N
+
+N
+
+N
+
+N
+
+N
+
+C
+
+D
+
+C
+
+C
+
+C
+T
+
+
+
+T
+
+
+
+SOGRD2
+T
+
+
+
+T
+
+
+a
+T
+
+
+
+<
+T
+
+
+
+A
+T
+
+ 
+
+<
+T
+
+!
+
+
+T
+
+"
+
+
+T
+
+#
+
+2
+T
+
+$
+
+
+T
+
+%
+
+
+T
+
+&
+
+<
+T
+
+'
+
+<
+T
+
+(
+
+
+T
+
+)
+
+A
+T
+
+*
+
+K
+T
+
++
+
+A
+T
+
+,
+
+K
+T
+
+-
+
+A
+T
+
+.
+
+K
+T
+
+/
+
+
+T
+
+0
+
+A
+T
+
+1
+
+
+T
+
+2
+
+<
+T
+
+3
+
+<
+T
+
+
+
+T
+
+
+a
+T
+
+
+4
+-
+T
+
+
+5
+6
+
+O.No.
+T
+
+
+5
+6
+
+Date 
+T
+
+ 
+5
+6
+
+Inv.No.
+T
+
+!
+5
+6
+
+Btp
+T
+
+"
+5
+6
+
+Type
+T
+
+#
+5
+6
+
+Item
+T
+
+$
+5
+6
+
+Name
+T
+
+%
+5
+6
+
+BKH
+T
+
+&
+5
+6
+
+Rate
+T
+
+'
+5
+6
+
+Code
+T
+
+(
+5
+6
+
+Name
+T
+
+)
+5
+6
+
+O.Qty.
+T
+
+*
+5
+6
+
+O.Wgt.
+T
+
++
+5
+6
+
+S.Qty.
+T
+
+,
+5
+6
+
+S.Wgt
+T
+
+-
+5
+6
+
+B.Qty.
+T
+
+.
+5
+6
+
+B.Qty.
+T
+
+/
+5
+6
+
+Broker!
+T
+
+0
+5
+6
+
+Delv.Dt."
+T
+
+1
+5
+6
+	
+Delv.City#
+T
+
+2
+5
+6
+
+
+Rake/Truck
+T
+
+3
+5
+6
+
+Clear
+T
+
+7
+
+T8
+
++8
+
+T9
+CC8
+ZA?
+T:
+
+THISFORM.GRID1.COLUMN9
+
+.HEADER1.FONTBOLD=.T.
+
+&MHEAD
+
+T8
+8
+
+
+T8
+
++8
+
+T9
+CC8
+ZA>
+T:
+
+THISFORM.GRID1.COLUMN9
+
+.HEADER1.ALIGNMENT=6
+
+&MHEAD
+
+T8
+8
+
+
+F;
+
+#)%
+J
+(<
+=
+>
+?
+@
+A
+B
+
++C+
+	
+^
+%B
+
+2
+TC
+
+!
+J
+(D
+E
+F
+G
+H
+I
+
+TB
+
+
+TD
+D
+
+
+TE
+E
+
+
+TF
+F
+
+
+TG
+G
+
+
+T
+D
+F
+
+T
+E
+G
+
+r
+SOGRD2
+H
+%
+C
+
+C+	4
+r
+SOGRD2
+
+-------------------------
+TB
+
+
+
+
+
+
+J
+
+F
+
+
+#)
+
+
+K
+
+#)
+
+L
+K
+
+
+UM
+
+SOGRD2
+SO_NO
+SO_DATE
+BILL_NO
+B_TYPE
+TYPE	
+ITEM_CODE	
+ITEM_NAME
+STATUS
+RATE
+CODE
+NAME
+SO_QTY
+SO_WGT
+SL_QTY
+SL_WGT
+BQTY
+BWGT
+B_NAME	
+DELV_DATE	
+DELV_CITY
+
+RAKE_TRUCK
+CLEAR_YN
+THISFORM
+GRID1	
+ROWHEIGHT
+RECORDSOURCE
+COLUMNCOUNT
+FONTBOLD
+COLUMN1
+WIDTH
+COLUMN2
+COLUMN3
+COLUMN4
+COLUMN5
+COLUMN6
+COLUMN7
+COLUMN8
+COLUMN9
+COLUMN10
+COLUMN11
+COLUMN12
+COLUMN13
+COLUMN14
+COLUMN15
+COLUMN16
+COLUMN17
+COLUMN18
+COLUMN19
+COLUMN20
+COLUMN21
+COLUMN22
+READONLY
+HEADER1
+CAPTION
+HEADERHEIGHT
+MN
+MMN
+MHEAD
+F_SODET
+T1
+T2
+T3
+T4
+T5
+T6
+M_SR_NO
+M_SO_NO
+ST1
+ST2
+ST3
+ST4
+ST5
+ST6
+SUMVALUE
+REFRESH
+THIS
+Refresh,
+
+
+
+
+
+
+ReadMethod3
+
+
+
+
+
+MoveJ
+
+
+
+
+
+ResetToDefault
+
+
+
+
+
+AfterRowColChange
+
+
+
+
+
+BeforeRowColChange
+
+
+
+
+	
+AddObject
+
+
+
+
+
+Init
+
+
+
+
+1
+4
+q
+4
+13
+5
+q
+3
+q
+4
+
+3
+431baaaaaaaaaaaaaaaaaaaaa3B!12
+!A
+A
+
+!A
+A
+r
+Q
+Q
+Q
+
+
+A
+111111A
+qA
+A
+A
+
+q
+Q
+
+Q
+
+A
+2
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+6
+
+
+M
+
+
+
+
+
+
+
+
+h
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+
+
+#
+
+<
+
+
+
+
+
+
+
+\
+
+w
+
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

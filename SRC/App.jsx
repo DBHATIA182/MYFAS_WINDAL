@@ -28,6 +28,7 @@ import Slide37PendingSalesOrder from './slides/Slide37PendingSalesOrder';
 import Slide38PendingPurchaseOrder from './slides/Slide38PendingPurchaseOrder';
 import Slide39PendingDispatchChallan from './slides/Slide39PendingDispatchChallan';
 import Slide40CompleteLedger from './slides/Slide40CompleteLedger';
+import Slide41DispatchChallanHub from './slides/Slide41DispatchChallanHub';
 import Slide17TradingAc from './slides/Slide17TradingAc';
 import Slide18PlProfitLoss from './slides/Slide18PlProfitLoss';
 import Slide19BalanceSheet from './slides/Slide19BalanceSheet';
@@ -597,6 +598,7 @@ function App() {
     else if (reportType === 'pending-sales-order') setCurrentSlide(37);
     else if (reportType === 'pending-purchase-order') setCurrentSlide(38);
     else if (reportType === 'pending-dispatch-challan') setCurrentSlide(39);
+    else if (reportType === 'dispatch-challan-hub') setCurrentSlide(41);
     else if (reportType === 'trading-ac') setCurrentSlide(18);
     else if (reportType === 'pl-profit-loss') setCurrentSlide(19);
     else if (reportType === 'balance-sheet') setCurrentSlide(20);
@@ -1200,6 +1202,15 @@ function App() {
           <Slide39PendingDispatchChallan
             apiBase={API_BASE}
             formData={formData}
+            onPrev={() => setCurrentSlide(3)}
+            onReset={handleReset}
+          />
+        )}
+        {currentSlide === 41 && (
+          <Slide41DispatchChallanHub
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
             onPrev={() => setCurrentSlide(3)}
             onReset={handleReset}
           />

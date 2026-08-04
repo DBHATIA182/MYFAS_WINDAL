@@ -1,0 +1,108 @@
+=== rptexcel_sct ===
+CAPTIONS: Ledger | \<Pdf | \<Quit | \<New | File Name | Export Report | \<Excell | \<Word
+NAMES: Dataenvironment, Form1, Shape2, Shape1, proceed, quit, Command3, MS Sans Serif, mfname, Label1, Label4, Command1, Command2
+
+--- xls @4291 ---
+PY TO &XFNAME TYPE XLS | RPTNAME=thisform.rptname | *IF !EMPTY(RPTNAME) | * set proc to export | * do myxls WITH MFNAME,RPTNAME | *ENDI  | cMessageTitle = 'Excell '+RTRIM(XFNAME) | cMessageText = 'Open Excell' | nDialogType = 4 + 16 + 0 | *  3 = Yes and No buttons | *  32 = Question mark icon | *  256 = Second button is default | nAnswer = MESSAGEBOX(cMessageT
+
+--- xls @7205 ---
+ | COPY TO &XFNAME TYPE XLS | RPTNAME=thisform.rptname | IF !EMPTY(RPTNAME) |  set proc to export |  do myxls WITH MFNAME,RPTNAME | ENDI  |  |  |  |  |  | ENDPROC |   | % | x | U | %C | 7 | " | mfname='\&DIRPATH\EXCELL\test' | T | T | C | V | T | _1 | COPY TO &XFNAME TYPE XLS | T | T | Excell C | V | T | Open Excell | T | 
+
+--- XLS @4210 ---
+\test' | else |  mfname=rtrim(thisform.mfname.value)  | endi | XFNAME=MFNAME+'_1' | COPY TO &XFNAME TYPE XLS | RPTNAME=thisform.rptname | *IF !EMPTY(RPTNAME) | * set proc to export | * do myxls WITH MFNAME,RPTNAME | *ENDI  | cMessageTitle = 'Excell '+RTRIM(XFNAME) | cMessageText = 'Open Excell' | nDialogType = 4 + 16 + 0 | *  3 = Yes and No buttons | *  32 = Ques
+
+--- XLS @4647 ---
+DialogType, cMessageTitle) | *MESSAGEBOX(NANSWER) | DO CASE |    CASE nAnswer = 6 |     XFNAME=XFNAME+'.XLS' |     DECLARE INTEGER ShellExecute IN shell32.dll ;  |     INTEGER hndWin, STRING cAction, STRING cFileName, ;  |     STRING cParams, STRING cDir, INTEGER nShowWin |     cFileName =XFNAME |     cAction = "open"  |     CDIR="" |     CPARAMS="" |     Shel
+
+
+PROCEDURES (4):
+
+===== Init (5) =====
+PROCEDURE Init
+PARA mrptname
+thisform.rptname=mrptname
+thisform.mfname.value='\&DIRPATH\excell\'+RTRIM(G_USERNAME)+'_'+'TEST'
+ENDPROC
+
+===== Click (12) =====
+PROCEDURE Click
+if empty(thisform.mfname.value)
+ mfname='\&DIRPATH\PDF\test'
+else
+ mfname=rtrim(thisform.mfname.value) 
+ENDIF
+G_MFILE=ALIAS()
+set proc to export
+RPTNAME=thisform.rptname
+do mypdf WITH MFNAME,RPTNAME
+
+ENDPROC
+
+===== Click (39) =====
+PROCEDURE Click
+if empty(thisform.mfname.value)
+ mfname='\&DIRPATH\EXCELL\test'
+else
+ mfname=rtrim(thisform.mfname.value) 
+endi
+XFNAME=MFNAME+'_1'
+COPY TO &XFNAME TYPE XLS
+RPTNAME=thisform.rptname
+*IF !EMPTY(RPTNAME)
+* set proc to export
+* do myxls WITH MFNAME,RPTNAME
+*ENDI 
+cMessageTitle = 'Excell '+RTRIM(XFNAME)
+cMessageText = 'Open Excell'
+nDialogType = 4 + 16 + 0
+*  3 = Yes and No buttons
+*  32 = Question mark icon
+*  256 = Second button is default
+nAnswer = MESSAGEBOX(cMessageText, nDialogType, cMessageTitle)
+*MESSAGEBOX(NANSWER)
+DO CASE
+   CASE nAnswer = 6
+    XFNAME=XFNAME+'.XLS'
+    DECLARE INTEGER ShellExecute IN shell32.dll ; 
+    INTEGER hndWin, STRING cAction, STRING cFileName, ; 
+    STRING cParams, STRING cDir, INTEGER nShowWin
+    cFileName =XFNAME
+    cAction = "open" 
+    CDIR=""
+    CPARAMS=""
+    ShellExecute(0,cAction,cFileName,CPARAMS,CDIR,1)   
+ENDCASE
+
+
+
+
+
+ENDPROC
+
+===== Click (26) =====
+PROCEDURE Click
+if empty(thisform.mfname.value)
+ mfname='c:\&DIRPATH\PDF\test'
+else
+ mfname=SYS(5)+'\'+rtrim(thisform.mfname.value) 
+ENDIF
+G_MFILE=ALIAS()
+set proc to export
+RPTNAME=thisform.rptname
+*do mypdf1 WITH MFNAME,RPTNAME
+DO myword WITH mfname,rptname
+do mypdf WITH MFNAME,RPTNAME
+DECLARE INTEGER ShellExecute IN shell32.dll ;
+    INTEGER hwnd, STRING lpOperation, STRING lpFile, ;
+    STRING lpParameters, STRING lpDirectory, INTEGER nShowCmd
+
+lcPDF = MFNAME+'.pdf'
+lcWord = "winword.exe"   && Word executable
+
+* Ensure path has quotes if spaces exist
+lcParams = '"' + lcPDF + '"'
+
+*MESSAGEBOX(lcParams)
+ShellExecute(0, "open", lcWord, lcParams, "", 1)
+
+ENDPROC

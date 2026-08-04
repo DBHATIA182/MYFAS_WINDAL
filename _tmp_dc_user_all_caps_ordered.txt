@@ -1,0 +1,38 @@
+0:Form1
+1:Ending Receipt No.
+2:Dharra/Production
+3:Add
+4:Sale
+5:Purchase
+6:Voucher
+7:Master
+8:Bikri
+9:DELETE
+10:EDIT
+11:ADD
+12:ADD
+13:ACCESS
+14:Edit
+15:Delete
+16:Ibl Payment Limit
+17:Exit
+18:Save
+19:USER FORM
+20:Ibl Payment Y/N
+21:P&L/B.Sheet Access
+22:Administrator Password
+23:Consignment Stock  
+24:Re-Set User Password
+25:SuperVisor Y/N
+26:Freeze Entries Date
+27:Cash Receipt
+28:Define Company for User
+29:Freeze Days
+30:Tds Voucher
+31:Receipt Counter No.
+32:Trial Balance Access 
+33:Gate Pass Inward/Outward
+34:Starting Receipt No.
+35:Purchase Order
+36:Sales Order
+37:Gate Pass Dispatch

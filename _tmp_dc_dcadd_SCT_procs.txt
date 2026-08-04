@@ -1,0 +1,1955 @@
+PROCEDURE_COUNT 65
+
+===== setbtn (61 lines) =====
+PROCEDURE setbtn
+DO case
+	CASE THISFORM.BTNKEY='new'
+		thisform.cmdnew.enabled=.F.
+		thisform.cmdedit.enabled=.F.
+		thisform.cmddel.enabled=.F.
+		thisform.cmdsave.enabled=.T.
+		thisform.cmdexit.enabled=.T.
+		thisform.cmdlist.enabled=.F.
+		THISFORM.CMDNEXT.ENABLED=.F.
+		THISFORM.CMDFIRST.ENABLED=.F.
+		THISFORM.CMDFIND.ENABLED=.F.
+ 	    THISFORM.CMDTOP.ENABLED=.F.
+		THISFORM.CMDBOT.ENABLED=.F.
+        THISFORM.CMDREF.ENABLED=.F.
+	CASE THISFORM.BTNKEY='edit'
+		thisform.cmdnew.enabled=.F.
+		thisform.cmdedit.enabled=.F.
+		thisform.cmddel.enabled=.F.
+		thisform.cmdsave.enabled=.T.
+		thisform.cmdexit.enabled=.T.
+		thisform.cmdlist.enabled=.F.
+		THISFORM.CMDFIRST.ENABLED=.F.
+		THISFORM.CMDNEXT.ENABLED=.F.
+		THISFORM.CMDFIND.ENABLED=.F.
+ 	    THISFORM.CMDTOP.ENABLED=.F.
+		THISFORM.CMDBOT.ENABLED=.F.
+        THISFORM.CMDREF.ENABLED=.F.  
+	CASE THISFORM.BTNKEY='del'
+		thisform.cmdnew.enabled=.F.
+		thisform.cmdedit.enabled=.F.
+		thisform.cmddel.enabled=.F.
+		thisform.cmdsave.enabled=.T.
+		thisform.cmdexit.enabled=.T.
+		thisform.cmdlist.enabled=.F.
+		THISFORM.CMDFIND.ENABLED=.F.
+		THISFORM.CMDNEXT.ENABLED=.F.
+		THISFORM.CMDFIND.ENABLED=.F.
+ 	    THISFORM.CMDTOP.ENABLED=.F.
+		THISFORM.CMDBOT.ENABLED=.F.
+        THISFORM.CMDREF.ENABLED=.F.  
+	CASE THISFORM.BTNKEY=''
+		thisform.cmdnew.enabled=.T.
+		thisform.cmdedit.enabled=.F.
+		thisform.cmddel.enabled=.F.
+		thisform.cmdsave.enabled=.F.
+		thisform.cmdexit.enabled=.T.
+		thisform.cmdlist.enabled=.t.
+		THISFORM.CMDFIND.ENABLED=.T.
+		THISFORM.CMDNEXT.ENABLED=.T.
+		THISFORM.CMDFIRST.ENABLED=.T.
+ 	    THISFORM.CMDTOP.ENABLED=.T.
+		THISFORM.CMDBOT.ENABLED=.T.
+        THISFORM.CMDREF.ENABLED=.T.
+ENDCASE
+RETU
+
+
+
+
+ENDPROC
+
+===== validate (167 lines) =====
+PROCEDURE validate
+IF THISFORM.SAVEBTN='new' .OR. THISFORM.SAVEBTN='edit' .or. THISFORM.SAVEBTN='del'
+	IF THISFORM.SAVEBTN='del'
+       IF EMPTY(THISFORM.MOD_reason.Value) AND G_AUDIT_TRAIL='Y'
+        MESSAGEBOX('!!! Enter Valid Reason for Deletion !!!')
+        THISFORM.SAVEDATA='N'
+       ELSE
+	    thisform.mydel
+		thisform.SAVEDATA='Y'
+	   ENDI	
+	ENDI
+	IF THISFORM.SAVEBTN='new' .or. THISFORM.SAVEBTN='edit'
+*----------------------------- VALIDATION STARTS
+		IF THISFORM.SAVEBTN='new'
+  		    MTYPE=THISFORM.TYPE
+		    BDT=THISFORM.BILL_DATE.VALUE
+		    BNO=THISFORM.BILL_NO.Value
+		    BTP=RTRIM(THISFORM.B_TYPE.Value)
+			MVAR='SELECT * from SALE where comp_code=?G_COMPCODE AND '+;
+				 'TYPE=?MTYPE and BILL_no=?BNO AND B_TYPE=?BTP'
+			If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+            ENDIF
+            SELECT * FROM X0 INTO CURSOR X1	 
+			IF _tally<>0
+				MESSAGEBOX('!!! Challan No.Already Exist !!!')
+				thisform.SAVEDATA='N'
+			ELSE
+				thisform.SAVEDATA='Y'
+			ENDI
+		ELSE
+			thisform.SAVEDATA='Y'
+		ENDI
+*
+		IF THISFORM.SAVEDATA='Y'
+			IF THISFORM.bill_date.VALUE<G_SDATE .OR. THISFORM.bill_date.VALUE>G_EDATE
+				MESSAGEBOX('!!! Invalid Date Range !!!')
+				thisform.SAVEDATA='N'
+			ELSE
+				thisform.SAVEDATA='Y'
+			ENDI
+		ENDI
+*
+		IF THISFORM.SAVEDATA='Y'
+			MCODE=RTRIM(THISFORM.MCODE.VALUE)
+            MVAR='SELECT * FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE'
+            If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+            ENDIF
+            SELECT * FROM X0 INTO CURSOR X1
+			IF _TALLY=0
+				MESSAGEBOX('!!! Invalid A/c Code !!!')
+				thisform.SAVEDATA='N'
+			ELSE
+				thisform.SAVEDATA='Y'
+			ENDI
+		ENDI
+*
+        IF THISFORM.SAVEDATA='Y'
+         IF THISFORM.SAVEBTN='edit' AND G_AUDIT_TRAIL='Y'
+          IF EMPTY(THISFORM.MOD_reason.Value)
+           MESSAGEBOX('!!! Enter Valid Reason for Modification !!!')
+           THISFORM.SAVEDATA='N'
+           THISFORM.MOD_Reason.SetFocus
+          ENDI
+         endi
+        ENDIF
+
+*
+		IF THISFORM.SAVEDATA='Y'
+		    IF THISFORM.SAVEBTN='edit'  
+		     thisform.mydel
+		    endi
+			MDETAIL='SALE BILL NO.:'+STR(THISFORM.BILL_NO.VALUE,6)
+			*thisform.BILL_date.value=date()
+			select * from DCTMPGRD WHERE item_code<>0 ORDER BY trn_no INTO CURSOR myx1
+			GO TOP
+			MICODE=ITEM_CODE
+			STOR 0 TO TB,TK,TH,TQ,TW,TEDAMT,MLDAMI,MLBROK
+			XN=1
+			MTYPE=THISFORM.TYPE
+			BDT=THISFORM.BILL_DATE.VALUE
+			BNO=THISFORM.BILL_NO.Value
+			BTP=RTRIM(THISFORM.B_TYPE.Value)
+			BTYPE=RTRIM(THISFORM.B_TYPE.Value)
+			VDATE=THISFORM.V_DATE.VALUE
+			MCODE=RTRIM(THISFORM.MCODe.Value)
+			GRNO=RTRIM(THISFORM.GR_NO.Value)
+			MTPT=RTRIM(THISFORM.TPT.Value)
+			MTRUCK=RTRIM(THISFORM.TRUCK.Value)
+			MFORM=RTRIM(THISFORM.FORM.Value)
+			MREM=RTRIM(THISFORM.REMARKS.Value)
+			UNAME=RTRIM(G_USERNAME)
+			EDATE=DATE()
+			ETIME=RTRIM(TIME())
+			M_MOD_REASON=RTRIM(THISFORM.MOD_reason.Value)
+			M_BK_CODE=RTRIM(THISFORM.BK_CODE.Value)
+			IF THISFORM.TYPE='DC' OR THISFORM.TYPE='EC'
+			 THISFORM.CH_NO.VALUE=THISFORM.BILL_NO.VALUE
+			ENDIF
+			CHNO=THISFORM.CH_NO.VALUE
+			IF EMPTY(BTP)
+			 BTP='N'
+			ENDI
+			SCAN
+				SCATTER MEMVAR
+				TQ=TQ+M.QNTY
+				TW=TW+M.WEIGHT
+				DO CASE
+				 CASE M.STATUS='B'
+				  TB=TB+M.QNTY
+				 CASE M.STATUS='K'
+				  TK=TK+M.QNTY
+				 CASE M.STATUS='H'
+				  TH=TH+M.QNTY
+				ENDCASE   
+				TRNNO=RECNO()
+				IF XN=1
+				 MBAMT=THISFORM.BILL_AMT.VALUE
+				 XN=0
+				ELSE
+				 MBAMT=0
+				ENDI 
+				M.SUP_CODE=RTRIM(M.SUP_CODE)
+				M.GOD_CODE=RTRIM(M.GOD_CODE)
+				M.MARKA=RTRIM(M.MARKA)
+				M.COST_CODE=RTRIM(M.COST_CODE)
+				TRNNO=M.TRN_NO
+				ETYPE='S'
+	 		    MVAR='INSERT INTO SALE(COMP_CODE,COMP_YEAR,TYPE,BILL_NO,B_TYPE,BILL_DATE,V_DATE,CODE,'+;
+                     'GR_NO,TRUCK_no,TPT,FORM,BILL_AMT,ITEM_CODE,LOT,STATUS,B_NO,SUP_CODE,QNTY,WEIGHT,RATE,AMOUNT,'+;
+                     'GOD_CODE,TRN_NO,SUP_DATE,REMARKS,USER_NAME,ENT_DATE,SB_NO,SB_TYPE,SB_DATE,CH_NO,BK_CODE,PACKING,SO_NO,ENT_TIME,MOD_REASON,MARKA,COST_CODE) '+;
+				     'VALUES (?G_COMPCODE,?G_COMPYEAR,?MTYPE,?BNO,?BTP,?BDT,?VDATE,?MCODE,?GRNO,?MTRUCK,?MTPT,?MFORM,'+;
+                     '?MBAMT,?M.ITEM_CODE,?M.LOT,?M.STATUS,?M.B_NO,?M.SUP_CODE,?M.QNTY,?M.WEIGHT,?M.RATE,?M.AMOUNT,'+;
+                     '?M.GOD_CODE,?TRNNO,?M.SUP_DATE,?MREM,?UNAME,?EDATE,?CHNO,?BTP,?BDT,?CHNO,?M_BK_CODE,?M.PACKING,?M.SO_NO,?ETIME,?M_MOD_REASON,?M.MARKA,?M.COST_CODE)'
+                If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+                ENDIF                  
+                *
+                IF THISFORM.TYPE='EC' AND THISFORM.BILL_DATE.Value>=G_EXPORT_STOCK_dATE
+                 SETYPE='S'
+                 MVAR='INSERT INTO LOTSTOCK(COMP_CODE,COMP_YEAR,VR_TYPE,VR_DATE,VR_NO,TYPE,E_TYPE,SUP_CODE,ITEM_CODE,STATUS,QNTY,WEIGHT,RATE,'+;
+			          'AMOUNT,LOT,B_NO,GOD_CODE,SUP_DATE,CODE,G_WEIGHT,A_WEIGHT,TRN_NO,USER_NAME,ENT_DATE,ENT_TIME,COST_CODE) VALUES '+;
+			          '(?G_COMPCODE,?G_COMPYEAR,?mTYPE,?BDT,?BNO,?BTYPE,?SETYPE,'+;
+			          '?M.SUP_CODE,?M.ITEM_CODE,?M.STATUS,?M.QNTY,?M.WEIGHT,?M.RATE,?M.AMOUNT,?M.LOT,?M.B_NO,?M.GOD_CODE,?M.SUP_DATE,'+;
+			          '?MCODE,?M.WEIGHT,?M.WEIGHT,?M.TRN_NO,?G_USERNAME,?EDATE,?ETIME,?M.COST_CODE)'
+				 If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+                 ENDIF         
+                 
+                ENDI
+				SELECT MYX1
+			ENDSCAN
+			*
+		thisform.cmdnew.setfocus()
+		ENDI
+	ENDI
+ENDI
+IF thisform.SAVEDATA='N'
+	thisform.BILL_date.SETFOCUS()
+ENDI
+
+ENDPROC
+
+===== mainform (37 lines) =====
+PROCEDURE mainform
+THISFORM.SETBTN()
+thisform.helpbtn.enabled=.T.
+THISFORM.ENABLEDISABLE(.F.,' ')
+DO CASE
+CASE THISFORM.BTNKEY='new' 
+ THISFORM.ENABLEDISABLE(.T.,'X')
+ MTYPE=THISFORM.TYPE
+ MVAR='select max(bill_no) mybill from SALE where COMP_CODE=?G_COMPCODE AND type=?MTYPE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR X1
+ THISFORM.BILL_NO.VALUE=IIF(ISNULL(MYBILL),1,MYBILL+1)
+ THISFORM.BILL_NO.SETFOCUS
+ *
+CASE THISFORM.BTNKEY='edit' 
+ THISFORM.ENABLEDISABLE(.T.,'')
+ THISFORM.MBDT=THISFORM.BILL_DATE.VALUE
+ THISFORM.MBNO=THISFORM.BILL_NO.VALUE
+ THISFORM.MBTP=THISFORM.B_TYPE.VALUE
+ THISFORM.BILL_NO.ENABLED=.F.
+ THISFORM.B_TYPE.ENABLED=.F.
+ thisform.BILL_DATE.setfocus()
+CASE THISFORM.BTNKEY='del'
+ THISFORM.MBDT=THISFORM.BILL_DATE.VALUE
+ THISFORM.MBNO=THISFORM.BILL_NO.VALUE
+ THISFORM.MBTP=THISFORM.B_TYPE.VALUE
+ THISFORM.BILL_NO.ENABLED=.F.
+ THISFORM.B_TYPE.ENABLED=.F.
+ THISFORM.ENABLEDISABLE(.F.,'')
+CASE THISFORM.BTNKEY=''
+ thisform.compcode.value=g_compcode
+ thisform.cmdnew.setfocus()
+endCASE
+ENDPROC
+
+===== sumvalue (8 lines) =====
+PROCEDURE sumvalue
+SELECT SUM(AMOUNT) AMOUNT,SUM(QNTY) QNTY,;
+SUM(WEIGHT) WEIGHT FROM DCTMPGRD INTO CURSOR X1
+THISFORM.MAMT.VALUE=AMOUNT
+THISFORM.MMQTY.Value=QNTY
+THISFORM.MMWGT.Value=WEIGHT
+THISFORM.BILL_AMT.VALUE=THISFORM.MAMT.VALUE
+ENDPROC
+
+===== grdadditem (6 lines) =====
+PROCEDURE grdadditem
+SELECT DCTMPGRD
+thisform.GRID1.SetFocus()
+thisform.GRID1.ActivateCell(thisform.GRID1.ActiveRow+1, 1)
+
+ENDPROC
+
+===== f1_help (16 lines) =====
+PROCEDURE f1_help
+PARAMETERS tbname,fld1,fld2,FLD3,tagname,FILTVALUE,FILTFLD
+IF !EMPTY(FILTVALUE) AND !EMPTY(FILTFLD)
+ MVAR='SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE AND &FILTFLD=?FILTVALUE ORDER BY &FLD1'
+ELSE
+ MVAR='SELECT &FLD1,&FLD2,&FLD3 FROM &TBNAME WHERE COMP_CODE=?G_COMPCODE ORDER BY &FLD1'
+ENDI
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT * FROM X0 INTO CURSOR F1HELP
+DO FORM F1_HELP WITH 'F1HELP'  TO G_XX
+*********************************************************************************
+
+ENDPROC
+
+===== fldselect (7 lines) =====
+PROCEDURE fldselect
+PARA MYVALUE
+DO CASE
+ CASE MYVALUE<>'BLNK'
+ CASE MYVALUE='BLNK'
+ENDCASE
+ENDPROC
+
+===== enabledisable (56 lines) =====
+PROCEDURE enabledisable
+PARA MYVALUE,MYVALUE1
+THISFORM.BILL_DATE.ENABLED=MYVALUE
+THISFORM.BILL_NO.ENABLED=MYVALUE
+THISFORM.B_TYPE.ENABLED=MYVALUE
+THISFORM.V_DATE.ENABLED=MYVALUE
+THISFORM.ITMHLPBTN.ENABLED=MYVALUE
+THISFORM.CDHLPBTN.ENABLED=MYVALUE
+THISFORM.BILL_AMT.ENABLED=MYVALUE
+THISFORM.GR_NO.ENABLED=MYVALUE
+THISFORM.TPT.ENABLED=MYVALUE
+THISFORM.GR_NO.ENABLED=MYVALUE
+THISFORM.TRUCK.ENABLED=MYVALUE
+THISFORM.FORM.ENABLED=MYVALUE
+THISFORM.SUPHLP.ENABLED=MYVALUE
+THISFORM.LOTHLP.ENABLED=MYVALUE
+THISFORM.CURSTOCK.ENABLED=.F.
+THISFORM.REMARKS.ENABLED=MYVALUE
+THISFORM.MOD_reason.Enabled=MYVALUE
+THISFORM.BKhlp.Enabled=MYVALUE
+THISFORM.BK_CODE.Enabled=MYVALUE
+IF thisform.TYPE='DC'
+ THISFORM.CH_no.Enabled=.F.
+ELSE
+ THISFORM.CH_no.Enabled=MYVALUE
+ENDI 
+IF MYVALUE1='X'
+ *thisform.BILL_date.value=date()
+ *THISFORM.CH_NO.Value=0
+ thisform.compcode.value=g_compcode
+ thisform.helpbtn.enabled=.F.
+ *thisform.bill_no.value=0
+ THISFORM.B_TYPE.VALUE='N'
+ *thisform.mcode.value=''
+ thisform.mname.value=''
+ THISFORM.V_DATE.VALUE=CTOD("  /  /    ")
+ THISFORM.BILL_AMT.VALUE=0
+ THISFORM.GR_NO.VALUE=''
+ THISFORM.TPT.VALUE=''
+ THISFORM.GR_NO.VALUE=''
+ THISFORM.TRUCK.VALUE=''
+ THISFORM.FORM.VALUE=''
+ THISFORM.CITY.VALUE=''
+ THISFORM.REMARKS.VALUE=''
+ THISFORM.MMQTY.Value=0
+ THISFORM.MMWGT.Value=0
+ THISFORM.GET_kanta_yn='N'
+ THISFORM.MOD_reason.Value=''
+ THISFORM.BK_CODE.Value=''
+ THISFORM.BKname.Value=''
+ENDI
+IF MYVALUE1='Y'
+ THISFORM.FLDSELECT('BLANK')
+ENDI
+
+ENDPROC
+
+===== salepnt (20 lines) =====
+PROCEDURE salepnt
+MYPATH='\'+DIRPATH+'\PRG\SALEPNT'
+cMessageTitle = 'SALE Bill Printing'
+cMessageText = 'Print Bill?'
+nDialogType = 3 + 32 + 256
+*  3 = Yes and No buttons
+*  32 = Question mark icon
+*  256 = Second button is default
+nAnswer = MESSAGEBOX(cMessageText, nDialogType, cMessageTitle)
+DO CASE
+   CASE nAnswer = 6
+     do &MYPATH with thisform.bill_no.value,thisform.bill_no.value 
+     DO RPTPRG WITH 'SALEPNT','Y'
+   CASE nAnswer = 7
+      do &MYPATH with thisform.bill_no.value,thisform.bill_no.value 
+      DO RPTPRG WITH 'SALEPNT',''
+ENDCASE
+
+
+ENDPROC
+
+===== usertst (13 lines) =====
+PROCEDURE usertst
+PARA FORMTYPE
+DO USERTST WITH G_USERNO,THISFORM.FORMNAME,FORMTYPE
+G_GRANT_PERMISSION='Y'
+DO USER_PERMISSION WITH FORMTYPE,THISFORM.BILL_DATE.Value,G_USERPER
+*MESSAGEBOX(G_USERPER)
+IF G_GRANT_PERMISSION<>'Y'
+ MESSAGEBOX('ACCESS DENIED',0,'USER MESSAGE')
+ CLOSE DATA
+ THISFORM.RELEASE
+endi
+
+ENDPROC
+
+===== paploo (10 lines) =====
+PROCEDURE paploo
+SELECT DCTMPGRD
+THISFORM.P_AMT1.VALUE=ROUND(WEIGHT*THISFORM.PAPLOO1.VALUE/100,2)
+THISFORM.P_AMT2.VALUE=ROUND(WEIGHT*THISFORM.PAPLOO2.VALUE/100,2)
+THISFORM.P_AMT3.VALUE=ROUND(PAPLOO3*(RATE-(THISFORM.PAPLOO1.VALUE+THISFORM.PAPLOO2.VALUE))/100,2)
+REPLACE PAPLOO1 WITH THISFORM.PAPLOO1.Value,PAPLOO2 WITH THISFORM.PAPLOO2.Value,PAPLOO3 WITH THISFORM.PAPLOO3.Value,;
+P_AMT1 WITH THISFORM.P_AMT1.Value,P_AMT2 WITH THISFORM.P_AMT2.Value,P_AMT3 WITH THISFORM.P_AMT3.Value
+
+ 
+ENDPROC
+
+===== commcal (13 lines) =====
+PROCEDURE commcal
+SELECT DCTMPGRD
+DO CASE
+ CASE COMM_CAL=1
+  REPLACE COMMISSION WITH ROUND(AMOUNT*COMM_PER/100,2)
+ CASE COMM_CAL=2
+  REPLACE COMMISSION WITH ROUND(QNTY*COMM_PER,2)
+ CASE COMM_CAL=3
+  REPLACE COMMISSION WITH ROUND(WEIGHT*COMM_PER,2)  
+ENDCASE 
+thisform.sumvalue
+
+ENDPROC
+
+===== gridupdate (42 lines) =====
+PROCEDURE gridupdate
+IF THISFORM.TMPTRNNO.VALUE=0
+ INSERT INTO DCTMPGRD(ITEM_CODE,ITEM_NAME,LOT,STATUS,B_NO,SUP_CODE,SNAME,QNTY,WEIGHT,RATE,CAL,AMOUNT,;
+                     COMM_PER,BROK_PER,COMM_CAL,BROK_CAL,COMMISSION,BROKERAGE,DANE,DANE_WGT,DANE_AMT,;
+                     PAPLOO1,PAPLOO2,PAPLOO3,P_AMT1,P_AMT2,P_AMT3,E_D,E_DAMT,GOD_CODE,SUP_DATE,G_WEIGHT) VALUES;
+                     (THISFORM.ICODE.VALUE,THISFORM.INAME.VALUE,THISFORM.LOT.VALUE,THISFORM.STATUS.VALUE,;
+                      THISFORM.B_NO.VALUE,THISFORM.SUP_CODE.VALUE,THISFORM.SNAME.VALUE,THISFORM.QNTY.VALUE,;
+                      THISFORM.WEIGHT.VALUE,THISFORM.RATE.VALUE,THISFORM.CAL.VALUE,THISFORM.AMOUNT.VALUE,;
+                      THISFORM.COMM_PER.VALUE,THISFORM.BROK_PER.VALUE,THISFORM.COMM_CAL.VALUE,THISFORM.BROK_CAL.VALUE,;
+                      THISFORM.COMMISSION.VALUE,THISFORM.BROKERAGE.VALUE,THISFORM.DANE.VALUE,THISFORM.DANE_WGT.VALUE,;
+                      THISFORM.DANE_AMT.VALUE,THISFORM.PAPLOO1.VALUE,THISFORM.PAPLOO2.VALUE,THISFORM.PAPLOO3.VALUE,;
+                      THISFORM.P_AMT1.VALUE,THISFORM.P_AMT2.VALUE,THISFORM.P_AMT3.VALUE,THISFORM.E_D.VALUE,;
+                      THISFORM.E_DAMT.VALUE,THISFORM.GOD_CODE.VALUE,THISFORM.SUP_DATE.VALUE,THISFORM.G_WEIGHT.VALUE)
+    SELECT MAX(TRN_NO)+1 AS SRNO FROM DCTMPGRD INTO CURSOR X2
+    MSRNO=SRNO
+    SELECT DCTMPGRD
+    GO TOP
+    LOCAT FOR TRN_NO=0
+    REPL TRN_NO WITH MSRNO
+  ELSE
+   SELECT DCTMPGRD
+   LOCAT FOR TRN_NO=THISFORM.TMPTRNNO.VALUE
+   REPL ITEM_CODE WITH THISFORM.ICODE.VALUE,ITEM_NAME WITH THISFORM.INAME.VALUE,LOT WITH THISFORM.LOT.VALUE,;
+   STATUS WITH THISFORM.STATUS.VALUE,B_NO WITH THISFORM.B_NO.VALUE,SUP_CODE WITH THISFORM.SUP_CODE.VALUE,;
+   SNAME WITH THISFORM.SNAME.VALUE,QNTY WITH THISFORM.QNTY.VALUE,WEIGHT WITH THISFORM.WEIGHT.VALUE,;
+   RATE WITH THISFORM.RATE.VALUE,CAL WITH THISFORM.CAL.VALUE,AMOUNT WITH THISFORM.AMOUNT.VALUE,;
+   COMM_PER WITH THISFORM.COMM_PER.VALUE,BROK_PER WITH THISFORM.BROK_PER.VALUE,COMM_CAL WITH THISFORM.COMM_CAL.VALUE,;
+   BROK_CAL WITH THISFORM.BROK_CAL.VALUE,COMMISSION WITH THISFORM.COMMISSION.VALUE,BROKERAGE WITH THISFORM.BROKERAGE.VALUE,;
+   DANE WITH THISFORM.DANE.VALUE,DANE_WGT WITH THISFORM.DANE_WGT.VALUE,DANE_AMT WITH THISFORM.DANE_AMT.VALUE,;
+   PAPLOO1 WITH THISFORM.PAPLOO1.VALUE,PAPLOO2 WITH THISFORM.PAPLOO2.VALUE,PAPLOO3 WITH THISFORM.PAPLOO3.VALUE,;
+   P_AMT1 WITH THISFORM.P_AMT1.VALUE,P_AMT2 WITH THISFORM.P_AMT2.VALUE,P_AMT3 WITH THISFORM.P_AMT3.VALUE,;
+   E_D WITH THISFORM.E_D.VALUE,E_DAMT WITH THISFORM.E_DAMT.VALUE,GOD_CODE WITH THISFORM.GOD_CODE.VALUE,;
+   SUP_DATE WITH THISFORM.SUP_DATE.VALUE,G_WEIGHT WITH THISFORM.G_WEIGHT.VALUE
+  ENDI 
+  THISFORM.SUMVALUE()
+  SELECT DCTMPGRD
+  THISFORM.GRID1.REFRESH
+  THISFORM.FLDSELECT('BLNK')
+  THISFORM.GRID1.REFRESH()
+ 
+
+ENDPROC
+
+===== gridadd (9 lines) =====
+PROCEDURE gridadd
+SELECT DCTMPGRD
+GO TOP
+IF EOF()
+ INSERT INTO DCTMPGRD (TRN_NO) VALUES (1)
+ THISFORM.GRID1.Refresh
+ENDI 
+THISFORM.GRID1.COLUMN2.SETFOCUS
+ENDPROC
+
+===== lotchk (66 lines) =====
+PROCEDURE lotchk
+SELECT DCTMPGRD
+icode=item_code
+mlot=lot
+mstatus=status
+ETYPE='R'
+MVAR='SELECT * FROM LOTSTOCK WHERE COMP_CODE=?G_COMPCODE AND E_TYPE=?ETYPE AND ITEM_CODE=?ICODE AND '+;
+     'LOT=?mLOT AND STATUS=?mSTATUS'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT * FROM X0 INTO CURSOR X1
+IF _TALLY=0
+ MESSAGEBOX('!! INVALID LOT !!')
+ SELECT DCTMPGRD
+ REPLACE lot WITH 0,status WITH '',b_no WITH 0,god_code WITH '',SUP_CODE WITH ''
+ thisform.grid1.refresh
+ thisform.grid1.column2.setfocus
+ELSE
+ bno=b_no
+ scode=RTRIM(sup_code)
+ godcode=NVL(god_code,'')
+ MVAR='SELECT NAME FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?SCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR X1
+ mSNAME=NAME
+ STYPE='R'
+ MVAR='SELECT '+;
+     'SUM(CASE A.E_TYPE WHEN ?STYPE THEN A.QNTY ELSE A.QNTY*-1 END) BQTY,'+;
+     'SUM(CASE A.E_TYPE WHEN ?STYPE THEN A.WEIGHT ELSE A.WEIGHT*-1 END) BWGT '+;
+     'FROM LOTSTOCK A WHERE A.COMP_CODE=?G_COMPCODE AND A.ITEM_CODE=?ICODE '+;
+     'AND A.LOT=?MLOT AND A.STATUS=?MSTATUS'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR LOTX1
+ MBQTY=NVL(BQTY,0)
+ MBWGT=NVL(BWGT,0)       
+ THISFORM.CURSTOCK.CAPTION=STR(BQTY,6)
+ THISFORM.CURSTOCK.ENABLED=.T.
+ SELECT DCTMPGRD
+ IF EMPTY(SUP_DATE)
+  REPLACE sup_date WITH thisform.v_Date.value
+  thisform.grid1.refresh
+ ENDIF
+ SCODE=RTRIM(SCODE)
+ MVAR='SELECT NAME FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?SCODE'
+ SQLEXEC(GNCONNHANDLE,MVAR,'X0')
+ SELECT * FROM X0 INTO CURSOR X1
+ MNAME=NAME
+ SELECT DCTMPGRD
+ REPLACE B_QTY WITH MBQTY,B_WGT WITH MBWGT,SUP_CODE WITH SCODE,B_NO WITH BNO,SNAME WITH MNAME
+ IF EMPTY(GOD_CODE)
+  REPLACE GOD_CODE WITH GODCODE
+ ENDI 
+ THISFORM.GRID1.REFRESH
+ THISFORM.grid1.column9.SETFOCUS                  
+ENDIF
+
+
+ENDPROC
+
+===== amtcal (21 lines) =====
+PROCEDURE amtcal
+CREATE CURSOR TMPCAL ( TYPE N(1),DETAIL C(10))
+INSERT INTO TMPCAL (TYPE,DETAIL) VALUES (1,'WEIGHT')
+INSERT INTO TMPCAL (TYPE,DETAIL) VALUES (2,'Qnty')
+SELECT tmpcal
+GO top
+DEFINE WINDOW MYWIN FROM 10,75 TO 17,100
+ACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER KEYBOARD CHR(23)
+BROW IN WINDOW MYWIN FIELDS type,detail TITLE 'Amount Calculation'
+DEACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER
+IF LASTKEY()=23
+ mtype=type
+ SELECT DCTMPGRD
+ REPLACE cal WITH mtype
+ thisform.amountcal
+ thisform.grid1.column12.setfocus
+endi
+
+ENDPROC
+
+===== damical (22 lines) =====
+PROCEDURE damical
+CREATE CURSOR TMPCAL ( TYPE N(1),DETAIL C(10))
+INSERT INTO TMPCAL (TYPE,DETAIL) VALUES (1,'Amount')
+INSERT INTO TMPCAL (TYPE,DETAIL) VALUES (2,'WEIGHT')
+INSERT INTO TMPCAL (TYPE,DETAIL) VALUES (3,'Qnty  ')
+SELECT tmpcal
+GO top
+DEFINE WINDOW MYWIN FROM 10,75 TO 20,100
+ACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER KEYBOARD CHR(23)
+BROW IN WINDOW MYWIN FIELDS type,detail TITLE 'Dami Calculation'
+DEACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER
+IF LASTKEY()=23
+ mtype=type
+ SELECT DCTMPGRD
+ REPLACE comm_cal WITH mtype
+ thisform.commcal
+ thisform.grid1.column13.setfocus
+endi
+
+ENDPROC
+
+===== brokcal (13 lines) =====
+PROCEDURE brokcal
+SELECT DCTMPGRD
+DO CASE
+CASE BROK_CAL=1
+ REPLACE BROKERAGE WITH ROUND(AMOUNT*BROK_PER/100,2)
+CASE BROK_CAL=2
+ REPLACE BROKERAGE WITH ROUND(QNTY*BROK_PER,2)
+CASE BROK_CAL=3
+ REPLACE BROKERAGE WITH ROUND(WEIGHT*BROK_PER,2)  
+eNDCASE 
+thisform.sumvalue
+
+ENDPROC
+
+===== danecal (21 lines) =====
+PROCEDURE danecal
+SELECT DANE,BAGS,KATTA,HKATTA FROM DANE ORDER BY 1 INTO CURSOR X1
+DEFINE WINDOW MYWIN FROM 10,50 TO 25,100
+ACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER KEYBOARD CHR(23)
+BROW IN WINDOW MYWIN TITLE 'Dane Type'
+DEACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER
+IF LASTKEY()=23
+ mtype=DANE
+ SELECT DCTMPGRD
+ REPLACE DANE WITH mtype
+ thisform.DANEAMTCAL
+ thisform.grid1.column15.setfocus
+endi
+
+
+
+
+
+ENDPROC
+
+===== amountcal (13 lines) =====
+PROCEDURE amountcal
+SELECT DCTMPGRD
+IF  WEIGHT<>0
+ IF G_WGTKQ='Q'
+  REPLACE AMOUNT WITH ROUND(WEIGHT*RATE,2)
+ ELSE
+  REPLACE AMOUNT WITH ROUND(WEIGHT*RATE/100,2)
+ ENDIF
+ELSE
+ REPLACE AMOUNT WITH ROUND(QNTY*RATE,2)
+ENDI 
+thisform.sumvalue
+ENDPROC
+
+===== dalcal (22 lines) =====
+PROCEDURE dalcal
+CREATE CURSOR TMPCAL ( TYPE N(1),DETAIL C(10))
+INSERT INTO TMPCAL (TYPE,DETAIL) VALUES (1,'Amount')
+INSERT INTO TMPCAL (TYPE,DETAIL) VALUES (2,'WEIGHT')
+INSERT INTO TMPCAL (TYPE,DETAIL) VALUES (3,'Qnty  ')
+SELECT tmpcal
+GO top
+DEFINE WINDOW MYWIN FROM 10,75 TO 17,100
+ACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER KEYBOARD CHR(23)
+BROW IN WINDOW MYWIN FIELDS type,detail TITLE 'Dalali Calculation'
+DEACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER
+IF LASTKEY()=23
+ mtype=type
+ SELECT DCTMPGRD
+ REPLACE BROK_cal WITH mtype
+ thisform.BROKCAL
+ thisform.grid1.column14.setfocus
+endi
+
+ENDPROC
+
+===== daneamtcal (20 lines) =====
+PROCEDURE daneamtcal
+SELECT DCTMPGRD
+MDANE=RTRIM(NVL(DANE,''))
+MSTATUS=STATUS
+MVAR='SELECT * FROM DANE WHERE COMP_CODE=?G_COMPCODE AND DANE=?MDANE'
+MBAGS=BAGS
+MKATTA=KATTA
+MHKATTA=HKATTA
+SELECT DCTMPGRD
+DO CASE
+ CASE MSTATUS='B'
+  REPLACE DANE_WGT WITH ROUND(QNTY*MBAGS,3)
+ CASE MSTATUS='K'
+  REPLACE DANE_WGT WITH ROUND(QNTY*MKATTA,3)
+ CASE MSTATUS='H'
+  REPLACE DANE_WGT WITH ROUND(QNTY*HKATTA,3)
+ENDCASE
+
+
+ENDPROC
+
+===== ml_damical (11 lines) =====
+PROCEDURE ml_damical
+SELECT DCTMPGRD
+PAMT4=ROUND(WEIGHT*THISFORM.PAPLOO4.VALUE/100,2)
+THISFORM.ML_BROKAMT.Value=ROUND((AMOUNT-PAMT4)*THISFORM.ML_BROK.VALUE/100,2)
+THISFORM.ML_DAMIAMT.VALUE=PAMT4-THISFORM.ML_BROKAMT.Value
+thisform.p_amt4.Value=pamt4
+REPLACE P_AMT4 WITH PAMT4,ML_DAMI WITH THISFORM.ML_DAMI.Value,ML_DAMIAMT WITH THISFORM.ML_DAMIAMT.Value,;
+ML_BROK WITH THISFORM.ML_BROK.Value,ML_BROKAMT WITH THISFORM.ML_BROKAMT.Value,paploo4 WITH thisform.paploo4.Value
+
+
+ENDPROC
+
+===== mydel (61 lines) =====
+PROCEDURE mydel
+MTYPE=THISFORM.TYPE
+BNO=THISFORM.MBNO
+BTP=RTRIM(THISFORM.MBTP)
+BDT=THISFORM.MBDT
+IF EMPTY(BTP)
+ BTP='X'
+ENDI
+MVAR="Delete from SALE where comp_code=?G_COMPCODE AND TYPE=?MTYPE AND "+;
+	 "BILL_no=?BNO and NVL(TRIM(b_type),'X')=?BTP"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+*
+IF THISFORM.TYPE='EC' AND THISFORM.BILL_dATE.Value>=G_EXPORT_STOCK_DATE
+ **********************************************AUDTI TABLE LOTSTOCK
+ EDATE=DATE()
+ ETIME=TIME()
+
+ IF THISFORM.SAVEBtn='edit' 
+  m_mod_type='E'
+  M_MOD_REASON='MODIFICATION'
+ ELSE
+  M_MOD_TYPE='D'
+  M_MOD_REASON='DELETE'
+ ENDI 
+ *
+ MVAR='SELECT MAX(MOD_DEL_NO) MOD_DEL_NO FROM AUDIT_LOTSTOCK where comp_code=?G_COMPCODE AND vr_type=?MTYPE and '+;
+  	  'vr_no=?BNO and type=?BTP'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF	 
+ SELECT NVL(MOD_DEL_NO,0)+1 MOD_DEL_NO FROM X0 INTO CURSOR X1
+ *
+ M_MOD_DEL_NO=MOD_DEL_NO
+ *	 
+ MVAR='INSERT INTO AUDIT_LOTSTOCK SELECT * FROM LOTSTOCK where comp_code=?G_COMPCODE AND vr_type=?MTYPE and '+;
+  	  'vr_no=?BNO and type=?BTP'
+ If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF	 
+ *
+ MVAR='UPDATE AUDIT_LOTSTOCK SET MOD_DEL_USER_NAME=?G_USERNAME,MOD_DEL_ENT_DATE=?EDATE,MOD_DEL_NO=?M_MOD_DEL_NO,MOD_DEL_TYPE=?M_MOD_TYPE,'+;
+      'MOD_DEL_ENT_TIME=?ETIME,MOD_DEL_REASON=?M_MOD_REASON where comp_code=?G_COMPCODE AND vr_type=?MTYPE and '+;
+ 	  'vr_no=?BNO and type=?BTP AND NVL(MOD_DEL_NO,0)=0'
+ If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF	 
+***********************************************************************************
+ENDI
+MVAR='Delete from LOTSTOCK where comp_code=?G_COMPCODE AND vr_type=?MTYPE '+;
+     'and vr_no=?BNO and type=?BTP'
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+ENDPROC
+
+===== search (16 lines) =====
+PROCEDURE search
+thisform.bill_no.value=bill_no
+THISFORM.B_TYPE.Value=B_TYPE
+MVAR='SELECT BILL_NO,B_TYPE FROM SALE A WHERE A.COMP_CODE=?G_COMPCODE AND A.TYPE=?TYPE '+;
+     'GROUP BY BILL_NO,B_TYPE ORDER BY 1 '
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT * FROM X0 INTO CURSOR X1
+GO TOP
+THISFORM.GETVAL
+SELECT FSEARCH
+
+
+ENDPROC
+
+===== getval (101 lines) =====
+PROCEDURE getval
+ THISFORM.BILL_DATE.VALUE=CAST(BILL_DATE AS DATE)
+ thisform.mcode.value=NVL(CODE,'')
+ THISFORM.BK_CODE.Value=NVL(BK_CODE,'')
+ THISFORM.V_DATE.VALUE=CAST(V_DATE AS DATE)
+ THISFORM.BILL_AMT.VALUE=NVL(BILL_AMT,0)
+ THISFORM.GR_NO.VALUE=NVL(GR_NO,'')
+ THISFORM.TPT.VALUE=NVL(TPT,'')
+ THISFORM.TRUCK.VALUE=NVL(TRUCK_NO,'')
+ THISFORM.FORM.VALUE=NVL(FORM,'')
+ THISFORM.REMARKS.VALUE=NVL(REMARKS,'')
+ THISFORM.CH_NO.Value=NVL(CH_NO,0)
+ THISFORM.MOD_reason.Value=NVL(MOD_REASON,'')
+ MCODE=RTRIM(THISFORM.MCODE.VALUE)
+ MVAR='SELECT * FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR X1
+ THISFORM.MNAME.VALUE=NVL(NAME,'')
+ *
+ MCODE=RTRIM(THISFORM.BK_CODE.VALUE)
+ MVAR='SELECT * FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR X1
+ THISFORM.BKNAME.VALUE=NVL(NAME,'')
+ *
+ * 
+ MTYPE=RTRIM(THISFORM.TYPE)
+ BNO=THISFORM.BILL_NO.VALUE
+ BTP=RTRIM(THISFORM.B_TYPE.VALUE)
+ IF EMPTY(BTP)
+  BTP='X'
+ ENDI
+ MVAR="SELECT * FROM SALE WHERE COMP_CODE=?G_COMPCODE AND TYPE=?MTYPE AND BILL_NO=?BNO AND NVL(TRIM(B_TYPE),'X')=?BTP "+;
+      "ORDER BY TRN_NO"
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR MX1
+ *
+ thisform.GRID1.init()
+* THISFORM.RESIZEGrid
+ SELECT MX1
+ SCAN  
+  SCATTER MEMVAR
+  M.SO_NO=NVL(M.SO_NO,0)
+  M.GOD_CODE=NVL(M.GOD_CODE,'')
+  M.STATUS=NVL(M.STATUS,'')
+  M.SUP_CODE=NVL(M.SUP_CODE,'')
+  MCODE=RTRIM(M.SUP_CODE)
+  M.SUP_DATE=NVL(M.SUP_DATE,G_BLNKDT)
+  M.B_NO=NVL(M.B_NO,0)
+  M.RATE=NVL(M.RATE,0)
+  M.WEIGHT=NVL(M.WEIGHT,0)
+  M.AMOUNT=NVL(M.AMOUNT,0)
+  M.PACKING=NVl(M.PACKING,0)
+  M.COST_CODE=NVL(M.COST_CODE,'')
+  M.MARKA=NVL(M.MARKA,'')
+  IF M.PACKING=0
+   IF G_WGTKQ='Q'
+    M.PACKING=ROUND((WEIGHT/QNTY)*100,0)
+   ELSE
+    M.PACKING=ROUND((WEIGHT/QNTY),0)     
+   ENDI    
+  ENDI
+  MVAR='SELECT * FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE'
+  If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+  ENDIF
+  SELECT * FROM X0 INTO CURSOR X1
+  M.SNAME=NAME
+  SELECT MX1
+  ICODE=M.ITEM_CODE
+  
+  MVAR='select * from ITEMMAST where comp_code=?G_COMPCODE and ITEM_CODE=?ICODE'
+  If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+   ENDIF
+  SELECT * FROM X0 INTO CURSOR X1
+  M.ITEM_NAME=ITEM_NAME
+  INSERT INTO DCTMPGRD FROM MEMVAR
+  SELECT MX1
+ ENDSCAN
+ SELECT DCTMPGRD
+ GO TOP 
+ THISFORM.FLDSELECT('FILL')
+ SELECT DCTMPGRD
+ GO TOP
+ THISFORM.GRID1.REFRESH()
+ doevents
+ THISFORM.SUMVALUE()
+
+ENDPROC
+
+===== refqry (13 lines) =====
+PROCEDURE refqry
+MTYPE=THISFORM.TYPE
+MVAR='SELECT BILL_NO,B_TYPE FROM SALE A WHERE A.COMP_CODE=?G_COMPCODE AND A.TYPE=?TYPE '+;
+     'GROUP BY BILL_NO,B_TYPE ORDER BY 1 '
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT * FROM X0 INTO CURSOR X1
+GO TOP
+THISFORM.SEARCH()
+
+ENDPROC
+
+===== resizescreen (52 lines) =====
+PROCEDURE resizescreen
+LOCAL lnHeight, lnWidth, lnHeightdiff, lnWidthdiff,loColumn
+lnHeight = 768   && The height of the original resolution
+lnWidth = 1024    && The width of the original resolution
+lnHeightdiff = 0 && Variable to hold the height difference
+lnWidthdiff = 0  && Variable to hold the width difference
+IF SYSMETRIC(2) <> lnHeight OR SYSMETRIC(1)<>lnWidth && If this is not 1024x768 resolution
+   lnHeightDiff = SYSMETRIC(2) / lnHeight
+   lnWidthDiff = SYSMETRIC(1) / lnWidth
+   This.Height = This.Height * lnHeightDiff
+   This.Width = This.Width * lnWidthDiff
+   *This.Top = This.Top * lnHeightDiff
+   *This.Left = This.Left * lnHeightDiff
+   THIS.Top=0
+   THIS.Left=0
+   FOR i = 1 TO This.ControlCount
+      WITH This.Controls(i)
+       IF UPPER( ALLTRIM( .Baseclass ) ) = 'GRID'
+          .Height = .Height * lnHeightDiff
+          .Width = .Width * lnWidthDiff
+          .RowHeight = .RowHeight * lnheightdiff
+          .HeaderHeight = .HeaderHeight * lnHeightDiff
+          *.Top = .Top * lnHeightdiff
+          *.Left = .Left * lnWidthdiff
+          DIMENSION lnColumnWidths[.ColumnCount],lnColumnfontsizes[.ColumnCount]
+
+          FOR lnCol = 1 TO .ColumnCount
+           lnColumnWidths[lnCol] = .Columns[lnCol].Width
+           lnColumnFontsizes[lnCol] = .Columns[lnCol].Fontsize
+          ENDFOR 
+          *.Fontsize = .FontSize * ((.5 * lnWidthdiff) + (.5 * lnHeightdiff))&&INT( .FontSize * lnWidthdiff )
+          FOR lnCol = 1 TO .ColumnCount
+          .Columns[lnCol].Width = lnColumnWidths[lnCol]*(lnWidthdiff)
+          .Columns[lnCol].Fontsize = lnColumnFontSizes[lnCol]* ((.5 * lnWidthdiff) + (.5 * lnHeightdiff))
+          .Columns[lnCol].Fontbold=.t.
+          ENDFOR 
+       ELSE
+         .Height = .Height * lnHeightdiff
+         .Width = .Width * lnWidthdiff
+         .Top = .Top * lnHeightdiff
+         .Left = .Left * lnWidthdiff
+         IF TYPE(".FontSize") # "U"
+           && The IF ensures the control has a FontSize property
+          .FontSize = .FontSize * ((.5 * lnWidthdiff) + (.5 * lnHeightdiff))
+         ENDIF         
+       ENDI 
+      ENDWITH
+   ENDFOR
+ENDIF
+ThisForm.Refresh()
+
+ENDPROC
+
+===== resizegrid (38 lines) =====
+PROCEDURE resizegrid
+LOCAL lnHeight, lnWidth, lnHeightdiff, lnWidthdiff
+lnHeight = 768   && The height of the original resolution
+lnWidth = 1024    && The width of the original resolution
+lnHeightdiff = 0 && Variable to hold the height difference
+lnWidthdiff = 0  && Variable to hold the width difference
+IF SYSMETRIC(2) <> lnHeight OR SYSMETRIC(1)<>lnWidth && If this is not 1024x768 resolution
+   lnHeightDiff = SYSMETRIC(2) / lnHeight
+   lnWidthDiff = SYSMETRIC(1) / lnWidth
+   FOR i = 1 TO This.ControlCount
+      WITH This.Controls(i)
+       IF UPPER( ALLTRIM( .Baseclass ) ) = 'GRID'
+          .Height = .Height * lnHeightDiff
+          .Width = .Width * lnWidthDiff
+          .RowHeight = .RowHeight * lnheightdiff
+          .HeaderHeight = .HeaderHeight * lnHeightDiff
+          *.Top = .Top * lnHeightdiff
+          *.Left = .Left * lnWidthdiff
+          DIMENSION lnColumnWidths[.ColumnCount]
+          DIMENSION lnColumnfontsizes[.ColumnCount]
+          FOR lnCol = 1 TO .ColumnCount
+           lnColumnWidths[lnCol] = .Columns[lnCol].Width
+           lnColumnFontsizes[lnCol] = .Columns[lnCol].Fontsize
+          ENDFOR 
+          *.Fontsize = .FontSize * ((.5 * lnWidthdiff) + (.5 * lnHeightdiff))&&INT( .FontSize * lnWidthdiff )
+          FOR lnCol = 1 TO .ColumnCount
+          .Columns[lnCol].Width = lnColumnWidths[lnCol]*((lnWidthdiff))
+          .Columns[lnCol].Fontsize = lnColumnFontSizes[lnCol]* ((.5 * lnWidthdiff) + (.5 * lnHeightdiff))
+          .Columns[lnCol].Fontbold=.t.
+          .Columns[lnCol].Fontsize=10
+          ENDFOR 
+       ENDI 
+      ENDWITH
+   ENDFOR
+ENDIF
+ThisForm.Refresh()
+
+ENDPROC
+
+===== KeyPress (49 lines) =====
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+IF NKEYCODE=34
+ THISFORM.GREm.SetFocus
+ENDI
+if nkeycode=27
+ SELECT DCTMPGRD
+ GVALUE=THISFORM.GRID1.ACTIVEROW
+ IF GVALUE<>0
+  THISFORM.SUMVALUE
+  THISFORM.GR_NO.SETFOCUS
+ ELSE
+  THISFORM.RELEASE 
+ ENDI 
+ENDI 
+IF NKEYCODE=28 
+ SELECT DCTMPGRD
+ GVALUE=THISFORM.GRID1.ACTIVEROW
+ IF GVALUE<>0
+  IF THISFORM.GRID1.RELATIVECOLUMN = 2
+   thisform.itmhlpbtn.click
+  ENDIF
+  IF THISFORM.GRID1.RELATIVECOLUMN = 3
+   thisform.SOHLP.click
+  ENDIF
+  
+  IF thisform.grid1.RelativeColumn=4 
+   THISFORM.LOTHLP.CLICK
+  ENDI
+  IF THISFORM.GRID1.RELATIVECOLUMN=8
+   THISFORM.SUPHLP.CLICK
+  ENDIF
+  *
+  IF THISFORM.GRID1.RELATIVECOLUMN=9
+   THISFORM.COSTHLP.CLICK
+  ENDIF
+  IF THISFORM.GRID1.RELATIVECOLUMN=10
+   THISFORM.MARKAHLP.CLICK
+  ENDIF
+  
+  IF THISFORM.GRID1.RELATIVECOLUMN=13
+   THISFORM.KANTAHLP.CLICK
+  ENDI 
+   
+ ENDI 
+ENDI
+
+
+ENDPROC
+
+===== Init (36 lines) =====
+PROCEDURE Init
+PARAMETERS rpttype,GVRDATE,GVRNO,GTYPE
+thisform.type=rpttype
+DO CASE
+CASE THISFORM.TYPE='DC'
+ THISFORM.LABEL3.Caption='DISPATCH CHALLAN'
+CASE THISFORM.TYPE='EC'
+ THISFORM.LABEL3.Caption='EXPORT CHALLAN'
+OTHERWISE 
+ THISFORM.LABEL3.Caption='DISPATCH CHALLAN RETURN' 
+ENDCASE
+IF G_SORDER_TYPE='C'
+ THISFORM.LABel1.Caption='Customer'
+ELSE
+ENDI
+THISFORM.MYKEY=.T.
+THISFORM.BTNKEY=''
+THISFORM.SAVEBTN=''
+THISFORM.HELPKEY=' '
+thisform.compcode.value=g_compcode
+THISFORM.ENABLEDISABLE(.F.,' ')
+THISFORM.SETBTN()
+THISFORM.BACKKEY=' '
+THISFORM.FORMNAME='DCHALAN'
+*THISFORM.RESIZESCreen
+IF !EMPTY(GVRDATE) AND GVRNO<>0
+ THISFORM.BACKKEY='Y'
+ THISFORM.BILL_DATE.VALUE=GVRDATE
+ THISFORM.BILL_NO.VALUE=GVRNO
+ THISFORM.B_TYPE.Value=GTYPE
+ THISFORM.HELPBTN.CLICK
+ELSE
+ *THISFORM.REFQRY()
+ENDI
+
+ENDPROC
+
+===== Click (13 lines) =====
+PROCEDURE Click
+THISFORM.BTNKEY='new'
+THISFORM.SAVEBTN='new'
+THISFORM.USERTST('ADD')
+THISFORM.GRID1.INIT()
+*THISFORM.RESIZEGrid
+thisform.MAINFORM()
+
+
+
+
+
+ENDPROC
+
+===== Click (12 lines) =====
+PROCEDURE Click
+THISFORM.USERTST('DELETE')
+IF G_USERPER='Y'
+ THISFORM.BTNKEY='del'
+ THISFORM.SAVEBTN='del'
+ THISFORM.SETBTN()
+ THISFORM.MAINFORM
+ MESSAGEBOX('!!! Press Save Button To Delete !!!')
+ THISFORM.MOD_Reason.Enabled=.T.
+ THISFORM.MOD_reason.SetFocus
+ENDI
+ENDPROC
+
+===== Click (48 lines) =====
+PROCEDURE Click
+IF THISFORM.BACKKEY<>'Y'
+ MTYPE=THISFORM.TYPE
+ MVAR='SELECT BILL_DATE R_DATE,BILL_NO R_NO,B_TYPE,B.NAME,SUM(A.BILL_AMT) BILL_AMT '+;
+     'FROM SALE A FULL OUTER JOIN MASTER B ON (A.COMP_CODE=B.COMP_CODE  AND A.CODE=B.CODE) '+;
+     'WHERE A.comp_code=?G_COMPCODE AND A.TYPE=?MTYPE GROUP BY A.BILL_DATE,A.BILL_NO,'+;
+     'A.B_TYPE,B.NAME'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT CAST(R_dATE AS DATE) R_DATE,R_NO,B_TYPE,NAME,;
+ BILL_AMT FROM X0 ORDER BY 1,2 INTO CURSOR QUERY
+ LABELWIDTH='BILL DATE              BILLNO.                 NAME                                              NET AMOUNT'                                       
+ G_EDITHELP='Y'
+ DO FORM NEDITHLP WITH 'query','100,100,80,350,100',5,900,LABELWIDTH TO G_XX
+ IF G_XX
+  thisform.BILL_date.value=CAST(R_date AS DATE)
+  thisform.BILL_no.value=R_no
+  THISFORM.B_TYPE.VALUE=B_TYPE
+ ENDIF
+ENDIF
+THISFORM.BACKKEY='' 
+BDT=THISFORM.BILL_DATE.Value
+BNO=THISFORM.BILL_NO.Value
+BTP=RTRIM(NVL(THISFORM.B_TYPE.VALUE,'X'))
+MTYPE=RTRIM(THISFORM.TYPE)
+XTP='X'
+IF EMPTY(BTP)
+ BTP='X'
+ENDI
+MVAR="select * from SALE where comp_code=?G_COMPCODE AND TYPE=?MTYPE "+;
+     "and BILL_no=?BNO AND NVL(TRIM(B_TYPE),'X')=?BTP"
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT * FROM X0 INTO CURSOR SX1 
+IF _TALLY<>0       
+ THISFORM.GETVAL                      
+ THISFORM.ENABLEDISABLE(.F.,'')
+ thisform.cmdnew.enabled=.F.
+ thisform.cmdedit.enabled=.T.
+ thisform.cmddel.enabled=.T.
+ THISFORM.cmdedit.setfocus()
+ENDI
+
+ENDPROC
+
+===== KeyPress (7 lines) =====
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+ if NKEYCODE=28     && F1 HELP
+  THISFORM.HELPKEY='Y'
+  THISFORM.cdHLPBTN.CLICK()
+ endi
+ENDPROC
+
+===== LostFocus (22 lines) =====
+PROCEDURE LostFocus
+IF !EMPTY(THISFORM.MCODE.VALUE)
+ MCODE=RTRIM(THISFORM.MCODE.VALUE)
+ MVAR='SELECT * FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY<>0
+  THISFORM.MNAME.VALUE=NAME
+*  THISFORM.GRIDADD
+*  THISFORM.GRID1.COLUMN2.SETFOCUS
+ ELSE
+  MESSAGEBOX('!!! Invalid A/c Code !!!')
+  thisform.mcode.value=''
+  thisform.mname.value=''
+  THISFORM.ch_no.SETFOCUS
+ ENDI
+ENDIF
+
+ENDPROC
+
+===== Click (14 lines) =====
+PROCEDURE Click
+THISFORM.F1_HELP('MASTER','NAME','CITY','CODE','NAME','C','SUBSTR(CODE,1,1)')
+THISFORM.HELPKEY=' '
+IF G_XX
+ SELECT F1HELP
+ THISFORM.BK_CODE.VALUE=CODE
+ THISFORM.BKNAME.VALUE=NAME
+ENDIF
+THISFORM.BK_CODE.SETFOCUS()
+
+
+
+
+ENDPROC
+
+===== GotFocus (23 lines) =====
+PROCEDURE GotFocus
+IF EMPTY(THISFORM.BILL_DATE.VALUE)
+ THISFORM.BILL_DATE.Value=DATE()
+ENDI
+IF THISFORM.BTNKEY='new'
+ MTYPE=THISFORM.TYPE
+ BNO=THISFORM.BILL_NO.Value
+ BTP=THISFORM.B_TYPE.VALUE
+ MVAR='SELECT * FROM SALE WHERE COMP_CODE=?G_COMPCODE AND TYPE=?MTYPE AND BILL_NO=?BNO AND B_TYPE=?BTP'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR X1 
+ IF _TALLY<>0
+  MESSAGEBOX('Bill No.Already Exist',0,'Duplicate SALE Bill')
+  THISFORM.BILL_NO.VALUE=0
+  THISFORM.B_TYPE.VALUE='N'
+  THISFORM.BILL_NO.SETFOCUS
+  
+ ENDI
+endi
+ENDPROC
+
+===== LostFocus (6 lines) =====
+PROCEDURE LostFocus
+*IF EMPTY(THISFORM.V_DATE.VALUE)
+ THISFORM.V_DATE.VALUE=THISFORM.BILL_DATE.VALUE
+*ENDI
+
+ENDPROC
+
+===== AddObject (4 lines) =====
+PROCEDURE AddObject
+LPARAMETERS cName, cClass
+
+ENDPROC
+
+===== BeforeRowColChange (5 lines) =====
+PROCEDURE BeforeRowColChange
+LPARAMETERS nColIndex
+
+
+ENDPROC
+
+===== AfterRowColChange (136 lines) =====
+PROCEDURE AfterRowColChange
+LPARAMETERS nColIndex
+SELECT DCTMPGRD
+*
+IF NCOLINDEX>2 AND NCOLINDEX<4
+ SELECT DCTMPGRD
+ ICODE=ITEM_CODE
+ MVAR='select * from ITEMMAST where comp_code=?G_COMPCODE and ITEM_CODE=?ICODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY=0
+  MESSAGEBOX('Invalid Item Code')
+  SELECT DCTMPGRD
+  REPLACE ITEM_CODE WITH 0,ITEM_NAME WITH ''
+  THISFORM.GRID1.COLUMN2.SETFOCUS
+ ELSE
+  INAME=ITEM_NAME
+  MPKG=NVL(PACKING,0)
+  SELECT DCTMPGRD
+  REPLACE item_name WITH iname,PACKING WITH MPKG
+  MCODE=RTRIM(THISFORM.MCOde.Value)
+  MVAR='SELECT RATE FROM PRATE WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE AND ITEM_CODE=?ICODE'
+  If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+  ENDIF
+  SELECT NVL(RATE,0) RATE FROM X0 INTO CURSOR X1
+  MRATE=NVL(RATE,0)
+  SELECT DCTMPGRD
+  IF RATE=0
+   REPLACE RATE WITH MRATE
+  ENDI
+ ENDIF
+ thisform.grid1.refresh
+ENDIF
+*
+IF ncolindex>5 AND ncolindex<7
+ SELECT DCTMPGRD
+ IF STATUS='B' OR STATUS='K' OR STATUS='H'
+ ELSE
+  MESSAGEBOX("Invalid Status Only B/K/H Will be Accepted")
+  REPLACE STATUS WITH ''
+  THISFORM.GRID1.REFRESH
+  THISFORM.GRID1.COLUMN4.SETFOCUS
+ ENDI
+ thisform.lotchk
+ SELECT DCTMPGRD
+ IF LOT=0
+  THISFORM.GRID1.COLUMN3.SETFOCUS
+ ELSE 
+  THISFORM.GRID1.COLUMN8.SETFOCUS
+ ENDI 
+ENDI 
+*
+IF NCOLINDEX>10 AND NCOLINDEX<12
+ SELECT DCTMPGRD
+ MMARKA=RTRIM(MARKA)
+ IF !EMPTY(MMARKA)
+  MVAR='SELECT * FROM MARKA WHERE COMP_CODE=?G_COMPCODE AND MARKA=?MMARKA'
+  If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+  ENDIF
+  SELECT * FROM X0 INTO CURSOR X1
+  IF _TALLY=0
+   MVAR='INSERT INTO MARKA (COMP_CODE,COMP_YEAR,MARKA,MIN_RATE,MAX_RATE) VALUES (?G_COMPCODE,?G_COMPYEAR,?MMARKA,0,0)'
+   If SQLExec(GNCONNHANDLE,Mvar) <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+   ENDIF
+   SELECT DCTMPGRD
+  ENDI 
+ ENDI 
+ENDIF
+*
+IF NCOLINDEX>12 AND NCOLINDEX<14
+ SELECT DCTMPGRD
+ MQ=QNTY
+ IF QNTY<>0 AND PACKING<>0
+  IF THISFORM.GET_KANTA_YN<>'Y'
+   IF G_WGTKQ='Q'
+    DO CASE
+     CASE STATUS='B'
+      REPLACE WEIGHT WITH ROUND(QNTY*PACKING/100,3)
+     CASE STATUS='K'
+      REPLACE WEIGHT WITH ROUND(QNTY*PACKING/100,3)
+     CASE STATUS='H'
+      REPLACE WEIGHT WITH ROUND(QNTY*PACKING/100,3) 
+    ENDCASE
+   ELSE
+    DO CASE
+     CASE STATUS='B'
+      REPLACE WEIGHT WITH ROUND(QNTY*PACKING,3)
+     CASE STATUS='K'
+      REPLACE WEIGHT WITH ROUND(QNTY*PACKING,3)	
+     CASE STATUS='H'
+      REPLACE WEIGHT WITH ROUND(QNTY*PACKING,3) 
+    ENDCASE
+   ENDI 
+  ENDI
+  THISFORM.GRID1.REFRESH
+ ENDI 
+ENDIF
+*
+IF NCOLINDEX>14 AND NCOLINDEX<16
+ SELECT DCTMPGRD
+ thisform.amountcal
+ THISFORM.GRID1.REFRESH
+ENDIF
+*
+IF NCOLINDEX>18
+ THISFORM.SUMVALUE
+ SELECT DCTMPGRD
+ mrec=reccount()
+ otrnno=trn_no
+ if trn_no=mrec
+  insert into DCTMPGRD (trn_no) values (mrec+1)
+ endi
+ thisform.grid1.refresh
+ if otrnno<mrec
+  select DCTMPGRD
+  if .not. eof()
+   skip
+  endi
+  thisform.grid1.refresh
+  THISFORM.GRID1.COLUMN2.SETFOCUS
+ else   
+  thisform.grid1.ActivateCell(trn_no,1)
+  thisform.grid1.column2.setfocus
+ endi 
+ENDIF
+
+ENDPROC
+
+===== ResetToDefault (5 lines) =====
+PROCEDURE ResetToDefault
+
+
+
+ENDPROC
+
+===== Move (4 lines) =====
+PROCEDURE Move
+LPARAMETERS nLeft, nTop, nWidth, nHeight
+
+ENDPROC
+
+===== ReadMethod (5 lines) =====
+PROCEDURE ReadMethod
+LPARAMETERS cMethod
+
+
+ENDPROC
+
+===== Refresh (4 lines) =====
+PROCEDURE Refresh
+
+
+ENDPROC
+
+===== KeyPress (5 lines) =====
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+
+
+ENDPROC
+
+===== Click (16 lines) =====
+PROCEDURE Click
+THISFORM.F1_HELP('COST','COST_NAME','COST_CODE','CODE','COST','','')
+THISFORM.HELPKEY=' '
+IF G_XX
+ SELECT F1HELP
+ MCOST=COST_CODE
+ SELECT DCTMPGRD
+ REPLACE COST_CODE WITH MCOST
+ENDIF
+THISFORM.GRID1.REFRESH
+THISFORM.GRID1.COLUMN9.SETFOCUS()
+
+
+
+
+ENDPROC
+
+===== Click (16 lines) =====
+PROCEDURE Click
+THISFORM.F1_HELP('MARKA','MARKA','COMP_CODE','COMP_YEAR','MARKA','','')
+THISFORM.HELPKEY=' '
+IF G_XX
+ SELECT F1HELP
+ MCOST=MARKA
+ SELECT DCTMPGRD
+ REPLACE MARKA WITH MCOST
+ENDIF
+THISFORM.GRID1.REFRESH
+THISFORM.GRID1.COLUMN10.SETFOCUS()
+
+
+
+
+ENDPROC
+
+===== Click (17 lines) =====
+PROCEDURE Click
+THISFORM.F1_HELP('MASTER','NAME','CITY','CODE','NAME','','SUBS(CODE,1,1)')
+THISFORM.HELPKEY=' '
+IF G_XX
+ SELECT F1HELP
+ SUPCODE=CODE
+ SNAME=NAME
+ENDIF
+SELECT DCTMPGRD
+REPLACE SUP_CODE WITH SUPCODE,SNAME WITH M.SNAME
+THISFORM.GRID1.REFRESH
+
+
+
+
+
+ENDPROC
+
+===== LostFocus (22 lines) =====
+PROCEDURE LostFocus
+IF !EMPTY(THISFORM.BK_CODE.VALUE)
+ MCODE=RTRIM(THISFORM.BK_CODE.VALUE)
+ MVAR='SELECT * FROM MASTER WHERE COMP_CODE=?G_COMPCODE AND CODE=?MCODE'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT * FROM X0 INTO CURSOR X1
+ IF _TALLY<>0
+  THISFORM.MNAME.VALUE=NAME
+  THISFORM.GRIDADD
+  THISFORM.GRID1.COLUMN2.SETFOCUS
+ ELSE
+  MESSAGEBOX('!!! Invalid Broker Code !!!')
+  thisform.mcode.value=''
+  thisform.mname.value=''
+  THISFORM.mcode.SETFOCUS
+ ENDI
+ENDIF
+
+ENDPROC
+
+===== KeyPress (7 lines) =====
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+ if NKEYCODE=28     && F1 HELP
+  THISFORM.HELPKEY='Y'
+  THISFORM.bkhlp.CLICK()
+ endi
+ENDPROC
+
+===== Click (8 lines) =====
+PROCEDURE Click
+select DCtmpgrd
+GO BOTT
+TRNNO=TRN_NO+1
+INSERT INTO DCtmpgrd (trn_no) VALUES (TRNNO)
+thisform.grid1.refresh 
+THISFORM.GRID1.COLUMN2.SETFOCUS
+ENDPROC
+
+===== Click (10 lines) =====
+PROCEDURE Click
+THISFORM.USERTST('DELETE')
+IF G_USERPER='Y'
+ select DCTMPGRD
+ DELETE
+ENDI 
+thisform.grid1.refresh
+thisform.sumvalue		
+THISFORM.GRID1.COLUMN2.SETFOCUS()
+ENDPROC
+
+===== Click (24 lines) =====
+PROCEDURE Click
+*
+M_W=0
+IF !EMPTY(G_KANTA_FILE)
+ IF FILE('&G_KANTA_FILE')
+  M_W=FILETOSTR('&G_KANTA_FILE')
+  M_W=VAL(M_W)
+  SELECT DCTMPGRD
+  REPLACE WEIGHT WITH M_W
+  REPLACE KANTA_WGT WITH M_W
+  THISFORM.GET_kanta_yn='Y'
+ ENDI 
+ENDI 
+THISFORM.GRID1.REFRESH
+SELECT DCTMPGRD
+BROWSE NOMODIFY NODELETE
+REPLACE WEIGHT WITH KANTA_WGT
+BROWSE NOMODIFY NODELETE
+THISFORM.GRID1.Refresh
+THISFORM.SUMvalue
+THISFORM.GRID1.COLUMN11.SETFOCUS
+*
+
+ENDPROC
+
+===== Click (4 lines) =====
+PROCEDURE Click
+DO FORM dcpnt WITH THISFORM.BILL_NO.VALUE,;
+THISFORM.BILL_NO.VALUE,THISFORM.TYPE,thisform.b_type.value
+ENDPROC
+
+===== Click (11 lines) =====
+PROCEDURE Click
+SELECT * FROM LOTSTOCK WHERE ITEM_CODE=THISFORM.ICODE.VALUE AND;
+                             LOT=THISFORM.LOT.VALUE AND STATUS=THISFORM.STATUS.VALUE INTO CURSOR LOTHLP;
+                             ORDER BY VR_DATE,VR_NO
+DEFINE WINDOW MYWIN FROM 10,0 TO 25,110
+ACTIVATE WINDOW MYWIN
+BROW IN WINDOW MYWIN 
+DEACTIVATE WINDOW MYWIN
+
+                                                     
+ENDPROC
+
+===== Click (29 lines) =====
+PROCEDURE Click
+MTYPE=THISFORM.TYPE
+MVAR='SELECT A.*,B.NAME,D.ITEM_NAME FROM SALE a,master b,ITEMMAST D '+;
+     'where A.COMP_CODE=?G_COMPCODE AND A.TYPE=?MTYPE AND '+;
+     'A.COMP_CODE=B.COMP_CODE AND a.code=b.code AND '+;
+     'A.COMP_CODE=D.COMP_CODE AND A.ITEM_CODE=D.ITEM_CODE '+;
+     'order by A.BILL_DATE,A.BILL_NO,A.B_TYPE'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT * FROM X0 INTO CURSOR X1
+GO TOP
+DEFINE WINDOW MYWIN FROM 10,10 TO 40,120
+ACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER KEYBOARD CHR(23)
+BROW in window mywin
+DEACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER
+IF LASTKEY()=23 
+ thisform.bill_no.value=bill_no
+ thisform.bill_date.value=CAST(bill_date AS DATE)
+ THISFORM.B_TYPE.Value=B_TYPE
+ THISFORM.BACKKEY='Y'
+ THISFORM.HELPBTN.CLICK
+ENDI 
+        
+
+ENDPROC
+
+===== LostFocus (20 lines) =====
+PROCEDURE LostFocus
+IF THISFORM.TYPE='DC'
+REFTYPE='DC'
+REFNO=THISFORM.CH_NO.VALUE
+MVAR='SELECT * FROM SALE WHERE COMP_CODE=?G_COMPCODE AND '+;
+     'TYPE=?REFTYPE AND CH_NO=?REFNO'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+SELECT * FROM X0 INTO CURSOR X1
+IF _TALLY=0
+ MESSAGEBOX('Invalid Ref.No.')
+ THISFORM.CH_NO.Value=0
+ THISFORM.BILL_DATE.SETFOCUS
+ELSE
+ THISFORM.MCODE.Value=CODE
+ENDI 
+ENDI
+ENDPROC
+
+===== Click (13 lines) =====
+PROCEDURE Click
+malias=ALIAS()
+IF UPPER(RTRIM(malias))='FSEARCH'
+ select fsearch
+ELSE
+ THISFORM.REFQRY
+ SELECT FSEARCH
+ENDI 
+if .not. eof()
+ skip
+ thisform.search
+endi 
+ENDPROC
+
+===== Click (13 lines) =====
+PROCEDURE Click
+malias=ALIAS()
+IF UPPER(RTRIM(malias))='FSEARCH'
+ select fsearch
+ELSE
+ THISFORM.REFQRY
+ SELECT FSEARCH
+ENDI 
+if .not. eof()
+ go bott
+ thisform.search
+endi 
+ENDPROC
+
+===== Click (13 lines) =====
+PROCEDURE Click
+malias=ALIAS()
+IF UPPER(RTRIM(malias))='FSEARCH'
+ select fsearch
+ELSE
+ THISFORM.REFQRY
+ SELECT FSEARCH
+ENDI 
+if .not. bof()
+ skip -1
+ thisform.search
+endi 
+ENDPROC
+
+===== Click (13 lines) =====
+PROCEDURE Click
+malias=ALIAS()
+IF UPPER(RTRIM(malias))='FSEARCH'
+ select fsearch
+ELSE
+ THISFORM.REFQRY
+ SELECT FSEARCH
+ENDI 
+if .not. bof()
+ go top
+ thisform.search
+endi 
+ENDPROC
+
+===== Click (93 lines) =====
+PROCEDURE Click
+SELECT DCTMPGRD
+MCODE=RTRIM(THISFORM.MCODE.VALUE)
+ICODE=ITEM_CODE
+POTYPE='SO'
+IF G_SORDER_TYPE='C'
+ MVAR="SELECT A.SO_NO,A.SO_DATE,A.ITEM_CODE,A.STATUS,A.QNTY,A.WEIGHT,A.RATE,A.TYPE,A.CLEAR_YN "+;
+      "FROM SORDER A where A.comp_code=?G_COMPCODE and A.TYPE=?POTYPE AND A.CODE=?MCODE "+;
+      "AND ITEM_CODE=?ICODE"
+ELSE
+ MVAR="SELECT A.SO_NO,A.SO_DATE,A.ITEM_CODE,A.STATUS,A.QNTY,A.WEIGHT,A.RATE,A.TYPE,A.CLEAR_YN "+;
+      "FROM SORDER A where A.comp_code=?G_COMPCODE and A.TYPE=?POTYPE AND A.BK_CODE=?MCODE "+;
+      "AND ITEM_CODE=?ICODE"
+ENDI      
+SQLEXEC(GNCONNHANDLE,MVAR,'X0')
+*
+SELECT TYPE,SO_NO,CTOD(DTOC(SO_DATE)) SO_DATE,ITEM_CODE,;
+STATUS,CAST(NVL(RATE,0) AS NUMERIC(10,2)) RATE,;
+SUM(NVL(QNTY,0)) SOQTY,SUM(CAST(NVL(WEIGHT,0) AS NUMERIC(13,3))) SOWGT FROM X0 WHERE NVL(CLEAR_YN,'N')<>'Y' ;
+GROUP BY 1,2,3,4,5,6 INTO CURSOR X1
+*
+DCTYPE='DC'
+DCTYPE1='DR'
+IF G_SORDER_TYPE='C'
+ MVAR="SELECT A.SO_NO,A.ITEM_CODE,A.STATUS,A.RATE,A.QNTY,A.WEIGHT,A.TYPE "+;
+      "FROM SALE A where A.comp_code=?G_COMPCODE AND A.CODE=?MCODE "+;
+      "AND A.ITEM_CODE=?ICODE AND A.TYPE IN(?DCTYPE,?DCTYPE1) "+;
+      "AND NVL(A.SO_NO,0)<>0"
+ELSE
+ MVAR="SELECT A.SO_NO,A.ITEM_CODE,A.STATUS,A.RATE,A.QNTY,A.WEIGHT,A.TYPE "+;
+      "FROM SALE A where A.comp_code=?G_COMPCODE AND A.BK_CODE=?MCODE "+;
+      "AND A.ITEM_CODE=?ICODE AND A.TYPE IN(?DCTYPE,?DCTYPE1) "+;
+      "AND NVL(A.SO_NO,0)<>0"
+ENDI     
+SQLEXEC(GNCONNHANDLE,MVAR,'X0')
+*
+IF G_SO_RATE_CHK='Y'
+ SELECT SO_NO,ITEM_CODE,STATUS,CAST(NVL(RATE,0) AS NUMERIC(10,2)) RATE,;
+ SUM(IIF(TYPE<>'DR',NVL(QNTY,0),NVL(QNTY,0)-1)) SLQTY,;
+ SUM(IIF(TYPE<>'DR',CAST(NVL(WEIGHT,0) AS NUMERIC(13,3)),CAST(NVL(WEIGHT,0) AS NUMERIC(13,3))*-1)) SLWGT;
+ FROM X0 GROUP BY 1,2,3,4 INTO CURSOR X2
+ *
+ SELECT A.*,B.SLQTY,B.SLWGT FROM X1 A FULL OUTER JOIN X2 B ON ;
+ A.SO_NO=B.SO_NO AND A.ITEM_CODE=B.ITEM_CODE AND ;
+ A.STATUS=B.STATUS AND A.RATE=B.RATE INTO CURSOR X3
+ELSE
+ SELECT SO_NO,ITEM_CODE,STATUS,MAX(CAST(NVL(RATE,000000.00) AS NUMERIC(10,2))) RATE,;
+ SUM(IIF(TYPE<>'DR',QNTY,QNTY-1)) SLQTY,;
+ SUM(IIF(TYPE<>'DR',WEIGHT,WEIGHT-1)) SLWGT;
+ FROM X0 GROUP BY 1,2,3 INTO CURSOR X2
+ *
+ SELECT A.*,B.SLQTY,B.SLWGT FROM X1 A FULL OUTER JOIN X2 B ON ;
+ A.SO_NO=B.SO_NO AND A.ITEM_CODE=B.ITEM_CODE AND A.STATUS=B.STATUS  INTO CURSOR X3
+ENDI 
+*BROW
+*
+IF G_SO_RATE_CHK='Y'
+ SELECT SO_NO,MAX(SO_DATE) SO_DATE,ITEM_CODE,STATUS,RATE,;
+ SUM(NVL(SOQTY,0)-NVL(SLQTY,0)) BQTY,;
+ SUM(NVL(SOWGT,0)-NVL(SLWGT,0)) BWGT FROM X3 GROUP BY 1,3,4,5;
+ INTO CURSOR X4
+ELSE
+ SELECT SO_NO,MAX(SO_DATE) SO_DATE,ITEM_CODE,STATUS,MAX(RATE) RATE,;
+ SUM(NVL(SOQTY,0)-NVL(SLQTY,0)) BQTY,;
+ SUM(NVL(SOWGT,0)-NVL(SLWGT,0)) BWGT FROM X3 GROUP BY 1,3,4;
+ INTO CURSOR X4
+ENDI 
+IF G_SORDER_QW='Q'
+ SELECT * FROM X4 WHERE SO_NO>=1 AND BQTY>0 ORDER BY 1 ;
+ INTO CURSOR X5
+ELSE
+ SELECT * FROM X4 WHERE SO_NO>=1 AND BWGT>0 ORDER BY 1 ;
+ INTO CURSOR X5
+ENDI 
+*
+DEFINE WINDOW MYWIN FROM 10,0 TO 50,150
+ACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER KEYBOARD CHR(23)
+brow
+DEACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER
+SONO=SO_NO
+MST=NVL(STATUS,'K')
+MQ=BQTY
+MW=BWGT
+MR=RATE
+SELECT DCTMPGRD
+REPLACE SO_NO WITH SONO,STATUS WITH MST,QNTY WITH  MQ,;
+WEIGHT WITH MW,RATE WITH MR
+THISFORM.GRID1.REFRESH
+THISFORM.GRID1.COLUMN3.SETFOCUS
+
+ENDPROC
+
+===== Click (141 lines) =====
+PROCEDURE Click
+SELECT DCTMPGRD
+SCODE=''
+ICODE=ITEM_CODE
+STYPE='R'
+ETYPE='S'
+STYPE='R'
+ETYPE='S'
+V1='PC'
+V2='CS'
+V3='R'
+V4='I'
+IF THISFORM.TYPE='EC'
+ MVAR='SELECT MAX(A.B_NO) B_NO,MAX(SUP_CODE) SUP_CODE,MAX(C.NAME) SUP_NAME,A.ITEM_CODE,MAX(B.ITEM_NAME) ITEM_NAME,'+;
+      'A.LOT,A.STATUS,A.GOD_CODE,MIN(A.VR_DATE) VR_DATE,'+;
+      'SUM(CASE WHEN A.E_TYPE=?STYPE THEN A.QNTY ELSE 000000 END) RQTY,'+; 
+      'SUM(CASE WHEN A.E_TYPE=?ETYPE THEN A.QNTY ELSE 000000 END) SQTY,'+;  
+      'SUM(CASE WHEN A.E_TYPE=?STYPE THEN A.QNTY ELSE A.QNTY*-1 END) BQTY,'+;
+      'SUM(CASE WHEN A.E_TYPE=?STYPE THEN A.WEIGHT ELSE A.WEIGHT*-1 END) BWGT,MAX(A.REMARKS) REMARKS '+;
+      'FROM LOTSTOCK A,ITEMMAST B,MASTER C WHERE A.COMP_CODE=?G_COMPCODE AND '+;
+      'A.COMP_CODE=B.COMP_CODE AND A.ITEM_CODE=B.ITEM_CODE '+;
+      'AND (A.COMP_CODE=C.COMP_CODE AND A.SUP_CODE=C.CODE) '+;
+      'GROUP BY A.ITEM_CODE,A.LOT,A.STATUS,A.GOD_CODE '+;
+      'ORDER BY 4,6,7'
+ELSE
+ MVAR='SELECT MAX(A.B_NO) B_NO,MAX(SUP_CODE) SUP_CODE,MAX(C.NAME) SUP_NAME,A.ITEM_CODE,MAX(B.ITEM_NAME) ITEM_NAME,'+;
+      'A.LOT,A.STATUS,A.GOD_CODE,MIN(A.VR_DATE) VR_DATE,'+;
+      'SUM(CASE WHEN A.E_TYPE=?STYPE THEN A.QNTY ELSE 000000 END) RQTY,'+; 
+      'SUM(CASE WHEN A.E_TYPE=?ETYPE THEN A.QNTY ELSE 000000 END) SQTY,'+;  
+      'SUM(CASE WHEN A.E_TYPE=?STYPE THEN A.QNTY ELSE A.QNTY*-1 END) BQTY,'+;
+      'SUM(CASE WHEN A.E_TYPE=?STYPE THEN A.WEIGHT ELSE A.WEIGHT*-1 END) BWGT,MAX(A.REMARKS) REMARKS '+;
+      'FROM LOTSTOCK A,ITEMMAST B,MASTER C WHERE A.COMP_CODE=?G_COMPCODE AND '+;
+      'A.VR_TYPE IN(?V1,?V2,?V3,?V4) AND '+;
+      'A.COMP_CODE=B.COMP_CODE AND A.ITEM_CODE=B.ITEM_CODE '+;
+      'AND (A.COMP_CODE=C.COMP_CODE AND A.SUP_CODE=C.CODE) '+;
+      'GROUP BY A.ITEM_CODE,A.LOT,A.STATUS,A.GOD_CODE '+;
+      'ORDER BY 4,6,7'
+ENDI     
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT B_NO,SUP_CODE,SUP_NAME,ITEM_CODE,ITEM_NAME,LOT,STATUS,GOD_CODE,CAST(VR_DATE AS DATE) VR_DATE,;
+NVL(RQTY,000000) RQTY,NVL(SQTY,000000) SQTY,;
+NVL(BQTY,000000) BQTY,CAST(NVL(BWGT,0) AS NUMERIC(13,3)) BWGT,;
+NVL(REMARKS,SPACE(10)) REMARKS FROM X0 ORDER BY ITEM_CODE,LOT INTO CURSOR LOTX1
+*
+IF THISFORM.TYPE<>'EC'
+ ETYPE='DC'
+ STYPE='DR'
+ **STYPE1='CS'
+ MVAR='SELECT MAX(A.B_NO) B_NO,MAX(SUP_CODE) SUP_CODE,MAX(C.NAME) SUP_NAME,A.ITEM_CODE,MAX(B.ITEM_NAME) ITEM_NAME,'+;
+      'A.LOT,A.STATUS,MAX(A.GOD_CODE) GOD_CODE,MAX(A.BILL_DATE) VR_DATE,'+;
+      'SUM(CASE WHEN A.TYPE=?ETYPE THEN A.QNTY ELSE A.QNTY*-1 END) SQTY,'+;  
+      'SUM(CASE WHEN A.TYPE=?ETYPE THEN A.WEIGHT ELSE A.WEIGHT*-1 END) BWGT '+;       
+      'FROM SALE A,ITEMMAST B,MASTER C WHERE A.COMP_CODE=?G_COMPCODE AND  A.TYPE IN(?ETYPE,?STYPE) AND '+;
+      'A.COMP_CODE=B.COMP_CODE AND A.ITEM_CODE=B.ITEM_CODE '+;
+      'AND (A.COMP_CODE=C.COMP_CODE AND A.SUP_CODE=C.CODE) '+;
+      'GROUP BY A.ITEM_CODE,A.LOT,A.STATUS  '+;
+      'ORDER BY 4,6,7'
+ If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ SELECT B_NO,SUP_CODE,SUP_NAME,ITEM_CODE,ITEM_NAME,LOT,STATUS,GOD_CODE,CAST(VR_DATE AS DATE) VR_DATE,;
+ NVL(SQTY,000000) SQTY,;
+ CAST(NVL(BWGT,0) AS NUMERIC(10,3)) BWGT;
+ FROM X0 ORDER BY ITEM_CODE,LOT INTO CURSOR LOTX2
+ENDI
+*
+SELECT LOTX1
+=AFIELDS(MYCUR)
+CREATE CURSOR temp FROM ARRAY MYCUR
+SELECT LOTX1
+GO TOP
+SCAN
+ SCATTER MEMVAR
+ INSERT INTO TEMP FROM MEMVAR
+ENDSCAN
+SCATTER MEMVAR BLANK
+IF THISFORM.TYPE<>'EC'
+ SELECT LOTX2
+ SCAN
+  SCATTER MEMVAR
+  M.RQTY=0
+  INSERT INTO TEMP FROM MEMVAR
+ ENDSCAN
+ SCATTER MEMVAR BLANK  
+ENDI
+*
+SELECT B_NO,SUP_CODE,SUP_NAME,ITEM_CODE,ITEM_NAME,LOT,STATUS,GOD_CODE,MIN(CAST(VR_DATE AS DATE)) VR_DATE,;
+SUM(NVL(RQTY,0)) RQTY,SUM(NVL(SQTY,0)) SQTY,SUM(NVL(RQTY,0)-NVL(SQTY,0)) BQTY,;
+SUM(BWGT) BWGT,MAX(REMARKS) REMARKS;
+FROM TEMP GROUP BY 1,2,3,4,5,6,7,8 HAVING ;
+SUM(NVL(RQTY,0)-NVL(SQTY,0))<>0  INTO CURSOR LOTX3
+*
+DO CASE
+ CASE !EMPTY(SCODE) AND ICODE=0
+  SELECT * FROM LOTX3 WHERE SUP_CODE=SCODE INTO CURSOR LOTHLP
+ CASE !EMPTY(SCODE) AND ICODE<>0
+  SELECT * FROM LOTX3 WHERE SUP_CODE=SCODE AND ITEM_CODE=ICODE INTO CURSOR LOTHLP
+ CASE EMPTY(SCODE) AND ICODE<>0
+  SELECT * FROM LOTX3 WHERE ITEM_CODE=ICODE INTO CURSOR LOTHLP
+ CASE EMPTY(SCODE) AND ICODE=0 
+  SELECT * FROM LOTX3 ORDER BY ITEM_CODE,LOT,STATUS INTO CURSOR LOTHLP
+ENDCASE  
+*
+MFILE='LOTHLP'
+IF !EMPTY(THISFORM.GREm.Value)
+ MGREM=RTRIM(THISFORM.GREM.VALUE)
+ SELECT * FROM &MFILE WHERE REMARKS LIKE '%&MGREM%' INTO CURSOR LOTHLP1
+ MFILE='LOTHLP1'
+ENDI
+DEFINE WINDOW MYWIN FROM 10,0 TO 25,130
+ACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER KEYBOARD CHR(23)
+BROW IN WINDOW MYWIN FIELDS B_NO :P='999999',SUP_CODE :H='SCODE' :7,SUP_NAME :20,ITEM_CODE :H='ITEM' :P='9999',ITEM_NAME :H='INAME' :10,LOT :P='9999',STATUS :H='BKH',GOD_CODE :H='G' :7,VR_DATE :H='ARV.DATE',RQTY :P='999999',SQTY :P='999999',BQTY :P='999999',BWGT :P='9999999.999',REMARKS :10
+DEACTIVATE WINDOW MYWIN
+ON KEY LABEL ENTER
+IF LASTKEY()=23 AND !EMPTY(LOT)                                                     
+ ICODE=ITEM_CODE
+ INAME=ITEM_NAME
+ MLOT=LOT
+ MSTATUS=STATUS
+ BNO=B_NO
+ SCODE=SUP_CODE
+ SNAME=SUP_NAME
+ GODCODE=GOD_CODE
+ MBQTY=BQTY
+ *MBWGT=BWGT
+ THISFORM.CURSTOCK.CAPTION=STR(BQTY,6)
+ THISFORM.CURSTOCK.ENABLED=.T.
+ SELECT DCTMPGRD
+ REPLACE ITEM_CODE WITH ICODE,ITEM_NAME WITH INAME,LOT WITH MLOT,STATUS WITH MSTATUS,B_NO WITH BNO,SUP_CODE WITH SCODE,;
+ SNAME WITH M.SNAME,GOD_CODE WITH GODCODE,B_QTY WITH MBQTY
+ THISFORM.GRID1.REFRESH
+ THISFORM.GRID1.COLUMN3.SETFOCUS
+ENDI
+THISFORM.GRID1.COLUMN3.SETFOCUS
+                                                     
+ENDPROC
+

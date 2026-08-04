@@ -1,0 +1,546 @@
+MVAR='DROP TABLE SALEFORM_GST PURGE'
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+MVAR='CREATE TABLE SALEFORM_GST '+;
+     '(FORM_NAME VARCHAR2(20 BYTE),F_NAME VARCHAR2(20 BYTE),ADD_YN VARCHAR2(1 BYTE),'+; 
+	 'EDIT_YN VARCHAR2(1 BYTE),S_NO NUMBER,HIDE_COL VARCHAR2(1 BYTE))'
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF   
+*
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','OTH_EXP5','N','N',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','FGT_CODE','N','N',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','E_LAB_RATE','N','N',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','E_LAB_AMT','N','N',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','L_D_CODE','N','N',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF  
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','L_C_CODE','N','N',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF  
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','S_EXPCD1','N','N',44,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','S_EXPCD2','N','N',45,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','S_EXPCD3','N','N',46,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','COMM_CODE','N','N',0,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','DIS_CODE','N','Y',0,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','DIS_AMT','N','Y',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','ARH_PER','N','Y',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','ARH_CODE','N','N',0,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','ARH_AMT','N','Y',0,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','LAB_CODE','Y','Y',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','LABOUR','Y','Y',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','FREIGHT','Y','Y',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','OTH_EXP1','Y','Y',0,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','OTH_EXP2','Y','Y',0,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','OTH_EXP3','Y','Y',0,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','OTH_EXP4','Y','Y',0,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','OTH_CD1','Y','Y',0,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','OTH_CD2','Y','Y',0,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','OTH_CD3','Y','Y',0,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','OTH_CD4','N','N',0,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','OTH_CD5','N','N',0,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','P_CODE1','N','N',0,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','P_CODE2','N','N',0,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','FORM','Y','Y',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','P_CODE3','N','N',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','P_CODE5','N','N',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','GR_NO','Y','Y',0,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','TPT','Y','Y',0,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','TRUCK','Y','Y',0,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','REMARKS','Y','N',0,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','TOT_WGT','N','N',0,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','TOT_FGT','N','N',0,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','SO_NO','Y','Y',2,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','CH_NO','Y','Y',3,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ 
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','ITEM_CODE','Y','Y',4,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','LOT','Y','Y',5,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','STATUS','Y','Y',6,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','B_NO','Y','Y',7,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','GOD_CODE','Y','Y',8,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','SUP_CODE','Y','Y',9,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','MARKA','N','N',10,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','QNTY','Y','Y',11,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','PACKING','Y','Y',12,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','G_WEIGHT','N','N',13,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','D_WEIGHT','N','N',14,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','WEIGHT','Y','Y',15,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','S_RATE','Y','Y',16,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','RATE','Y','Y',17,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','AMOUNT','Y','Y',18,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','COMM_PER','N','N',19,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','BROK_PER','Y','Y',20,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','DANE','Y','Y',21,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','DANE_WGT','Y','Y',22,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','ITEM_NAME','Y','Y',23,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','SNAME','Y','Y',24,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','ITEM_CAT','N','N',25,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','PAPLOO1','Y','Y',26,'N')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','PAPLOO2','N','N',27,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','PAPLOO5','N','N',28,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','PAPLOO3','N','N',29,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','P_AMT1','Y','Y',30,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','P_AMT2','N','N',31,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','P_AMT5','N','N',32,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','P_AMT3','N','N',33,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','E_D','N','N',34,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+ 
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','E_DAMT','N','N',35,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','PAPLOO4','N','N',36,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','P_AMT4','N','N',37,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','ML_DAMI','N','N',38,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','ML_BROK','N','N',39,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','ML_DAMIAMT','N','N',40,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','ML_BROKAMT','Y','Y',41,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','S_EXP1','N','N',42,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','S_EXP2','N','N',43,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','S_EXP3','N','N',44,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','S_EXPCD1','N','N',45,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','S_EXPCD2','N','N',46,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','S_EXPCD3','N','N',47,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','COST_CODE','N','N',48,'Y')"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','SUP_DATE','Y','Y',49,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','DIS_PER','Y','Y',50,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','DIS_AMT','Y','Y',51,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','CGST_PER','Y','Y',52,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','SGST_PER','Y','Y',53,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','IGST_PER','Y','Y',54,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+MVAR="INSERT into SALEFORM_GST (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO,HIDE_COL) values ('SALE','BARD_ITEM_CODE','Y','Y',55,null)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+MTNAME='SALEFORM_GST'
+MVAR="INSERT INTO &MTNAME (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO) VALUES ('SALE','OTH_EXP6','N','N',0)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+MVAR="INSERT INTO &MTNAME (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO) VALUES ('SALE','OTH_EXP7','N','N',0)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+*
+MVAR="INSERT INTO &MTNAME (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO) VALUES ('SALE','OTH_EXP8','N','N',0)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+*
+MVAR="INSERT INTO &MTNAME (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO) VALUES ('SALE','OTH_EXP9','N','N',0)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+*
+MVAR="INSERT INTO &MTNAME (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO) VALUES ('SALE','OTH_EXP10','N','N',0)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+*
+MVAR="INSERT INTO &MTNAME (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO) VALUES ('SALE','OTH_CD6','N','N',0)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+MVAR="INSERT INTO &MTNAME (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO) VALUES ('SALE','OTH_CD7','N','N',0)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+*
+MVAR="INSERT INTO &MTNAME (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO) VALUES ('SALE','OTH_CD8','N','N',0)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+*
+MVAR="INSERT INTO &MTNAME (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO) VALUES ('SALE','OTH_CD9','N','N',0)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+*
+MVAR="INSERT INTO &MTNAME (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO) VALUES ('SALE','OTH_CD10','N','N',0)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+
+MVAR="INSERT INTO &MTNAME (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO) VALUES ('SALE','ADV_FGT','N','N',0)"
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+*
+MVAR="INSERT INTO &MTNAME (FORM_NAME,F_NAME,ADD_YN,EDIT_YN,S_NO) VALUES ('SALE','TO_PAY','N','N',0)" 
+If SQLExec(GNCONNHANDLE,Mvar) <=0
+		                  =Aerror(laArr)
+		                  Messagebox(MVAR+' '+laArr(2))
+ENDIF     
+*

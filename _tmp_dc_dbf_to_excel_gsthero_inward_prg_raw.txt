@@ -1,0 +1,150 @@
+PARAMETERS SDT,EDT,M_CSV_XLS
+PRIVATE MyRow
+IF MONTH(SDT)<=9
+ FP='0'+LTRIM(STR(MONTH(SDT),2))+STR(YEAR(SDT),4)
+ELSE
+ FP=STR(MONTH(SDT),2)+STR(YEAR(SDT),4)
+ENDIF
+*
+MYFILE=SYS(5)+'\'+DIRPATH+'\GST\'+RTRIM(G_COMP_GST_NO)+'_INWARD_'+FP+'.XLS'
+IF FILE((MYFILE))
+ ERASE (MYFILE)
+ENDIF
+
+MESSAGEBOX(MYFILE)
+OEXCEL = CREATEOBJECT("Excel.Application")
+*oWB = oEXcel.Workbook.Open()
+* make excel visible during development
+OEXCEL.VISIBLE = .T.
+OEXCEL.DISPLAYALERTS = .F.
+*oExcel.SheetsInNewWorkBook= 20
+************************************************************************HELP INSTRUCATION
+*
+******************************************************************************B2B
+OEXCEL.WORKBOOKS.ADD
+OEXCEL.ActiveWorkBook.Sheets.Add
+OEXCEL.SHEETS(1).SELECT
+OEXCEL.SHEETS(1).ACTIVATE
+OEXCEL.SHEETS(1).NAME='Inward Supply'
+*
+F1='Supply Type'
+F2='Document Type'
+F3='Receiver GSTIN/UIN'
+F4='Supplier Name'
+F5='Supplier GSTIN/UIN'
+F6='Supplier State'
+F7='Document/Invoice No.'
+F8='Document/Invoice Date'
+F9='Total Document/Invoice Value'
+F10='Place Of Supply (POS)'
+F11='Reverse Charge (Y/N)'
+F12='Bill of Entry No.'
+F13='Bill of Entry Date'
+F14='Port Code'
+F15='HSN/SAC Code'
+F16='Hsn Description'
+F17='Unit of Measure (UQC)'
+F18='Quantity'
+F19='Unit Rate'
+F20='Quantity x Unit Rate'
+F21='Other Taxable Charges'
+F22='Discount Item Level'
+F23='Total Taxable Value (Item/Rate Level)'
+F24='Tax Rate %'
+F25='IGST Amount'
+F26='CGST Amount'
+F27='SGST Amount'
+F28='Cess Amount'
+F29='Eligibilty'
+F30='Custome 1'
+F31='Custome 2'
+F32='Custome 3'
+F33='Custome 4'
+F34='Custome 5'
+F35='Custome 6'
+F36='Custome 7'
+MI=36
+MYROW=1
+XI=1
+DO WHIL XI<=MI
+ mCAPTION = '&F' + Alltrim(Str(XI))
+ mCAPTION = '&mCAPTION'
+ OEXCEL.CELLS(MyRow,XI).Value = mCAPTION
+ XI=XI+1
+ENDD 
+*
+SELECT GSTB2B
+GO TOP
+*BROW
+MI=FCOUNT()
+MYROW=2
+DO WHIL .NOT. EOF()
+ M_SUP_TYPE=RTRIM(SUP_TYPE)
+ IF GST_rATE=0 AND M_SUP_TYPE<>'IMPG'
+  M_SUPPLY_TYPE='Exempt'
+ ENDIF
+ M_DOC_TYPE=RTRIM(DOC_TYPE)
+ OEXCEL.CELLS(MyRow,1).Value = RTRIM(M_SUP_TYPE)
+ OEXCEL.CELLS(MyRow,2).Value = RTRIM(M_DOC_TYPE)
+ OEXCEL.CELLS(MyRow,3).Value = RTRIM(REC_GST_NO)
+ OEXCEL.CELLS(MyRow,4).Value = RTRIM(SUP_NAME)
+ OEXCEL.CELLS(MyRow,5).Value = RTRIM(SUP_GST_NO)
+ OEXCEL.CELLS(MyRow,6).Value = RTRIM(SUP_STATE)
+ OEXCEL.CELLS(MyRow,7).Value = invoice_no
+ OEXCEL.CELLS(MyRow,8).Value = invoice_date
+ OEXCEL.CELLS(MyRow,9).Value = invoice_value
+ OEXCEL.CELLS(MyRow,10).Value = RTRIM(PLACE_OF_SUPPLY)
+ OEXCEL.CELLS(MyRow,11).Value = RTRIM(rev_charge)
+ OEXCEL.CELLS(MyRow,15).Value = RTRIM(HSN_CODE)
+ OEXCEL.CELLS(MyRow,16).Value = ''
+ OEXCEL.CELLS(MyRow,17).Value = RTRIM(UNIT)
+ OEXCEL.CELLS(MyRow,18).Value = QNTY
+ OEXCEL.CELLS(MyRow,19).Value = RATE
+ OEXCEL.CELLS(MyRow,20).Value = AMOUNT
+ OEXCEL.CELLS(MyRow,21).Value = OTH_EXP
+ OEXCEL.CELLS(MyRow,22).Value = DIS_AMT
+ OEXCEL.CELLS(MyRow,23).Value = AMOUNT
+ OEXCEL.CELLS(MyRow,24).Value = GST_RATE
+ OEXCEL.CELLS(MyRow,25).Value = IGST_AMT
+ OEXCEL.CELLS(MyRow,26).Value = CGST_AMT
+ OEXCEL.CELLS(MyRow,27).Value = SGST_AMT
+ OEXCEL.CELLS(MyRow,28).Value = CESS_AMT
+ OEXCEL.CELLS(MyRow,29).Value = RTRIM(ELIGIBILITY)
+ MYROW=MYROW+1
+ SKIP
+ENDD 
+MESSAGEBOX('DONE')
+********************************************************************************B2BA
+IF M_CSV_XLS='E' OR M_CSV_XLS='X'
+*oSheet.SaveAs(MYFILE)
+oExcel.Columns.AutoFit()
+OEXCEL.ACTIVEWORKBOOK.SAVEAS("&MYFILE", -4143)
+oWorkbook = oExcel.Workbooks.Open("&MYFILE")   && open an existing workbook
+***********************************************
+oWorksheet = oWorkbook.Worksheets(2)   && select the second worksheet
+*oWorksheet.Range("E12").Formula = "=SUM(E1:E11)" 
+*************************************************
+
+*oWorksheet.Range("E1").Activate()   && activate the first cell of the column
+*oWorksheet.Range("E:E").Select()   && select the entire column
+
+*oExcel.Selection.End(xlDown).Select()   && move to the last cell in the column
+*oExcel.Selection.Offset(1, 0).Activate()   && move one cell down
+
+*oExcel.ActiveCell.Formula = "=SUM(E:E)" 
+
+*oWorkbook.Save()   && save the changes
+*oWorkbook.Close()   && close the workbook
+*oExcel.Quit()   && quit Excel
+*In this example, we modify the code to select the second worksheet using Worksheets(2). We then select column E by selecting cell E1 and then selecting the entire column using Range("E:E"). We set the formula of the active cell to calculate the sum of column E.
+
+Note that in the above code, we use Worksheets(2) instead of Worksheets(1) to select the second worksheet, and we use Range("E1") instead of Cells(1, 5) to select the first cell of column E. You may need to adjust the code to suit your specific requirements, such as selecting a different worksheet or column.
+
+
+
+
+*Regenerate response
+************************************************
+*#DEFINE xlCSV 6
+*OEXCEL.ACTIVEWORKBOOK.SaveAs("D:\PIFAS\GST\GSTR_B2B.csv",xlCSV)
+ENDI

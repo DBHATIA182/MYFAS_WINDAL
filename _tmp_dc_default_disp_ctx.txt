@@ -1,0 +1,22 @@
+
+==== Disp.Chln @120933 ====
+.F.FontItalic = .F.FontName = "Arial"FontSize = 8FontUnderline = .F.Alignment = 0BackStyle = 0BorderStyle = 0Caption = "Disp.Chln LInk In Sale Y/N"Height = 20Left = 635Top = 232Width = 156TabIndex = 196ForeColor = 0,0,0BackColor = 255,255,255Name = "Label52"
+textbox
+textbox
+dch_link
+Form1
+FontBold = .F.FontItalic = .F.FontName = "MS Sans Serif"
+==== Disp.Chln @121668 ====
+.F.FontItalic = .F.FontName = "Arial"FontSize = 8FontUnderline = .F.Alignment = 0BackStyle = 0BorderStyle = 0Caption = "Disp.Chln LInk In Sale (C/B)"Height = 20Left = 635Top = 253Width = 156TabIndex = 194ForeColor = 0,0,0BackColor = 255,255,255Name = "Label53"
+textbox
+textbox
+DCH_CB
+Form1
+FontBold = .F.FontItalic = .F.FontName = "MS Sans Serif"
+==== Disp.Challan @64581 ====
+.F.FontItalic = .F.FontName = "Arial"FontSize = 8FontUnderline = .F.Alignment = 0BackStyle = 0BorderStyle = 0Caption = "Disp.Challan Rate Check (Y/N)"Height = 17Left = 459Top = 578Width = 141TabIndex = 290ForeColor = 0,0,0BackColor = 255,255,255Name = "Label157"
+commandbutton
+commandbutton
+cmdsave
+Form1
+Top = 584Left = 280Height = 25Width = 60

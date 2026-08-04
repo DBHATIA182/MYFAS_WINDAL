@@ -1,0 +1,230 @@
+PROCEDURE_COUNT 12
+
+===== lookup_tool (32 lines) =====
+FUNCTION lookup_tool
+    LPARAMETERS tnHandle, tcReturnField, tnHeight, tnWidth, tcTitle, tcAddForm, tcBaseSQL, tc_sch_no
+    LOCAL loLookup, luRetVal
+    
+    tcTitle = IIF(EMPTY(tcTitle), "Search Records", tcTitle)
+    tnHeight = IIF(EMPTY(tnHeight) OR tnHeight = 0, 520, tnHeight)
+    tnWidth = IIF(EMPTY(tnWidth) OR tnWidth = 0, 850, tnWidth)
+    luRetVal = "" 
+
+    IF SQLEXEC(tnHandle, tcBaseSQL + " ORDER BY 1", "curLookup") < 0
+        AERROR(laErr)
+        MESSAGEBOX("Oracle Error: " + laErr[2], 16, "Error")
+        RETURN ""
+    ENDIF
+    
+    SELECT curLookup
+    IF RECCOUNT() = 0
+        MESSAGEBOX("No records found matching the criteria.", 64, "Information")
+        RETURN ""
+    ENDIF
+    GO TOP
+
+    loLookup = CREATEOBJECT("clsLookupForm", tnHandle, tcReturnField, tnHeight, tnWidth, tcTitle, tcAddForm, tcBaseSQL, tc_sch_no)
+    loLookup.Show()
+
+    IF VARTYPE(loLookup) = "O" AND !ISNULL(loLookup)
+        luRetVal = loLookup.cReturnValue
+        loLookup.Release()
+    ENDIF
+    
+    RETURN luRetVal
+ENDFUNC
+
+===== Init(tnHandle, (54 lines) =====
+    PROCEDURE Init(tnHandle, tcReturnField, tnHeight, tnWidth, tcTitle, tcAddForm, tcBaseSQL, tc_sch_no)
+        LOCAL i
+        SET NULLDISPLAY TO ""
+        THIS.nHandle = tnHandle
+        THIS.Height = tnHeight
+        THIS.Width = tnWidth
+        THIS.lblTitle.Caption = "  " + tcTitle
+        THIS.lblTitle.Width = THIS.Width
+        THIS.cReturnField = UPPER(ALLTRIM(tcReturnField))
+        THIS.cBaseSQL = tcBaseSQL
+        THIS.cAddFormName = ALLTRIM(NVL(tcAddForm, ""))
+        THIS.cSchNo = tc_sch_no 
+        
+        *-- Layout
+        THIS.lstData.Width = THIS.Width - 20
+        THIS.lstData.Height = THIS.Height - 135
+        
+        LOCAL lnSearchTop
+        lnSearchTop = THIS.lstData.Top + THIS.lstData.Height + 10
+        THIS.lblSearch.Top = lnSearchTop + 2
+        THIS.txtSearch.Top = lnSearchTop
+        THIS.txtSearch.Width = 350
+        
+        THIS.lblCol.Top = lnSearchTop + 2
+        THIS.lblCol.Left = THIS.txtSearch.Left + THIS.txtSearch.Width + 20
+        THIS.cmbCol.Top = lnSearchTop
+        THIS.cmbCol.Left = THIS.lblCol.Left + THIS.lblCol.Width + 5
+        
+        THIS.lblCount.Top = THIS.Height - 35
+        
+        THIS.btnCancel.Left = THIS.Width - 110
+        THIS.btnCancel.Top = THIS.Height - 42
+        THIS.btnOk.Left = THIS.Width - 220
+        THIS.btnOk.Top = THIS.Height - 42
+        
+        IF !EMPTY(THIS.cAddFormName)
+            THIS.btnAdd.Visible = .T.
+            THIS.btnAdd.Left = 10
+            THIS.btnAdd.Top = THIS.Height - 42
+            THIS.lblCount.Left = 175
+        ELSE
+            THIS.lblCount.Left = 10
+        ENDIF
+
+        SELECT (THIS.cAlias)
+        FOR i = 1 TO FCOUNT()
+            THIS.cmbCol.AddItem(FIELD(i))
+        ENDFOR
+        THIS.cmbCol.ListIndex = 1 
+        
+        THIS.RefreshList()
+        THIS.Move((_Screen.Width - THIS.Width) / 2, (_Screen.Height - THIS.Height) / 2)
+        THIS.txtSearch.SetFocus()
+    ENDPROC
+
+===== RefreshList (25 lines) =====
+    PROCEDURE RefreshList
+        LOCAL lnFcount
+        SELECT (THIS.cAlias)
+        lnFcount = FCOUNT()
+        
+        WITH THIS.lstData
+            .RowSource = ""
+            .RowSourceType = 2
+            .ColumnCount = lnFcount
+            
+            *-- MANUAL WIDTHS: Adjust these numbers to fit your columns
+            *-- First column is 300, others are 150
+            .ColumnWidths = "300" + REPLICATE(",150", lnFcount-1)
+            
+            .RowSource = THISFORM.cAlias
+            .ColumnHeads = .T.  
+            .Requery()
+            
+            IF .ListCount > 0
+                .ListIndex = 1
+            ENDIF
+            .Refresh()
+        ENDWITH
+        THISFORM.lblCount.Caption = "Total Records: " + ALLTRIM(STR(RECCOUNT(THIS.cAlias)))
+    ENDPROC
+
+===== txtSearch.InteractiveChange (21 lines) =====
+    PROCEDURE txtSearch.InteractiveChange
+        LOCAL lcSearch, lnSearchCol, lnRec
+        lcSearch = ALLTRIM(UPPER(THIS.Value))
+        lnSearchCol = THISFORM.cmbCol.ListIndex
+        SELECT (THISFORM.cAlias)
+        
+        IF EMPTY(lcSearch)
+            THISFORM.lstData.ListIndex = 1
+            THISFORM.lstData.TopIndex = 1
+            RETURN
+        ENDIF
+
+        LOCATE FOR UPPER(TRANSFORM(EVALUATE(FIELD(lnSearchCol)))) = lcSearch
+        IF FOUND()
+            lnRec = RECNO()
+            WITH THISFORM.lstData
+                .ListIndex = lnRec
+                .TopIndex = lnRec
+            ENDWITH
+        ENDIF
+    ENDPROC
+
+===== txtSearch.KeyPress (11 lines) =====
+    PROCEDURE txtSearch.KeyPress
+        LPARAMETERS nKeyCode, nShiftAltCtrl
+        IF nKeyCode = 24  && Down Arrow
+            NODEFAULT
+            THISFORM.lstData.SetFocus()
+        ENDIF
+        IF nKeyCode = 13  && Enter
+            NODEFAULT
+            THISFORM.btnOk.Click()
+        ENDIF
+    ENDPROC
+
+===== lstData.DblClick (3 lines) =====
+    PROCEDURE lstData.DblClick
+        THISFORM.btnOk.Click()
+    ENDPROC
+
+===== lstData.KeyPress (7 lines) =====
+    PROCEDURE lstData.KeyPress
+        LPARAMETERS nKeyCode, nShiftAltCtrl
+        IF nKeyCode = 13
+            NODEFAULT
+            THISFORM.btnOk.Click()
+        ENDIF
+    ENDPROC
+
+===== btnAdd.Click (19 lines) =====
+    PROCEDURE btnAdd.Click
+        G_TMP_SCH_NO = THISFORM.cSchNo 
+        IF G_TMP_SCH_NO=8
+         G_TMP_SCH_NO=8.10
+        ENDI 
+
+        g_pubcode = ''
+        THISFORM.Visible = .F.
+        DO FORM (THISFORM.cAddFormName)
+        IF !EMPTY(g_pubcode)
+            THISFORM.cReturnValue = g_pubcode
+            RELEASE g_pubcode
+            THISFORM.Hide()
+        ELSE
+            RELEASE g_pubcode
+            THISFORM.Visible = .T.
+            THISFORM.txtSearch.SetFocus()
+        ENDIF
+    ENDPROC
+
+===== btnOk.Click (7 lines) =====
+    PROCEDURE btnOk.Click
+        SELECT (THISFORM.cAlias)
+        IF !EMPTY(THISFORM.lstData.Value)
+            THISFORM.cReturnValue = TRANSFORM(EVALUATE(THISFORM.cAlias + "." + THISFORM.cReturnField))
+        ENDIF
+        THISFORM.Hide()
+    ENDPROC
+
+===== btnCancel.Click (4 lines) =====
+    PROCEDURE btnCancel.Click
+        THISFORM.cReturnValue = ""
+        THISFORM.Hide()
+    ENDPROC
+
+===== KeyPress (11 lines) =====
+    PROCEDURE KeyPress
+        LPARAMETERS nKeyCode, nShiftAltCtrl
+        IF nKeyCode = 27
+            NODEFAULT
+            THISFORM.btnCancel.Click()
+        ENDIF
+        IF (nKeyCode = 28 OR nKeyCode = -1) AND THIS.btnAdd.Visible
+            NODEFAULT
+            THIS.btnAdd.Click()
+        ENDIF
+    ENDPROC
+
+===== cmbCol.InteractiveChange (10 lines) =====
+    PROCEDURE cmbCol.InteractiveChange
+        LOCAL lcField, lcSql
+        lcField = THIS.Value
+        lcSql = THISFORM.cBaseSQL + " ORDER BY " + lcField
+        IF SQLEXEC(THISFORM.nHandle, lcSql, THISFORM.cAlias) > 0
+            THISFORM.RefreshList()
+            THISFORM.txtSearch.Value = ""
+            THISFORM.txtSearch.SetFocus()
+        ENDIF
+    ENDPROC
+

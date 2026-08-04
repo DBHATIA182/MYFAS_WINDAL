@@ -1,0 +1,94 @@
+PROCEDURE_COUNT 3
+
+===== Init (34 lines) =====
+PROCEDURE Init
+_VFP.CAPTION='YEAR SELECTION'
+THISFORM.CNO.VALUE=G_COMPCODE
+THISFORM.CNAME.VALUE=G_COMPNAME
+LOCAL lnHeight, lnWidth, lnHeightdiff, lnWidthdiff
+lnHeight = 768   && The height of the original resolution
+lnWidth = 1024    && The width of the original resolution
+lnHeightdiff = 0 && Variable to hold the height difference
+lnWidthdiff = 0  && Variable to hold the width difference
+IF SYSMETRIC(2) <> lnHeight OR SYSMETRIC(1)<>lnWidth && If this is not 1024x768 resolution
+   lnHeightDiff = SYSMETRIC(2) / lnHeight
+   lnWidthDiff = SYSMETRIC(1) / lnWidth
+   This.Height = This.Height * lnHeightDiff
+   This.Width = This.Width * lnWidthDiff
+   *This.Top = This.Top * lnHeightDiff
+   *This.Left = This.Left * lnHeightDiff
+   THIS.Top=0
+   THIS.Left=0
+   FOR i = 1 TO This.ControlCount
+     WITH This.Controls(i)
+         .Height = .Height * lnHeightdiff
+         .Width = .Width * lnWidthdiff
+         .Top = .Top * lnHeightdiff
+         .Left = .Left * lnWidthdiff
+         IF TYPE(".FontSize") # "U"
+           && The IF ensures the control has a FontSize property
+          .FontSize = .FontSize * ((.5 * lnWidthdiff) + (.5 * lnHeightdiff))
+         ENDIF         
+      ENDWITH         
+   ENDFOR
+ENDIF
+ThisForm.Refresh()
+
+ENDPROC
+
+===== Init (46 lines) =====
+PROCEDURE Init
+COMPCODE=G_COMPCODE
+M_U_NAME='GRAIN'
+MVAR='Select USERNAME from DBA_USERS WHERE USERNAME=?M_U_NAME'
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT * FROM X0 INTO CURSOR X1
+IF _TALLY=0
+ MFILE='GRAINFAS.COMPDET'
+ELSE
+ MFILE=G_MAIN_DATABASE+'.COMPDET'
+ENDI 
+*
+MVAR="Select * FROM  DBA_TAB_COLS WHERE OWNER=?G_MAIN_DATABASE AND TABLE_NAME='COMPDET' AND COLUMN_NAME='HIDE_YEAR'"
+If SQLExec(GNCONNHANDLE,Mvar,'X0') <=0
+			                  =Aerror(laArr)
+			                  Messagebox(MVAR+' '+laArr(2))
+ENDIF
+SELECT * FROM X0 INTO CURSOR X1
+IF _TALLY=0
+ SQLEXEC(GNCONNHANDLE,"SELECT COMP_CODE,COMP_YEAR,COMP_S_DT,COMP_E_dT,COMP_UID FROM &MFILE WHERE COMP_CODE=?COMPCODE",'X0')
+ SELECT * FROM X0 INTO CURSOR UX1
+ GO BOTT
+ELSE
+ MHIDE='Y'
+ SQLEXEC(GNCONNHANDLE,"SELECT COMP_CODE,COMP_YEAR,COMP_S_dT,COMP_E_dT,COMP_UID FROM &MFILE WHERE COMP_CODE=?COMPCODE AND NVL(HIDE_YEAR,'N')<>?MHIDE",'X0')
+ SELECT * FROM X0 INTO CURSOR UX1
+ GO BOTT
+ENDI 
+
+XMYREC=RECNO()
+SELECT COMP_CODE,COMP_YEAR,CTOD(DTOC(COMP_S_DT)) COMP_S_DT,CTOD(DTOC(COMP_E_DT)) COMP_E_DT,;
+COMP_UID FROM UX1 WHERE COMP_CODE=COMPCODE ORDER BY 1,3 INTO CURSOR YX2
+THISFORM.LIST1.ROWSOURCETYPE=6
+THISFORM.LIST1.ROWSOURCE='COMP_CODE,COMP_YEAR,COMP_S_DT,COMP_E_DT,COMP_UID'
+THISFORM.LIST1.VALUE=XMYREC
+THISFORM.LIST1.BOUNDCOLUMN=5
+THISFORM.LIST1.COLUMNCOUNT=5
+THISFORM.LIST1.FontBold=.T.
+THISFORM.LIST1.FontSize=14
+THISFORM.LIST1.COLUMNWIDTHS='50,100,125,125,125'
+
+
+ENDPROC
+
+===== KeyPress (6 lines) =====
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+if nkeycode=13
+ thisform.yselbtn.click
+endi
+ENDPROC
+

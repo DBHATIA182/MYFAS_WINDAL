@@ -1,0 +1,79 @@
+CAPS:
+Sale Invoice
+\<New
+\<Close
+\<Edit
+\<Delete
+EmptyTruk
+\<Save
+
+Date
+Inward No.
+Net Weight
+Total
+Empty Truck Wgt.
+Time Out
+Time In/Valid Up To
+Bill Weight
+Dharam Kanta Wgt.
+Party
+G.R.No.
+Transport
+Vehicle No.
+DISPATCH CHALLAN
+Name
+Place
+Remarks/Auth.Person
+\<List
+\<Print
+Searc\<h
+God.Code
+Broker
+\<Next
+Previous
+\<Top
+\<Bottom
+\<Refresh
+C\<hecklist
+
+INIT:
+PROCEDURE Init
+PARAMETERS rpttype,GVRDATE,GVRNO
+thisform.type=rpttype
+IF THISFORM.TYPE='IN'
+ THISFORM.LABEL3.Caption='GOODS INWARD CHALLAN'
+ENDI 
+IF THISFORM.TYPE='OU'
+ THISFORM.LABEL3.Caption='GATE PASS/OUTWARD'
+ENDI 
+
+THISFORM.MYKEY=.T.
+THISFORM.BTNKEY=''
+THISFORM.SAVEBTN=''
+THISFORM.HELPKEY=' '
+thisform.compcode.value=g_compcode
+THISFORM.ENABLEDISABLE(.F.,' ')
+THISFORM.SETBTN()
+THISFORM.BACKKEY=' '
+THISFORM.FORMNAME='INWARD'
+THISFORM.RESIZESCreen
+
+ENDPROC
+PROCEDURE KeyPress
+LPARAMETERS nKeyCode, nShiftAltCtrl
+IF NKEYCODE=34
+ THISFORM.GREm.SetFocus
+ENDI
+if nkeycode=27
+ SELECT INTMPGRD
+ GVALUE=THISFORM.GRID1.ACTIVEROW
+ IF GVALUE<>0
+  THISFORM.SUMVALUE
+  THISFORM.DK_WEIGHT.SETFOCUS
+ ELSE
+  THISFORM.RELEASE 
+ ENDI 
+ENDI 
+IF NKEYCODE=28 
+ SELECT INTMPGRD
+ GVALUE=THIS

@@ -1,0 +1,26 @@
+PROCEDURE_COUNT 2
+
+===== Init (5 lines) =====
+PROCEDURE Init
+thisform.ssno.value=1
+thisform.eeno.value=999999
+thisform.xls=''
+ENDPROC
+
+===== Click (15 lines) =====
+PROCEDURE Click
+SET PROC TO loadLIST
+RSNO=THISFORM.SSNO.VALUE
+RENO=THISFORM.EENO.VALUE
+DO gatepnt WITH RSNO,RENO
+GO top
+if THISFORM.XLS='Y'
+ DO FORM RPTEXCEL
+ELSE 
+ DO rptprg with 'gatepnt',''
+endi
+thisform.xls=''
+
+
+ENDPROC
+

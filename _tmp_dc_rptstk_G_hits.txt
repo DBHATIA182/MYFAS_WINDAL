@@ -1,0 +1,9 @@
+1469:CASE THISFORM.rtype='G'
+4623:Caption = "Starting Date"
+4661:Caption = "Ending Date"
+5076:Caption = "Godown Main"
+5616:Caption = "Minimum Qty. to Ignore"
+5941:Caption = "Godown"
+6931:Caption = "Complete/Pending (C/P) Lot Wise Stock Only"
+7023:Caption = "Item Group"
+7648:Caption = " Import/Trading/Complete (I/T/C)"

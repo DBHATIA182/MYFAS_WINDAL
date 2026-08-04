@@ -1,0 +1,11 @@
+PROCEDURE_COUNT 1
+
+===== LostFocus (7 lines) =====
+PROCEDURE LostFocus
+IF THISFORM.SBno.Value=THISFORM.EBno.Value
+ THISFORM.MSM.Value='S'
+ELSE
+ THISFORM.MSM.Value='M'
+ENDI 
+ENDPROC
+

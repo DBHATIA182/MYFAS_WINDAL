@@ -81,7 +81,7 @@ export const REPORT_MENU = [
     tileColor: '#7c3aed',
     items: [
       { id: 'sales-order-entry', title: 'Sales Order', shortTitle: 'Sales Order', description: 'SO entry' },
-      { id: 'dispatch-challan-entry', title: 'Dispatch Challan', shortTitle: 'Dispatch', description: 'Challan entry' },
+      { id: 'dispatch-challan-hub', title: 'Dispatch Challan', shortTitle: 'Dispatch', description: 'Dispatch Challan & DC Return' },
       { id: 'sale-bill-entry', title: 'Sale Bill', shortTitle: 'Sale Bill', description: 'Sale bill entry' },
       { id: 'sale-bill-printing', title: 'Sale Bill Printing', shortTitle: 'Sale Print', description: 'Print sale bills' },
       { id: 'sale-list', title: 'Sale Bill List', shortTitle: 'Sale List', description: 'List & filters' },
