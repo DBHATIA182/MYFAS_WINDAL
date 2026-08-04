@@ -64,6 +64,10 @@ export default defineConfig(({ command }) => {
           target: API_PROXY_TARGET,
           changeOrigin: true,
         },
+        '/invoices': {
+          target: API_PROXY_TARGET,
+          changeOrigin: true,
+        },
       },
     },
     preview: {
@@ -73,6 +77,10 @@ export default defineConfig(({ command }) => {
       allowedHosts: true,
       proxy: {
         '/api': {
+          target: API_PROXY_TARGET,
+          changeOrigin: true,
+        },
+        '/invoices': {
           target: API_PROXY_TARGET,
           changeOrigin: true,
         },

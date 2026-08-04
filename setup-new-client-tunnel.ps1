@@ -211,10 +211,17 @@ tunnel: $tunnelUuid
 credentials-file: ./$tunnelUuid.json
 
 ingress:
+  # API first - prefer 127.0.0.1 (cloudflared often dials [::1] for localhost)
   - hostname: $appHost
-    service: http://localhost:$DevPort
+    path: /api/*
+    service: http://127.0.0.1:5001
+  - hostname: $appHost
+    path: /invoices/*
+    service: http://127.0.0.1:5001
+  - hostname: $appHost
+    service: http://127.0.0.1:$DevPort
   - hostname: $apiHost
-    service: http://localhost:5001
+    service: http://127.0.0.1:5001
   - service: http_status:404
 "@
 $configContent | Set-Content -Path $configPath -Encoding UTF8

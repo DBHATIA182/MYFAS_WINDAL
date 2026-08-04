@@ -1,5 +1,7 @@
 import html2pdf from 'html2pdf.js';
 import { jsPDF } from 'jspdf';
+import axios from 'axios';
+import connectionConfig from '../../connection.config.json';
 import { mergePdfBlobs, yieldToMain } from './mergePdfBlobs';
 import { formatLedgerDateDisplay } from './dateFormat';
 import { buildBrokerOsDisplayRows, brokerOsBCodeOf, brokerOsCrFirstFromSchedule } from './brokerOsDisplay';
@@ -22,6 +24,67 @@ import {
   computeTrialTopSummary,
   findTrialGrandRow,
 } from './trialBalanceSort';
+
+function getWindalPublicWebOrigin() {
+  try {
+    const host = String(window?.location?.hostname || '').toLowerCase();
+    const root = String(connectionConfig.domain?.rootDomain || 'fasaccountingsoftware.in').toLowerCase();
+    if (host && root && host.endsWith(`.${root}`) && !host.includes('-api.')) {
+      return `https://${host}`;
+    }
+  } catch {
+    /* ignore */
+  }
+  const label = String(connectionConfig.local?.connectingLabel || '').trim();
+  if (label) {
+    if (/^https?:\/\//i.test(label)) return label.replace(/\/+$/, '');
+    return `https://${label.replace(/^\/+|\/+$/g, '')}`;
+  }
+  const key = String(connectionConfig.clientName || connectionConfig.defaultClientKey || '').trim().toLowerCase();
+  const root = String(connectionConfig.domain?.rootDomain || 'fasaccountingsoftware.in').trim().toLowerCase();
+  if (key && key !== 'auto' && root) return `https://${key}.${root}`;
+  return '';
+}
+
+function windalApiUrl(path) {
+  const p = path.startsWith('/') ? path : `/${path}`;
+  const base = String(typeof window !== 'undefined' ? '' : '').trim();
+  // Same-origin /api via Vite proxy (5174) or tunnel
+  return `${base}${p}`;
+}
+
+async function blobToPdfBase64(blob) {
+  const buf = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+async function publishInvoiceForWhatsApp(blob, filename, metadata = {}) {
+  try {
+    const folder = String(
+      metadata.invoiceFolder ?? metadata.comp_code ?? metadata.compCode ?? metadata.COMP_CODE ?? '1',
+    ).trim() || '1';
+    const pdfBase64 = await blobToPdfBase64(blob);
+    const { data } = await axios.post(
+      windalApiUrl('/api/invoices/upload'),
+      { folder, filename, pdfBase64 },
+      { timeout: 120000, withCredentials: true },
+    );
+    if (data?.ok && data?.publicUrl) return String(data.publicUrl);
+    if (data?.ok && data?.path) {
+      const origin = getWindalPublicWebOrigin();
+      return origin ? `${origin}${data.path}` : String(data.path);
+    }
+  } catch (err) {
+    console.warn('Invoice publish for WhatsApp failed:', err?.response?.data || err?.message || err);
+  }
+  return '';
+}
 
 /** Keep PDF amount on one line — shrink font to fit column (avoids decimal wrapping on mobile). */
 function pdfFitAmountCell(doc, text, maxWidthMm, baseFontSize, fontStyle, minFontSize = 4.5) {
@@ -6819,20 +6882,25 @@ export async function sharePdfWithWhatsApp(reportType, data, metadata, shareText
     ? `Send to +${waDigits}\nOpen chat: https://wa.me/${waDigits}\n\n`
     : '';
 
-  const attachHintLong = hasTargetPhone
-    ? `\n\nPDF: ${filename}\nTap Attach (paperclip) and pick this PDF from Downloads/Files, then send.`
-    : `\n\nPDF: ${filename}\nIn WhatsApp, tap Attach (paperclip) and select this file from Downloads or Files.`;
-  const attachHintShort = `\n\n📎 ${filename}\nAttach via paperclip in WhatsApp.`;
+  const publicUrl = await publishInvoiceForWhatsApp(blob, filename, metadata || {});
+  const attachHintLong = publicUrl
+    ? `\n\nDownload PDF:\n${publicUrl}`
+    : hasTargetPhone
+      ? `\n\nPDF: ${filename}\nTap Attach (paperclip) and pick this PDF from Downloads/Files, then send.`
+      : `\n\nPDF: ${filename}\nIn WhatsApp, tap Attach (paperclip) and select this file from Downloads or Files.`;
+  const attachHintShort = publicUrl
+    ? `\n\nDownload: ${publicUrl}`
+    : `\n\n📎 ${filename}\nAttach via paperclip in WhatsApp.`;
   const preferShortHint = String(text ?? '').length > 700;
   const attachHint = preferShortHint ? attachHintShort : attachHintLong;
   const body = text + attachHint;
 
   /**
    * Direct-number mode: open target chat via wa.me so WhatsApp does not ask for contact selection first.
-   * Attachment still cannot be auto-inserted by URL; save PDF locally and user attaches in that chat.
+   * Prefer public download link when available (VFP-style); otherwise save PDF for manual attach.
    */
   if (hasTargetPhone && preferDirectNumber) {
-    if (!skipPdfDownload) downloadBlob(blob, filename);
+    if (!publicUrl && !skipPdfDownload) downloadBlob(blob, filename);
     const url = buildWhatsAppWebUrl(waDigits, body);
     window.open(url, '_blank', 'noopener,noreferrer');
     return;
@@ -6849,7 +6917,7 @@ export async function sharePdfWithWhatsApp(reportType, data, metadata, shareText
     canShareFiles = false;
   }
 
-  if (canShareFiles && shouldPreferNativeFileShare()) {
+  if (canShareFiles && shouldPreferNativeFileShare() && !publicUrl) {
     try {
       await navigator.share({
         files: [file],
@@ -6862,7 +6930,7 @@ export async function sharePdfWithWhatsApp(reportType, data, metadata, shareText
     }
   }
 
-  if (shouldPreferNativeFileShare()) {
+  if (shouldPreferNativeFileShare() && !publicUrl) {
     if (!skipPdfDownload) downloadBlob(blob, filename);
     alert(
       `${reportLabel} PDF saved as ${filename}.\n\nOpen WhatsApp, tap Attach (paperclip), and choose this file from Downloads or Files.`
@@ -6870,7 +6938,7 @@ export async function sharePdfWithWhatsApp(reportType, data, metadata, shareText
     return;
   }
 
-  if (!skipPdfDownload) downloadBlob(blob, filename);
+  if (!publicUrl && !skipPdfDownload) downloadBlob(blob, filename);
   const url = buildWhatsAppWebUrl(hasTargetPhone ? waDigits : '', body);
   window.open(url, '_blank', 'noopener,noreferrer');
 }
