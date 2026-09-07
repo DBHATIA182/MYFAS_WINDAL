@@ -186,7 +186,10 @@ function clampTaxPer(n) {
 /**
  * Fox-style line weight from qty, status, UNIT_WGT (item), G_AMT_CAL (COMPDET amt_cal).
  * When UNIT_WGT≠0: G_AMT_CAL='K' → ROUND(QNTY×UNIT_WGT,3), else ROUND(QNTY×UNIT_WGT/100,3).
- * When UNIT_WGT=0: STATUS B/K/H use fixed factors; else if G_AMT_CAL='K' use ROUND(existingWeight×100,3) when weight>0, else ROUND(QNTY×100,3).
+ * When UNIT_WGT=0: STATUS B/K/H use fixed factors (quintal base B=QNTY×100/100, K=QNTY×50/100,
+ *   H=QNTY×30/100); when G_AMT_CAL='K' the base is scaled ×100 to store in Kg (Fox: WEIGHT=WEIGHT*100),
+ *   else the quintal base is kept. Other statuses: G_AMT_CAL='K' → ROUND(existingWeight×100,3)
+ *   when weight>0, else ROUND(QNTY×100,3).
  */
 function computeLineWeight(qnty, status, unitWgt, gAmtCal, existingWeight) {
   const q = Number(qnty) || 0;
@@ -201,9 +204,13 @@ function computeLineWeight(qnty, status, unitWgt, gAmtCal, existingWeight) {
     return clampSaleWeight(w);
   }
 
-  if (st === 'B') return clampSaleWeight(Math.round((q * 100) / 100 * 1000) / 1000);
-  if (st === 'K') return clampSaleWeight(Math.round((q * 50) / 100 * 1000) / 1000);
-  if (st === 'H') return clampSaleWeight(Math.round((q * 30) / 100 * 1000) / 1000);
+  if (st === 'B' || st === 'K' || st === 'H') {
+    const factor = st === 'B' ? 100 : st === 'K' ? 50 : 30;
+    // Quintal base = ROUND(QNTY×factor/100, 3); when AMT_CAL='K' store in Kg (base ×100).
+    const baseQ = Math.round((q * factor) / 100 * 1000) / 1000;
+    const w = gk === 'K' ? Math.round(baseQ * 100 * 1000) / 1000 : baseQ;
+    return clampSaleWeight(w);
+  }
 
   if (gk === 'K') {
     const ew = Number(existingWeight) || 0;
@@ -1022,7 +1029,13 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
       const r = roundRate2(L.rate);
       const w = Number(L.weight) || 0;
       const cal = parseCal(L.cal);
-      const amt = cal === 2 ? Math.round(q * r * 100) / 100 : Math.round(w * r * 100) / 100;
+      const gkAmt = String(ctx?.G_AMT_CAL ?? '').trim().toUpperCase();
+      const amt =
+        cal === 2
+          ? Math.round(q * r * 100) / 100
+          : gkAmt === 'K'
+            ? Math.round((w * r) / 100 * 100) / 100
+            : Math.round(w * r * 100) / 100;
       L.amount = Number.isFinite(amt) ? amt : 0;
       const disPer = Number(L.dis_per) || 0;
       L.dis_amt = Math.round(L.amount * (disPer / 100) * 100) / 100;
@@ -1092,7 +1105,13 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
       const r = roundRate2(L.rate);
       const w = Number(L.weight) || 0;
       const cal = parseCal(L.cal);
-      const amt = cal === 2 ? Math.round(q * r * 100) / 100 : Math.round(w * r * 100) / 100;
+      const gkAmt = String(ctx?.G_AMT_CAL ?? '').trim().toUpperCase();
+      const amt =
+        cal === 2
+          ? Math.round(q * r * 100) / 100
+          : gkAmt === 'K'
+            ? Math.round((w * r) / 100 * 100) / 100
+            : Math.round(w * r * 100) / 100;
       L.amount = Number.isFinite(amt) ? amt : 0;
       const disPer = Number(L.dis_per) || 0;
       L.dis_amt = Math.round(L.amount * (disPer / 100) * 100) / 100;
