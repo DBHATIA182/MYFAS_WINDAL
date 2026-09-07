@@ -2104,11 +2104,21 @@ function buildSaleBillReportHtml(data, metadata) {
   const printGWeightPdf = askGrossDane === 'Y' ? true : askGrossDane === 'N' ? false : printGWeightDefaultPdf;
   const printPackingDefaultPdf = String(rowFieldCI(f, 'print_packing') || '').trim().toUpperCase() === 'Y';
   const printPackingPdf = askPacking === 'Y' ? true : askPacking === 'N' ? false : printPackingDefaultPdf || printGWeightPdf;
-  const gWgtKqPdf = String(rowFieldCI(f, 'wgt_k_q') || 'K').trim().toUpperCase() || 'K';
+  /** Weight unit under the weight column is driven by COMPDET.AMT_CAL: 'Q' → quintal, otherwise Kg. */
+  const compAmtCalPdf = String(rowFieldCI(h, 'amt_cal') || '').trim().toUpperCase();
+  const gWgtKqPdf = compAmtCalPdf
+    ? (compAmtCalPdf === 'Q' ? 'Q' : 'K')
+    : String(rowFieldCI(f, 'wgt_k_q') || 'K').trim().toUpperCase() || 'K';
   const gWeightHeaderPdf = escHtml(
-    String(rowFieldCI(f, 'g_weight_header') || (gWgtKqPdf === 'K' ? 'In Kg.' : 'In Qtl.')).trim()
+    compAmtCalPdf
+      ? (compAmtCalPdf === 'Q' ? 'In Qtl.' : 'In Kg.')
+      : String(rowFieldCI(f, 'g_weight_header') || (gWgtKqPdf === 'K' ? 'In Kg.' : 'In Qtl.')).trim()
   );
-  const dWeightHeaderPdf = escHtml(String(rowFieldCI(f, 'd_weight_header') || (gWgtKqPdf === 'K' ? 'In Kg.' : 'In Qtl.')).trim());
+  const dWeightHeaderPdf = escHtml(
+    compAmtCalPdf
+      ? (compAmtCalPdf === 'Q' ? 'In Qtl.' : 'In Kg.')
+      : String(rowFieldCI(f, 'd_weight_header') || (gWgtKqPdf === 'K' ? 'In Kg.' : 'In Qtl.')).trim()
+  );
   const rateHeaderPdf = escHtml(String(rowFieldCI(f, 'g_rate_header') || 'In Qtl.').trim());
   const companyNameBasePx = isBillOfSupplyNoTax ? 24 : 22;
   const companyNameFontPx = (() => {

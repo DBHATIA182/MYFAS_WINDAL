@@ -395,11 +395,19 @@ export default function SaleBillPrintModal({
   const printPackingDefault = String(rowFieldCI(first || {}, 'print_packing') || '').trim().toUpperCase() === 'Y';
   const printPacking =
     printPackingFromAsk === 'Y' ? true : printPackingFromAsk === 'N' ? false : printPackingDefault || printGWeight;
-  const gWgtKq = String(rowFieldCI(first || {}, 'wgt_k_q') || 'K').trim().toUpperCase() || 'K';
-  const gWeightHeader = String(
-    rowFieldCI(first || {}, 'g_weight_header') || (gWgtKq === 'K' ? 'In Kg.' : 'In Qtl.')
-  ).trim();
-  const dWeightHeader = String(rowFieldCI(first || {}, 'd_weight_header') || gWeightHeader).trim();
+  /** Weight unit under the weight column is driven by COMPDET.AMT_CAL: 'Q' → quintal, otherwise Kg. */
+  const compAmtCal = String(rowFieldCI(header || {}, 'amt_cal') || '').trim().toUpperCase();
+  const gWgtKq = compAmtCal
+    ? (compAmtCal === 'Q' ? 'Q' : 'K')
+    : String(rowFieldCI(first || {}, 'wgt_k_q') || 'K').trim().toUpperCase() || 'K';
+  const gWeightHeader = compAmtCal
+    ? (compAmtCal === 'Q' ? 'In Qtl.' : 'In Kg.')
+    : String(
+        rowFieldCI(first || {}, 'g_weight_header') || (gWgtKq === 'K' ? 'In Kg.' : 'In Qtl.')
+      ).trim();
+  const dWeightHeader = compAmtCal
+    ? gWeightHeader
+    : String(rowFieldCI(first || {}, 'd_weight_header') || gWeightHeader).trim();
   const rateHeader = String(rowFieldCI(first || {}, 'g_rate_header') || 'In Qtl.').trim();
 
   const amountInWords = useMemo(
