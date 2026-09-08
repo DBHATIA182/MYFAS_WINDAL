@@ -34,3 +34,6 @@ npm-debug.log*
 
 # OS
 Thumbs.db
+
+# Temporary analysis / scratch files (VFP extracts, one-off scripts)
+_tmp_*
