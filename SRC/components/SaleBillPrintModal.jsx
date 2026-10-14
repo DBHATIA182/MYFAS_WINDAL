@@ -115,9 +115,16 @@ function cleanPrintText(raw) {
   return s;
 }
 
+/** Sale bill particulars = item name + marka (marka appended only when present). */
+function saleBillParticulars(row) {
+  const name = v(row, 'ITEM_NAME', 'item_name');
+  const marka = String(v(row, 'MARKA', 'marka') || '').trim();
+  return marka && marka !== '.' ? `${name} ${marka}`.trim() : name;
+}
+
 function saleUnitLabelForPrint(row) {
   const raw = String(v(row, 'STATUS', 'status') || '').trim().toUpperCase();
-  if (raw === 'HKATTA' || raw === 'H') return 'Thalis';
+  if (raw.charAt(0) === 'H') return 'Thalis/Pkts.';
   const mapped = saleBillStatusUnitLabel(raw);
   return mapped || raw;
 }
@@ -1080,18 +1087,48 @@ export default function SaleBillPrintModal({
                       <br />
                       <small>In Rs.</small>
                     </th>
-                    {showDiscountColumn ? <th className="num">Discount</th> : null}
-                    {!isBillOfSupplyNoTax ? <th className="num">Taxable</th> : null}
-                    {!isBillOfSupplyNoTax ? <th className="num">{cgstLabel}</th> : null}
-                    {!isBillOfSupplyNoTax ? <th className="num">{sgstLabel}</th> : null}
-                    {!isBillOfSupplyNoTax ? <th className="num">{igstLabel}</th> : null}
+                    {showDiscountColumn ? (
+                      <th className="num">
+                        Discount
+                        <br />
+                        <small>In Rs.</small>
+                      </th>
+                    ) : null}
+                    {!isBillOfSupplyNoTax ? (
+                      <th className="num">
+                        Taxable
+                        <br />
+                        <small>In Rs.</small>
+                      </th>
+                    ) : null}
+                    {!isBillOfSupplyNoTax ? (
+                      <th className="num">
+                        {cgstLabel}
+                        <br />
+                        <small>In Rs.</small>
+                      </th>
+                    ) : null}
+                    {!isBillOfSupplyNoTax ? (
+                      <th className="num">
+                        {sgstLabel}
+                        <br />
+                        <small>In Rs.</small>
+                      </th>
+                    ) : null}
+                    {!isBillOfSupplyNoTax ? (
+                      <th className="num">
+                        {igstLabel}
+                        <br />
+                        <small>In Rs.</small>
+                      </th>
+                    ) : null}
                   </tr>
                 </thead>
                 <tbody>
                   {lines.map((row, i) => (
                     <tr key={i}>
                       <td>{i + 1}</td>
-                      <td>{v(row, 'ITEM_NAME', 'item_name')}</td>
+                      <td>{saleBillParticulars(row)}</td>
                       {printPacking ? <td>{String(v(row, 'PACKING', 'packing') || '').slice(0, 3)}</td> : null}
                       <td>{String(v(row, 'HSN_CODE', 'hsn_code') || '').slice(0, 8)}</td>
                       <td>{saleUnitLabelForPrint(row)}</td>

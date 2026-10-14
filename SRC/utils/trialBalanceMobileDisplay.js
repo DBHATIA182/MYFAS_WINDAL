@@ -78,13 +78,13 @@ export function trialGroupTitle(group) {
 
 export function trialGroupHeaderAmount(group) {
   if (group.header) {
+    // Closing balance is the net (DR_AMT − CR_AMT) already computed by the backend ROLLUP.
+    // When the schedule nets to zero, the closing is zero — never fall back to the gross
+    // period DR_AMT/CR_AMT movements, which would wrongly surface a Dr (or Cr) closing.
     const { closingDr, closingCr } = trialRowAmounts(group.header);
     if (closingDr > 0) return { amount: closingDr, side: 'Dr', tone: 'dr' };
     if (closingCr > 0) return { amount: closingCr, side: 'Cr', tone: 'cr' };
-    const dr = parseFloat(group.header.DR_AMT ?? group.header.dr_amt ?? 0) || 0;
-    const cr = parseFloat(group.header.CR_AMT ?? group.header.cr_amt ?? 0) || 0;
-    if (dr >= cr && dr > 0) return { amount: dr, side: 'Dr', tone: 'dr' };
-    if (cr > 0) return { amount: cr, side: 'Cr', tone: 'cr' };
+    return { amount: 0, side: '', tone: 'neutral' };
   }
   let dr = 0;
   let cr = 0;

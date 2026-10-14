@@ -191,6 +191,20 @@ function sbCell(row, u, l) {
   return x != null && x !== '' ? String(x) : '';
 }
 
+/** Sale bill particulars = item name + marka (marka appended only when present). */
+function sbParticulars(row) {
+  const name = sbCell(row, 'ITEM_NAME', 'item_name');
+  const marka = String(sbCell(row, 'MARKA', 'marka') || '').trim();
+  return marka && marka !== '.' ? `${name} ${marka}`.trim() : name;
+}
+
+/** Sale bill unit label: STATUS='H' (hkatta) prints Thalis/Pkts. */
+function sbUnitLabel(row) {
+  const c = String(row?.STATUS ?? row?.status ?? '').trim().toUpperCase().charAt(0);
+  if (c === 'H') return 'Thalis/Pkts.';
+  return saleBillStatusUnitLabel(row?.STATUS ?? row?.status);
+}
+
 function normalizePrintImageSrc(raw, apiBase = '') {
   if (raw == null || raw === '') return '';
   const s = String(raw).trim();
@@ -2164,10 +2178,10 @@ function buildSaleBillReportHtml(data, metadata) {
     bodyRows += `
             <tr>
               <td>${i + 1}</td>
-              <td>${escHtml(sbCell(row, 'ITEM_NAME', 'item_name'))}</td>
+              <td>${escHtml(sbParticulars(row))}</td>
               ${printPackingPdf ? `<td>${escHtml(String(sbCell(row, 'PACKING', 'packing') || '').slice(0, 3))}</td>` : ''}
               <td>${escHtml(String(sbCell(row, 'HSN_CODE', 'hsn_code') || '').slice(0, 8))}</td>
-              <td style="white-space:nowrap;">${escHtml(saleBillStatusUnitLabel(row.STATUS ?? row.status))}</td>
+              <td style="white-space:nowrap;">${escHtml(sbUnitLabel(row))}</td>
               <td class="num">${formatQtyPdf(row.QNTY ?? row.qnty)}</td>
               ${printGWeightPdf ? `<td class="num">${formatQtyPdf(row.G_WEIGHT ?? row.g_weight)}</td>` : ''}
               ${printGWeightPdf ? `<td class="num">${formatQtyPdf(row.D_WEIGHT ?? row.d_weight)}</td>` : ''}
@@ -2382,10 +2396,10 @@ function buildSaleBillReportHtml(data, metadata) {
             <th class="num">Wt<br><small>${gWeightHeaderPdf}</small></th>
             <th class="num">Rate<br><small>${rateHeaderPdf}</small></th>
             <th class="num">Amount<br><small>In Rs.</small></th>
-            ${showDiscountColPdf ? `<th class="num">Disc</th>` : ''}
+            ${showDiscountColPdf ? `<th class="num">Disc<br><small>In Rs.</small></th>` : ''}
             ${
               !isBillOfSupplyNoTax
-                ? `<th class="num">Taxable</th><th class="num">${escHtml(cgstLabel)}</th><th class="num">${escHtml(sgstLabel)}</th><th class="num">${escHtml(igstLabel)}</th>`
+                ? `<th class="num">Taxable<br><small>In Rs.</small></th><th class="num">${escHtml(cgstLabel)}<br><small>In Rs.</small></th><th class="num">${escHtml(sgstLabel)}<br><small>In Rs.</small></th><th class="num">${escHtml(igstLabel)}<br><small>In Rs.</small></th>`
                 : ''
             }
           </tr>
