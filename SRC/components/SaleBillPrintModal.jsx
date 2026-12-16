@@ -6,6 +6,10 @@ import {
   saleBillDocTitleFromVfpType,
   saleBillOracleTypeIsCreditNote,
   saleBillStatusUnitLabel,
+  saleBillRateHeaderLabel,
+  saleBillRateCalCaption,
+  saleBillLineCal,
+  saleBillWeightHeaderLabel,
 } from '../utils/saleBillDocTitle';
 import { signedQrCodeToDataUrl, dataUrlToObjectUrl } from '../utils/qrDataUrl';
 import { buildReportHtml, generatePDF, sharePdfWithWhatsApp } from '../utils/pdfgenerator';
@@ -415,20 +419,19 @@ export default function SaleBillPrintModal({
   const printPackingDefault = String(rowFieldCI(first || {}, 'print_packing') || '').trim().toUpperCase() === 'Y';
   const printPacking =
     printPackingFromAsk === 'Y' ? true : printPackingFromAsk === 'N' ? false : printPackingDefault || printGWeight;
-  /** Weight unit under the weight column is driven by COMPDET.AMT_CAL: 'Q' → quintal, otherwise Kg. */
-  const compAmtCal = String(rowFieldCI(header || {}, 'amt_cal') || '').trim().toUpperCase();
-  const gWgtKq = compAmtCal
-    ? (compAmtCal === 'Q' ? 'Q' : 'K')
-    : String(rowFieldCI(first || {}, 'wgt_k_q') || 'K').trim().toUpperCase() || 'K';
-  const gWeightHeader = compAmtCal
-    ? (compAmtCal === 'Q' ? 'In Qtl.' : 'In Kg.')
-    : String(
-        rowFieldCI(first || {}, 'g_weight_header') || (gWgtKq === 'K' ? 'In Kg.' : 'In Qtl.')
-      ).trim();
-  const dWeightHeader = compAmtCal
-    ? gWeightHeader
-    : String(rowFieldCI(first || {}, 'd_weight_header') || gWeightHeader).trim();
-  const rateHeader = String(rowFieldCI(first || {}, 'g_rate_header') || 'In Qtl.').trim();
+  /** Weight and cal-1 rate headings follow COMPDET.AMT_CAL from the main DAL hub. 'K' → kg, otherwise qtl. */
+  const compAmtCal = String(
+    rowFieldCI(header || {}, 'g_amt_cal') ||
+      rowFieldCI(header || {}, 'amt_cal') ||
+      rowFieldCI(first || {}, 'g_amt_cal') ||
+      ''
+  )
+    .trim()
+    .toUpperCase();
+  const gWeightHeader = saleBillWeightHeaderLabel(compAmtCal);
+  const dWeightHeader = gWeightHeader;
+  const rateHeader = saleBillRateHeaderLabel(lines, compAmtCal);
+  const rateCalMixed = lines.some((row) => saleBillLineCal(row) === 2) && lines.some((row) => saleBillLineCal(row) !== 2);
   /** COMPDET.ITEM_REM = 'Y' on the main DAL hub: print SALE.ITEM_REM under the item name and SALE.ITEM_UNIT in the unit column. */
   const printItemRem = [rowFieldCI(header || {}, 'g_item_rem'), rowFieldCI(header || {}, 'item_rem'), rowFieldCI(first || {}, 'g_item_rem')]
     .some((flag) => String(flag ?? '').trim().toUpperCase() === 'Y');
@@ -1209,7 +1212,14 @@ export default function SaleBillPrintModal({
                       {printGWeight ? <td className="num">{fmtQty(row.G_WEIGHT ?? row.g_weight)}</td> : null}
                       {printGWeight ? <td className="num">{fmtQty(row.D_WEIGHT ?? row.d_weight)}</td> : null}
                       <td className="num">{fmtQty(row.WEIGHT ?? row.weight)}</td>
-                      <td className="num">{fmtAmt(effectiveSaleBillLineRate(row))}</td>
+                      <td className="num">
+                        {fmtAmt(effectiveSaleBillLineRate(row))}
+                        {rateCalMixed ? (
+                          <div className="sale-bill-print-rate-cal">
+                            {saleBillRateCalCaption(row, compAmtCal)}
+                          </div>
+                        ) : null}
+                      </td>
                       <td className="num">{fmtAmt(row.AMOUNT ?? row.amount)}</td>
                       {showDiscountColumn ? <td className="num">{fmtAmt(row.DIS_AMT ?? row.dis_amt)}</td> : null}
                       {!isBillOfSupplyNoTax ? <td className="num">{fmtAmt(row.TAXABLE ?? row.taxable)}</td> : null}

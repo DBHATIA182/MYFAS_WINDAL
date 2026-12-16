@@ -7,7 +7,7 @@ import { formatLedgerDateDisplay } from './dateFormat';
 import { buildBrokerOsDisplayRows, brokerOsBCodeOf, brokerOsCrFirstFromSchedule } from './brokerOsDisplay';
 import { buildSaleListDisplayRows, saleListMeas, isSaleListCn, saleListBrokerName } from './saleListDisplay';
 import { rupeesToWords } from './rupeesInWords';
-import { saleBillStatusUnitLabel } from './saleBillDocTitle';
+import { saleBillStatusUnitLabel, saleBillRateHeaderLabel, saleBillRateCalCaption, saleBillLineCal, saleBillWeightHeaderLabel } from './saleBillDocTitle';
 import { showSaleBillLessBrokerage } from './saleBillBroker';
 import {
   rowFieldCI,
@@ -2035,6 +2035,7 @@ const SALE_BILL_PDF_STYLES = `
   table.sb-pdf-grid { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 8.5px; }
   table.sb-pdf-grid.sb-pdf-grid-bos { font-size: 10px; }
   .sb-pdf-item-rem { display: block; margin-top: 1px; white-space: pre-wrap; }
+  .sb-pdf-rate-cal { display: block; font-size: 7px; font-weight: 700; color: #334155; }
   table.sb-pdf-grid th, table.sb-pdf-grid td { border: 1px solid #64748b; padding: 3px 4px; vertical-align: top; }
   table.sb-pdf-grid th { background: #e2e8f0; font-weight: 700; }
   table.sb-pdf-grid td.num { text-align: right; white-space: nowrap; font-family: Consolas, monospace; }
@@ -2132,22 +2133,19 @@ function buildSaleBillReportHtml(data, metadata) {
   const printGWeightPdf = askGrossDane === 'Y' ? true : askGrossDane === 'N' ? false : printGWeightDefaultPdf;
   const printPackingDefaultPdf = String(rowFieldCI(f, 'print_packing') || '').trim().toUpperCase() === 'Y';
   const printPackingPdf = askPacking === 'Y' ? true : askPacking === 'N' ? false : printPackingDefaultPdf || printGWeightPdf;
-  /** Weight unit under the weight column is driven by COMPDET.AMT_CAL: 'Q' → quintal, otherwise Kg. */
-  const compAmtCalPdf = String(rowFieldCI(h, 'amt_cal') || '').trim().toUpperCase();
-  const gWgtKqPdf = compAmtCalPdf
-    ? (compAmtCalPdf === 'Q' ? 'Q' : 'K')
-    : String(rowFieldCI(f, 'wgt_k_q') || 'K').trim().toUpperCase() || 'K';
-  const gWeightHeaderPdf = escHtml(
-    compAmtCalPdf
-      ? (compAmtCalPdf === 'Q' ? 'In Qtl.' : 'In Kg.')
-      : String(rowFieldCI(f, 'g_weight_header') || (gWgtKqPdf === 'K' ? 'In Kg.' : 'In Qtl.')).trim()
-  );
-  const dWeightHeaderPdf = escHtml(
-    compAmtCalPdf
-      ? (compAmtCalPdf === 'Q' ? 'In Qtl.' : 'In Kg.')
-      : String(rowFieldCI(f, 'd_weight_header') || (gWgtKqPdf === 'K' ? 'In Kg.' : 'In Qtl.')).trim()
-  );
-  const rateHeaderPdf = escHtml(String(rowFieldCI(f, 'g_rate_header') || 'In Qtl.').trim());
+  /** Weight and cal-1 rate headings follow COMPDET.AMT_CAL from the main DAL hub. 'K' → kg, otherwise qtl. */
+  const compAmtCalPdf = String(
+    rowFieldCI(h, 'g_amt_cal') || rowFieldCI(h, 'amt_cal') || rowFieldCI(f, 'g_amt_cal') || ''
+  )
+    .trim()
+    .toUpperCase();
+  const gWeightHeaderPdf = escHtml(saleBillWeightHeaderLabel(compAmtCalPdf));
+  const dWeightHeaderPdf = gWeightHeaderPdf;
+  const gAmtCalForRatePdf = compAmtCalPdf;
+  const rateHeaderPdf = escHtml(saleBillRateHeaderLabel(lines, gAmtCalForRatePdf));
+  const rateCalMixedPdf =
+    (lines || []).some((row) => saleBillLineCal(row) === 2) &&
+    (lines || []).some((row) => saleBillLineCal(row) !== 2);
   const printItemRemPdf = [rowFieldCI(h, 'g_item_rem'), rowFieldCI(h, 'item_rem'), rowFieldCI(f, 'g_item_rem')].some(
     (flag) => String(flag ?? '').trim().toUpperCase() === 'Y'
   );
@@ -2203,7 +2201,11 @@ function buildSaleBillReportHtml(data, metadata) {
               ${printGWeightPdf ? `<td class="num">${formatQtyPdf(row.G_WEIGHT ?? row.g_weight)}</td>` : ''}
               ${printGWeightPdf ? `<td class="num">${formatQtyPdf(row.D_WEIGHT ?? row.d_weight)}</td>` : ''}
               <td class="num">${formatQtyPdf(row.WEIGHT ?? row.weight)}</td>
-              <td class="num">${formatAmtPdf(pdfEffectiveSaleBillRate(row))}</td>
+              <td class="num">${formatAmtPdf(pdfEffectiveSaleBillRate(row))}${
+                rateCalMixedPdf
+                  ? `<div class="sb-pdf-rate-cal">${escHtml(saleBillRateCalCaption(row, gAmtCalForRatePdf))}</div>`
+                  : ''
+              }</td>
               <td class="num">${formatAmtPdf(row.AMOUNT ?? row.amount)}</td>
               ${discountCell}${taxCellsAfterDisc}
             </tr>`;

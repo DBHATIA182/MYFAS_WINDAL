@@ -39,6 +39,43 @@ export function saleBillOracleTypeIsCreditNote(typeNum) {
   return n === 4 || n === 8;
 }
 
+/** SALE.CAL: 1 = rate on weight, 2 = rate per unit (qty × rate). */
+export function saleBillLineCal(row) {
+  const n = Number(row?.CAL ?? row?.cal);
+  return n === 2 ? 2 : 1;
+}
+
+/** COMPDET.AMT_CAL 'K' stores weight in kg; every other value is quintal. */
+export function saleBillAmtCalIsKg(gAmtCal) {
+  return String(gAmtCal ?? '').trim().toUpperCase() === 'K';
+}
+
+/** CAL 1 + COMPDET.AMT_CAL 'K' is per kg; otherwise quintal. */
+export function saleBillCal1RateLabel(gAmtCal) {
+  return saleBillAmtCalIsKg(gAmtCal) ? 'Per Kg' : 'In Qtl.';
+}
+
+/** Subtitle under the weight column. */
+export function saleBillWeightHeaderLabel(gAmtCal) {
+  return saleBillAmtCalIsKg(gAmtCal) ? 'in Kg' : 'in Qtl.';
+}
+
+/** Column subtitle under Rate. Mixed bills name both. */
+export function saleBillRateHeaderLabel(lines, gAmtCal) {
+  const list = Array.isArray(lines) ? lines : [];
+  const cal1 = saleBillCal1RateLabel(gAmtCal);
+  if (!list.length) return cal1;
+  const cals = list.map(saleBillLineCal);
+  if (cals.every((c) => c === 2)) return 'per Unit';
+  if (cals.every((c) => c === 1)) return cal1;
+  return `${cal1.replace(/\.$/, '')} / Unit`;
+}
+
+export function saleBillRateCalCaption(row, gAmtCal) {
+  if (saleBillLineCal(row) === 2) return 'Unit';
+  return saleBillAmtCalIsKg(gAmtCal) ? 'Kg' : 'Qtl';
+}
+
 /** Printable “Unit” from SALE.STATUS on bill lines (Fox-style bag / katta / hkatta). */
 export function saleBillStatusUnitLabel(statusRaw) {
   const c = String(statusRaw ?? '').trim().toUpperCase().charAt(0);

@@ -2675,15 +2675,16 @@ async function runCompdetHeaderRow(comp_code, comp_uid, comp_year_opt) {
 }
 
 /**
- * G_ITEM_REM from the main DAL hub COMPDET (not the year schema).
- * select item_rem from compdet where comp_code=:comp_code and comp_uid=:comp_uid
+ * Sale-print flags from the main DAL hub COMPDET (not the year schema).
+ * select item_rem, amt_cal from compdet where comp_code=:comp_code and comp_uid=:comp_uid
  */
-async function fetchCompdetItemRemFlag(comp_code, comp_uid) {
+async function fetchCompdetHubPrintFlags(comp_code, comp_uid) {
+  const empty = { itemRem: 'N', amtCal: '' };
   const cu = String(comp_uid ?? '').trim();
-  if (comp_code == null || String(comp_code).trim() === '' || !cu) return 'N';
+  if (comp_code == null || String(comp_code).trim() === '' || !cu) return empty;
   try {
     const rows = await runQuery(
-      `SELECT item_rem
+      `SELECT item_rem, amt_cal
          FROM compdet
         WHERE comp_code = :comp_code
           AND TRIM(TO_CHAR(comp_uid)) = TRIM(:comp_uid)
@@ -2691,13 +2692,18 @@ async function fetchCompdetItemRemFlag(comp_code, comp_uid) {
       { comp_code, comp_uid: cu },
       null
     );
-    return String(rowValueCI(rows?.[0], 'item_rem') ?? '')
+    const itemRem =
+      String(rowValueCI(rows?.[0], 'item_rem') ?? '')
+        .trim()
+        .toUpperCase() === 'Y'
+        ? 'Y'
+        : 'N';
+    const amtCal = String(rowValueCI(rows?.[0], 'amt_cal') ?? '')
       .trim()
-      .toUpperCase() === 'Y'
-      ? 'Y'
-      : 'N';
+      .toUpperCase();
+    return { itemRem, amtCal };
   } catch (err) {
-    if (isOptionalPrintSqlError(err)) return 'N';
+    if (isOptionalPrintSqlError(err)) return empty;
     throw err;
   }
 }
@@ -3485,6 +3491,7 @@ ${extDelvCols}
         ${saleBillPrintGdWeightColumnsSql()},
         A.WEIGHT,
 ${extraCols}        A.RATE,
+        NVL(A.CAL, 1) AS CAL,
         A.AMOUNT,
         A.DAMI_PER,
         A.DAMI,
@@ -3613,6 +3620,7 @@ function buildSaleBillPrintSqlNano(qrSelectFragment, typeMatch, relaxBillDate = 
         ${saleBillPrintGdWeightColumnsSql()},
         A.WEIGHT,
         A.RATE,
+        NVL(A.CAL, 1) AS CAL,
         A.AMOUNT,
         A.DAMI_PER,
         A.DAMI,
@@ -11919,7 +11927,12 @@ app.get('/api/compdet-print-header', async (req, res) => {
     const one = await runCompdetHeaderRow(comp_code, comp_uid, comp_year);
     if (one) {
       enrichCompdetSalePrintGlobals(one);
-      one.G_ITEM_REM = await fetchCompdetItemRemFlag(comp_code, comp_uid);
+      const hubFlags = await fetchCompdetHubPrintFlags(comp_code, comp_uid);
+      one.G_ITEM_REM = hubFlags.itemRem;
+      if (hubFlags.amtCal) {
+        one.AMT_CAL = hubFlags.amtCal;
+        one.G_AMT_CAL = hubFlags.amtCal;
+      }
       await drainOracleLobsInRows([one]);
       normalizeRowBuffers(one);
       await hydrateImageFieldInRows([one], 'sale_logo');
@@ -11990,7 +12003,8 @@ app.get('/api/sale-bill-print', async (req, res) => {
       compdetPrintRow = await runCompdetHeaderRow(comp_code, comp_uid, comp_year);
       finYear = computeGFinYearFromCompdetRow(compdetPrintRow);
     }
-    const gItemRem = await fetchCompdetItemRemFlag(comp_code, comp_uid);
+    const hubFlags = await fetchCompdetHubPrintFlags(comp_code, comp_uid);
+    const gItemRem = hubFlags.itemRem;
     const first = rows[0] ?? null;
     const rowBType = first ? rowValueCI(first, 'b_type') : null;
     const rowPlantCode = first ? rowValueCI(first, 'plant_code') : null;
@@ -12052,6 +12066,7 @@ app.get('/api/sale-bill-print', async (req, res) => {
       const rqOk = Number.isFinite(rq) && Math.abs(rq) > 0.000001;
       r.DISPLAY_RATE = rqOk ? rq : Number.isFinite(rr) ? rr : 0;
       r.G_ITEM_REM = gItemRem;
+      if (hubFlags.amtCal) r.G_AMT_CAL = hubFlags.amtCal;
       if (finYear) {
         const inv = rowValueCI(r, 'sale_inv_no');
         if (inv == null || String(inv).trim() === '') {
