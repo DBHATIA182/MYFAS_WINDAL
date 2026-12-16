@@ -198,8 +198,21 @@ function sbParticulars(row) {
   return marka && marka !== '.' ? `${name} ${marka}`.trim() : name;
 }
 
-/** Sale bill unit label: STATUS='H' (hkatta) prints Thalis/Pkts. */
-function sbUnitLabel(row) {
+/** Item name, plus SALE.ITEM_REM on the next line when COMPDET.ITEM_REM = 'Y' and the remark is not blank. */
+function sbParticularsHtml(row, showItemRem) {
+  const name = escHtml(sbParticulars(row));
+  if (!showItemRem) return name;
+  const rem = String(sbCell(row, 'ITEM_REM', 'item_rem') || '').trim();
+  if (!rem) return name;
+  return `${name}<div class="sb-pdf-item-rem">${escHtml(rem)}</div>`;
+}
+
+/** Sale bill unit label: ITEM_UNIT when the company flag is on, else STATUS (H → Thalis/Pkts.). */
+function sbUnitLabel(row, showItemUnit) {
+  if (showItemUnit) {
+    const itemUnit = String(sbCell(row, 'ITEM_UNIT', 'item_unit') || '').trim();
+    if (itemUnit) return itemUnit;
+  }
   const c = String(row?.STATUS ?? row?.status ?? '').trim().toUpperCase().charAt(0);
   if (c === 'H') return 'Thalis/Pkts.';
   return saleBillStatusUnitLabel(row?.STATUS ?? row?.status);
@@ -1985,8 +1998,8 @@ function buildSaleListReportHtml(data, metadata) {
 }
 
 const SALE_BILL_PDF_STYLES = `
-  .sb-pdf { font-size: 8px; line-height: 1.35; }
-  .sb-pdf.sb-pdf-bos { font-size: 9px; line-height: 1.45; }
+  .sb-pdf { font-size: 9.5px; line-height: 1.35; }
+  .sb-pdf.sb-pdf-bos { font-size: 10.5px; line-height: 1.45; }
   .sb-pdf-top { display: grid; grid-template-columns: 132px 1fr 132px; align-items: flex-start; gap: 10px; margin-bottom: 10px; border-bottom: 2px solid #1e3a5f; padding-bottom: 8px; }
   .sb-pdf-logo { flex-shrink: 0; width: 132px; }
   .sb-pdf-logo img { width: 132px; height: 132px; object-fit: contain; display: block; }
@@ -1994,21 +2007,21 @@ const SALE_BILL_PDF_STYLES = `
   .sb-pdf-top-main { width: 100%; max-width: 410px; margin: 0 auto; text-align: center; min-width: 0; }
   .sb-pdf-top-right { flex-shrink: 0; width: 132px; text-align: right; }
   .sb-pdf-top-right--empty { min-height: 132px; }
-  .sb-pdf-title { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; margin-bottom: 6px; color: #0f172a; }
-  .sb-pdf.sb-pdf-bos .sb-pdf-title { font-size: 12px; }
+  .sb-pdf-title { font-size: 12.5px; font-weight: 800; letter-spacing: 0.06em; margin-bottom: 6px; color: #0f172a; }
+  .sb-pdf.sb-pdf-bos .sb-pdf-title { font-size: 13.5px; }
   .sb-pdf-co { font-size: 22px; font-weight: 700; margin-bottom: 4px; color: #0047ab; }
   .sb-pdf.sb-pdf-bos .sb-pdf-co { font-size: 24px; color: #0047ab; }
   .sb-pdf-co { white-space: nowrap; display: block; width: 100%; }
-  .sb-pdf-addr { font-size: 8px; color: #334155; }
+  .sb-pdf-addr { font-size: 9.5px; color: #334155; }
   .sb-pdf-qr { flex-shrink: 0; width: 132px; }
   .sb-pdf-qr img { width: 132px; height: 132px; object-fit: contain; display: block; }
   .sb-pdf-inv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 0; }
   .sb-pdf-inv-cn-sub { margin-top: 2px; padding-top: 4px; border-top: 1px dashed #94a3b8; }
   .sb-pdf-inv-cn-sub--3 { grid-template-columns: 1fr 1fr 1fr; }
-  .sb-pdf-inv-item { display: block; font-size: 10.5px; font-weight: 700; }
+  .sb-pdf-inv-item { display: block; font-size: 12px; font-weight: 700; }
   .sb-pdf-inv-item strong { font-weight: 800; }
   .sb-pdf-inv-rule { border: none; border-top: 2px solid #1e3a5f; margin: 3px 0 6px; }
-  .sb-pdf-irn { font-size: 7.5px; color: #334155; margin-bottom: 8px; word-break: break-all; }
+  .sb-pdf-irn { font-size: 9px; color: #334155; margin-bottom: 8px; word-break: break-all; }
   .sb-pdf-party-grid { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 8px; border: 1px solid #94a3b8; }
   .sb-pdf-party-grid td { width: 50%; padding: 6px 8px; vertical-align: top; border-right: 1px solid #cbd5e1; }
   .sb-pdf-party-grid td:last-child { border-right: none; }
@@ -2018,18 +2031,19 @@ const SALE_BILL_PDF_STYLES = `
   .sb-pdf-two.sb-pdf-three > div { width: 33.33%; }
   .sb-pdf-two > div:last-child { border-right: none; }
   .sb-pdf-h { font-weight: 700; color: #1e3a5f; margin-bottom: 4px; }
-  .sb-pdf-broker { margin-bottom: 6px; font-size: 8px; }
-  table.sb-pdf-grid { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 7px; }
-  table.sb-pdf-grid.sb-pdf-grid-bos { font-size: 8.5px; }
+  .sb-pdf-broker { margin-bottom: 6px; font-size: 9.5px; }
+  table.sb-pdf-grid { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 8.5px; }
+  table.sb-pdf-grid.sb-pdf-grid-bos { font-size: 10px; }
+  .sb-pdf-item-rem { display: block; margin-top: 1px; white-space: pre-wrap; }
   table.sb-pdf-grid th, table.sb-pdf-grid td { border: 1px solid #64748b; padding: 3px 4px; vertical-align: top; }
   table.sb-pdf-grid th { background: #e2e8f0; font-weight: 700; }
   table.sb-pdf-grid td.num { text-align: right; white-space: nowrap; font-family: Consolas, monospace; }
-  table.sb-pdf-sum { width: 220px; margin-left: auto; border-collapse: collapse; font-size: 8px; margin-bottom: 0; }
-  .sb-pdf.sb-pdf-bos table.sb-pdf-sum { font-size: 9px; }
+  table.sb-pdf-sum { width: 220px; margin-left: auto; border-collapse: collapse; font-size: 9.5px; margin-bottom: 0; }
+  .sb-pdf.sb-pdf-bos table.sb-pdf-sum { font-size: 10.5px; }
   table.sb-pdf-sum td { border: 1px solid #64748b; padding: 4px 6px; }
   table.sb-pdf-sum td.num { text-align: right; }
-  .sb-pdf-net-words-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 220px; margin-left: auto; border: 1px solid #64748b; border-top: none; padding: 4px 6px; background: #f1f5f9; font-size: 7.5px; line-height: 1.35; box-sizing: border-box; }
-  .sb-pdf.sb-pdf-bos .sb-pdf-net-words-row { font-size: 8.5px; }
+  .sb-pdf-net-words-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; width: 220px; margin-left: auto; border: 1px solid #64748b; border-top: none; padding: 4px 6px; background: #f1f5f9; font-size: 9px; line-height: 1.35; box-sizing: border-box; }
+  .sb-pdf.sb-pdf-bos .sb-pdf-net-words-row { font-size: 10px; }
   .sb-pdf-words-inline { flex: 1; min-width: 0; }
   .sb-pdf-net-amount { flex-shrink: 0; text-align: right; }
   .sb-pdf-sum-row { display: flex; justify-content: flex-end; width: 100%; align-items: flex-start; gap: 8px; }
@@ -2043,16 +2057,16 @@ const SALE_BILL_PDF_STYLES = `
   .sb-pdf-total-side-left.sb-pdf-total-side--empty { display: none; }
   .sb-pdf-logo2 img { width: 132px; height: 132px; object-fit: contain; display: block; }
   .sb-pdf-footer-rule { border: none; border-top: 1px solid #64748b; margin: 6px 0 5px; }
-  .sb-pdf-bank { margin-bottom: 6px; font-size: 7.5px; line-height: 1.35; color: #334155; }
-  .sb-pdf-transport { font-size: 7.5px; line-height: 1.35; color: #334155; margin-bottom: 8px; }
+  .sb-pdf-bank { margin-bottom: 6px; font-size: 9px; line-height: 1.35; color: #334155; }
+  .sb-pdf-transport { font-size: 9px; line-height: 1.35; color: #334155; margin-bottom: 8px; }
   .sb-pdf-transport span { margin-right: 10px; }
-  .sb-pdf-terms { margin-bottom: 8px; font-size: 5.6px; line-height: 1.1; color: #334155; }
+  .sb-pdf-terms { margin-bottom: 8px; font-size: 7px; line-height: 1.15; color: #334155; }
   .sb-pdf-terms > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sb-pdf-bottom { display: table; width: 100%; margin-top: 6px; }
   .sb-pdf-bottom-left, .sb-pdf-bottom-right { display: table-cell; vertical-align: top; }
   .sb-pdf-bottom-left { width: 65%; }
   .sb-pdf-bottom-right { width: 35%; text-align: right; }
-  .sb-pdf-sign { text-align: right; margin-top: 0; font-size: 8px; }
+  .sb-pdf-sign { text-align: right; margin-top: 0; font-size: 9.5px; }
   .sb-pdf-sign-stamp-gap { display: block; min-height: 30px; margin-top: 4px; }
   .sb-pdf-signature { margin-top: 4px; }
   .sb-pdf-signature img { max-width: 130px; max-height: 65px; object-fit: contain; }
@@ -2134,6 +2148,9 @@ function buildSaleBillReportHtml(data, metadata) {
       : String(rowFieldCI(f, 'd_weight_header') || (gWgtKqPdf === 'K' ? 'In Kg.' : 'In Qtl.')).trim()
   );
   const rateHeaderPdf = escHtml(String(rowFieldCI(f, 'g_rate_header') || 'In Qtl.').trim());
+  const printItemRemPdf = [rowFieldCI(h, 'g_item_rem'), rowFieldCI(h, 'item_rem'), rowFieldCI(f, 'g_item_rem')].some(
+    (flag) => String(flag ?? '').trim().toUpperCase() === 'Y'
+  );
   const companyNameBasePx = isBillOfSupplyNoTax ? 24 : 22;
   const companyNameFontPx = (() => {
     const len = companyRaw.length;
@@ -2178,10 +2195,10 @@ function buildSaleBillReportHtml(data, metadata) {
     bodyRows += `
             <tr>
               <td>${i + 1}</td>
-              <td>${escHtml(sbParticulars(row))}</td>
+              <td>${sbParticularsHtml(row, printItemRemPdf)}</td>
               ${printPackingPdf ? `<td>${escHtml(String(sbCell(row, 'PACKING', 'packing') || '').slice(0, 3))}</td>` : ''}
               <td>${escHtml(String(sbCell(row, 'HSN_CODE', 'hsn_code') || '').slice(0, 8))}</td>
-              <td style="white-space:nowrap;">${escHtml(sbUnitLabel(row))}</td>
+              <td style="white-space:nowrap;">${escHtml(sbUnitLabel(row, printItemRemPdf))}</td>
               <td class="num">${formatQtyPdf(row.QNTY ?? row.qnty)}</td>
               ${printGWeightPdf ? `<td class="num">${formatQtyPdf(row.G_WEIGHT ?? row.g_weight)}</td>` : ''}
               ${printGWeightPdf ? `<td class="num">${formatQtyPdf(row.D_WEIGHT ?? row.d_weight)}</td>` : ''}

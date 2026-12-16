@@ -518,8 +518,9 @@
 }
 
 .app--desktop .slide-21-sale-bill .sale-bill-footer {
-  order: 999;
-  margin-top: auto;
+  order: -1;
+  margin-top: 0;
+  margin-bottom: 0.4rem;
 }
 
 /* Sale bill entry — scroll long form inside app-main (fas-flow sets slide height:100% + overflow:hidden) */

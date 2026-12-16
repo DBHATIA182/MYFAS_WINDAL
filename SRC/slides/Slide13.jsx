@@ -131,10 +131,9 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
   const [billPrintOpen, setBillPrintOpen] = useState(false);
   const [billPrintParams, setBillPrintParams] = useState(null);
   const [selectedBillKeys, setSelectedBillKeys] = useState(() => new Set());
-  const [printQueue, setPrintQueue] = useState([]);
-  const [bulkPrinting, setBulkPrinting] = useState(false);
-  const [bulkPrintTotal, setBulkPrintTotal] = useState(0);
-  const [bulkPrintDone, setBulkPrintDone] = useState(0);
+  /** Bills opened on the preview. Print / PDF / WhatsApp on that screen use this set. */
+  const [previewBills, setPreviewBills] = useState([]);
+  const [previewIndex, setPreviewIndex] = useState(0);
   const [bulkActionBusy, setBulkActionBusy] = useState(false);
   const [bulkActionLabel, setBulkActionLabel] = useState('');
   const selectAllRef = useRef(null);
@@ -213,7 +212,7 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
     const ymd = toInputDateString(billDt);
     const oracleDt = toOracleDate(ymd);
     if (typ == null || typ === '' || billNoFromRow == null || !oracleDt) {
-      if (!bulkPrinting) alert('Cannot open bill: missing type, bill no, or date.');
+      alert('Cannot open bill: missing type, bill no, or date.');
       return null;
     }
     const ptypeNum = typeof typ === 'number' ? typ : parseInt(String(typ ?? '').trim(), 10);
@@ -236,16 +235,24 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
     };
   };
 
-  const openSaleBill = (row, { previewOnly = true } = {}) => {
-    const params = buildBillPrintParams(row);
-    if (!params) return;
-    if (previewOnly) {
-      setBulkPrinting(false);
-      setPrintQueue([]);
+  const openPreview = (rowsToPreview) => {
+    if (!rowsToPreview.length) {
+      alert('Select at least one bill to preview.');
+      return;
     }
-    setBillPrintParams(params);
+    const paramsList = [];
+    for (const row of rowsToPreview) {
+      const params = buildBillPrintParams(row);
+      if (params) paramsList.push(params);
+    }
+    if (!paramsList.length) return;
+    setPreviewBills(paramsList);
+    setPreviewIndex(0);
+    setBillPrintParams(paramsList[0]);
     setBillPrintOpen(true);
   };
+
+  const openSaleBill = (row) => openPreview([row]);
 
   const toggleBillSelection = (key) => {
     setSelectedBillKeys((prev) => {
@@ -263,40 +270,15 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
     });
   };
 
-  const startBulkPrint = (rowsToPrint) => {
-    if (!rowsToPrint.length) {
-      alert('Select at least one bill to print.');
-      return;
-    }
-    if (!window.confirm(`Open ${rowsToPrint.length} bill(s) on screen for Print / Pdf / WhatsApp?`)) return;
-    const [first, ...rest] = rowsToPrint;
-    const params = buildBillPrintParams(first);
-    if (!params) return;
-    setBulkPrinting(true);
-    setBulkPrintTotal(rowsToPrint.length);
-    setBulkPrintDone(1);
-    setPrintQueue(rest);
-    setBillPrintParams(params);
-    setBillPrintOpen(true);
-  };
-
-  const printSelectedBills = () => {
+  const previewSelectedBills = () => {
     const picked = rows.filter((row, idx) => selectedBillKeys.has(saleBillRowKey(row, idx)));
-    startBulkPrint(picked);
+    openPreview(picked);
   };
 
-  const printAllBills = () => startBulkPrint(rows);
+  const previewAllBills = () => openPreview(rows);
 
-  const getSelectedBillRows = () =>
-    rows.filter((row, idx) => selectedBillKeys.has(saleBillRowKey(row, idx)));
-
-  const runBulkSelectedAction = async (action, pdfMode = 'single') => {
-    const picked = getSelectedBillRows();
-    if (!picked.length) {
-      alert('Select at least one bill.');
-      return;
-    }
-    const paramsList = picked.map((row) => buildBillPrintParams(row)).filter(Boolean);
+  const runPreviewOutput = async (action, pdfMode = 'single') => {
+    const paramsList = previewBills;
     if (!paramsList.length) return;
 
     const actionLabel =
@@ -304,13 +286,11 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
         ? 'Print'
         : action === 'pdf'
           ? pdfMode === 'separate'
-            ? 'PDF (separate files)'
-            : 'PDF (one file)'
+            ? 'PDF separate'
+            : 'PDF one'
           : pdfMode === 'separate'
-            ? 'WhatsApp (separate)'
-            : 'WhatsApp (one PDF)';
-
-    if (!window.confirm(`${actionLabel} for ${paramsList.length} selected bill(s)?`)) return;
+            ? 'WhatsApp separate'
+            : 'WhatsApp one';
 
     setBulkActionBusy(true);
     setBulkActionLabel(`Loading 0/${paramsList.length}…`);
@@ -348,30 +328,11 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
     }
   };
 
-  const handleBulkPrintAdvance = () => {
-    setPrintQueue((prev) => {
-      if (prev.length === 0) {
-        setBulkPrinting(false);
-        setBulkPrintTotal(0);
-        setBulkPrintDone(0);
-        setBillPrintOpen(false);
-        setBillPrintParams(null);
-        return [];
-      }
-      const [next, ...rest] = prev;
-      const params = buildBillPrintParams(next);
-      if (!params) {
-        setBulkPrinting(false);
-        setBulkPrintTotal(0);
-        setBulkPrintDone(0);
-        setBillPrintOpen(false);
-        setBillPrintParams(null);
-        return [];
-      }
-      setBulkPrintDone((n) => n + 1);
-      setBillPrintParams(params);
-      return rest;
-    });
+  const showNextPreviewBill = () => {
+    const next = previewIndex + 1;
+    if (next >= previewBills.length) return;
+    setPreviewIndex(next);
+    setBillPrintParams(previewBills[next]);
   };
 
   const allBillsSelected = rows.length > 0 && selectedBillKeys.size === rows.length;
@@ -386,10 +347,8 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
   useEffect(() => {
     if (showReport && rows.length) {
       setSelectedBillKeys(new Set());
-      setPrintQueue([]);
-      setBulkPrinting(false);
-      setBulkPrintTotal(0);
-      setBulkPrintDone(0);
+      setPreviewBills([]);
+      setPreviewIndex(0);
     }
   }, [showReport, rows]);
 
@@ -456,10 +415,8 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
           onClose={() => {
             setBillPrintOpen(false);
             setBillPrintParams(null);
-            setBulkPrinting(false);
-            setPrintQueue([]);
-            setBulkPrintTotal(0);
-            setBulkPrintDone(0);
+            setPreviewBills([]);
+            setPreviewIndex(0);
           }}
           apiBase={apiBase}
           compCode={compCode}
@@ -467,12 +424,22 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
           billParams={billPrintParams}
           companyName={compName}
           bulkQueue={
-            bulkPrinting && bulkPrintTotal > 0
+            previewBills.length > 1
               ? {
-                  current: bulkPrintDone,
-                  total: bulkPrintTotal,
-                  hasNext: printQueue.length > 0,
-                  onNext: handleBulkPrintAdvance,
+                  current: previewIndex + 1,
+                  total: previewBills.length,
+                  hasNext: previewIndex + 1 < previewBills.length,
+                  onNext: showNextPreviewBill,
+                }
+              : null
+          }
+          outputActions={
+            previewBills.length
+              ? {
+                  count: previewBills.length,
+                  busy: bulkActionBusy,
+                  label: bulkActionLabel,
+                  onAction: (action, mode) => void runPreviewOutput(action, mode),
                 }
               : null
           }
@@ -522,15 +489,7 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
           <p>
             <SessionLineText formData={formData} />
             <br />
-            Tick bills below. Use <strong>Print / Pdf / WhatsApp selected</strong> for one-go output, or <strong>Open selected</strong> to preview each bill on screen.
-            {bulkPrinting ? (
-              <>
-                {' '}
-                <strong>
-                  Viewing {bulkPrintDone} of {bulkPrintTotal}
-                </strong>
-              </>
-            ) : null}
+            Tick bills, then <strong>Preview selected</strong>. The bill opens on screen first, with Print, PDF one, PDF separate, WhatsApp one, and WhatsApp separate.
           </p>
         </div>
 
@@ -551,59 +510,14 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
           <button
             type="button"
             className="btn btn-primary"
-            disabled={selectedBillKeys.size === 0 || bulkPrinting || bulkActionBusy}
-            onClick={printSelectedBills}
+            disabled={selectedBillKeys.size === 0 || bulkActionBusy}
+            onClick={previewSelectedBills}
           >
-            👁 Open selected ({selectedBillKeys.size})
+            Preview selected ({selectedBillKeys.size})
           </button>
-          <button type="button" className="btn btn-secondary" disabled={bulkPrinting || bulkActionBusy} onClick={printAllBills}>
-            👁 Open all ({rows.length})
+          <button type="button" className="btn btn-secondary" disabled={bulkActionBusy} onClick={previewAllBills}>
+            Preview all ({rows.length})
           </button>
-        </div>
-
-        <div className="sbp-list-toolbar sbp-list-toolbar--bulk-actions">
-          <span className="sbp-list-toolbar__heading">Selected bills — one go</span>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={selectedBillKeys.size === 0 || bulkPrinting || bulkActionBusy}
-            onClick={() => void runBulkSelectedAction('print')}
-          >
-            🖨 Print selected
-          </button>
-          <button
-            type="button"
-            className="btn btn-export"
-            disabled={selectedBillKeys.size === 0 || bulkPrinting || bulkActionBusy}
-            onClick={() => void runBulkSelectedAction('pdf', 'single')}
-          >
-            📄 Pdf — one file
-          </button>
-          <button
-            type="button"
-            className="btn btn-export"
-            disabled={selectedBillKeys.size === 0 || bulkPrinting || bulkActionBusy}
-            onClick={() => void runBulkSelectedAction('pdf', 'separate')}
-          >
-            📄 Pdf — separate
-          </button>
-          <button
-            type="button"
-            className="btn btn-whatsapp"
-            disabled={selectedBillKeys.size === 0 || bulkPrinting || bulkActionBusy}
-            onClick={() => void runBulkSelectedAction('whatsapp', 'single')}
-          >
-            💬 WhatsApp — one PDF
-          </button>
-          <button
-            type="button"
-            className="btn btn-whatsapp"
-            disabled={selectedBillKeys.size === 0 || bulkPrinting || bulkActionBusy}
-            onClick={() => void runBulkSelectedAction('whatsapp', 'separate')}
-          >
-            💬 WhatsApp — each bill
-          </button>
-          {bulkActionBusy ? <span className="sbp-bulk-action-status">{bulkActionLabel || 'Working…'}</span> : null}
         </div>
 
         <div className="report-display">

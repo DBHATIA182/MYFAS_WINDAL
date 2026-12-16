@@ -5312,12 +5312,12 @@ td.sale-list-total-pad {
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   color: #0f172a;
-  font-size: 0.82rem;
-  line-height: 1.35;
+  font-size: 0.95rem;
+  line-height: 1.4;
 }
 
 .sale-bill-print-doc--bill-of-supply {
-  font-size: 0.92rem;
+  font-size: 1.05rem;
   line-height: 1.45;
 }
 
@@ -5413,7 +5413,7 @@ td.sale-list-total-pad {
   justify-content: space-between;
   gap: 0.5rem 1.5rem;
   margin-bottom: 0.5rem;
-  font-size: 0.88rem;
+  font-size: 1rem;
 }
 
 .sale-bill-print-inv-cn .sale-bill-print-inv-cn-ref {
@@ -5455,13 +5455,19 @@ td.sale-list-total-pad {
 
 .sale-bill-print-broker {
   margin-bottom: 0.65rem;
-  font-size: 0.85rem;
+  font-size: 0.98rem;
+}
+
+.sale-bill-print-item-rem {
+  display: block;
+  margin-top: 0.12rem;
+  white-space: pre-wrap;
 }
 
 .sale-bill-print-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.72rem;
+  font-size: 0.86rem;
   margin-bottom: 1rem;
 }
 
@@ -5479,7 +5485,7 @@ td.sale-list-total-pad {
 }
 
 .sale-bill-print-doc--bill-of-supply .sale-bill-print-table {
-  font-size: 0.84rem;
+  font-size: 0.98rem;
 }
 
 .sale-bill-print-doc--bill-of-supply .sale-bill-print-table th,
@@ -6338,12 +6344,20 @@ td.sale-list-total-pad {
     display: none !important;
   }
 
+  #sale-bill-print-area.sale-bill-print-doc {
+    font-size: 11pt;
+  }
+
+  #sale-bill-print-area.sale-bill-print-doc--bill-of-supply {
+    font-size: 12.5pt;
+  }
+
   #sale-bill-print-area .sale-bill-print-table {
-    font-size: 9pt;
+    font-size: 11pt;
   }
 
   #sale-bill-print-area.sale-bill-print-doc--bill-of-supply .sale-bill-print-table {
-    font-size: 11pt;
+    font-size: 12.5pt;
   }
 
   #sale-bill-print-area .sale-bill-print-doc-title {

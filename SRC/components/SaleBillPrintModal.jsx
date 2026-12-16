@@ -122,11 +122,19 @@ function saleBillParticulars(row) {
   return marka && marka !== '.' ? `${name} ${marka}`.trim() : name;
 }
 
-function saleUnitLabelForPrint(row) {
+function saleUnitLabelForPrint(row, showItemUnit) {
+  if (showItemUnit) {
+    const itemUnit = String(v(row, 'ITEM_UNIT', 'item_unit') || '').trim();
+    if (itemUnit) return itemUnit;
+  }
   const raw = String(v(row, 'STATUS', 'status') || '').trim().toUpperCase();
   if (raw.charAt(0) === 'H') return 'Thalis/Pkts.';
   const mapped = saleBillStatusUnitLabel(raw);
   return mapped || raw;
+}
+
+function saleBillItemRemark(row) {
+  return String(v(row, 'ITEM_REM', 'item_rem') || '').trim();
 }
 
 function normalizeWhatsappDigits(raw) {
@@ -150,6 +158,11 @@ export default function SaleBillPrintModal({
   backdropZIndex,
   /** Multi-bill queue from Sale Bill Printing list — preview each bill before Print / PDF / WhatsApp. */
   bulkQueue = null,
+  /**
+   * Sale Bill Printing: preview is already on screen. These buttons cover the whole opened set
+   * (Print, PDF one, PDF separate, WhatsApp one, WhatsApp separate).
+   */
+  outputActions = null,
 }) {
   const [header, setHeader] = useState(null);
   const [lines, setLines] = useState([]);
@@ -416,6 +429,9 @@ export default function SaleBillPrintModal({
     ? gWeightHeader
     : String(rowFieldCI(first || {}, 'd_weight_header') || gWeightHeader).trim();
   const rateHeader = String(rowFieldCI(first || {}, 'g_rate_header') || 'In Qtl.').trim();
+  /** COMPDET.ITEM_REM = 'Y' on the main DAL hub: print SALE.ITEM_REM under the item name and SALE.ITEM_UNIT in the unit column. */
+  const printItemRem = [rowFieldCI(header || {}, 'g_item_rem'), rowFieldCI(header || {}, 'item_rem'), rowFieldCI(first || {}, 'g_item_rem')]
+    .some((flag) => String(flag ?? '').trim().toUpperCase() === 'Y');
 
   const amountInWords = useMemo(
     () => rupeesToWords(totals.netPayable != null ? totals.netPayable : totals.billAmt || totals.sumAmt || 0),
@@ -798,6 +814,51 @@ export default function SaleBillPrintModal({
             ) : null}
           </div>
           <div className="sale-bill-print-actions">
+            {outputActions ? (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={outputActions.busy || !outputActions.count}
+                  onClick={() => outputActions.onAction('print')}
+                >
+                  Print
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-export"
+                  disabled={outputActions.busy || !outputActions.count}
+                  onClick={() => outputActions.onAction('pdf', 'single')}
+                >
+                  PDF one
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-export"
+                  disabled={outputActions.busy || !outputActions.count}
+                  onClick={() => outputActions.onAction('pdf', 'separate')}
+                >
+                  PDF separate
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-whatsapp"
+                  disabled={outputActions.busy || !outputActions.count}
+                  onClick={() => outputActions.onAction('whatsapp', 'single')}
+                >
+                  WhatsApp one
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-whatsapp"
+                  disabled={outputActions.busy || !outputActions.count}
+                  onClick={() => outputActions.onAction('whatsapp', 'separate')}
+                >
+                  WhatsApp separate
+                </button>
+              </>
+            ) : (
+              <>
             <button type="button" className="btn btn-secondary" disabled={!lines.length} onClick={handleBrowserPrint}>
               Print
             </button>
@@ -853,14 +914,21 @@ export default function SaleBillPrintModal({
                 </div>
               ) : null}
             </div>
+              </>
+            )}
             <button type="button" className="sale-bill-modal-close" onClick={onClose} aria-label="Close">
               ×
             </button>
           </div>
+          {outputActions?.busy ? (
+            <div className="sale-bill-bulk-bar">
+              <span className="sale-bill-bulk-bar__hint">{outputActions.label || 'Working…'}</span>
+            </div>
+          ) : null}
           {bulkQueue ? (
             <div className="sale-bill-bulk-bar">
               <span className="sale-bill-bulk-bar__hint">
-                Preview on screen — use Print, Pdf, or WhatsApp, then continue to the next bill.
+                Preview on screen. Print, PDF one, PDF separate, WhatsApp one, and WhatsApp separate apply to all {bulkQueue.total} bills.
               </span>
               {bulkQueue.hasNext ? (
                 <button
@@ -1128,10 +1196,15 @@ export default function SaleBillPrintModal({
                   {lines.map((row, i) => (
                     <tr key={i}>
                       <td>{i + 1}</td>
-                      <td>{saleBillParticulars(row)}</td>
+                      <td>
+                        <div>{saleBillParticulars(row)}</div>
+                        {printItemRem && saleBillItemRemark(row) ? (
+                          <div className="sale-bill-print-item-rem">{saleBillItemRemark(row)}</div>
+                        ) : null}
+                      </td>
                       {printPacking ? <td>{String(v(row, 'PACKING', 'packing') || '').slice(0, 3)}</td> : null}
                       <td>{String(v(row, 'HSN_CODE', 'hsn_code') || '').slice(0, 8)}</td>
-                      <td>{saleUnitLabelForPrint(row)}</td>
+                      <td>{saleUnitLabelForPrint(row, printItemRem)}</td>
                       <td className="num">{fmtQty(row.QNTY ?? row.qnty)}</td>
                       {printGWeight ? <td className="num">{fmtQty(row.G_WEIGHT ?? row.g_weight)}</td> : null}
                       {printGWeight ? <td className="num">{fmtQty(row.D_WEIGHT ?? row.d_weight)}</td> : null}

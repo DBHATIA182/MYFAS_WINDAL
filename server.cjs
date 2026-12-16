@@ -72,6 +72,16 @@ function saleBillPrintSalePlantCodeSql() {
   return 'A.PLANT_CODE';
 }
 
+/** SALE.ITEM_REM / SALE.ITEM_UNIT — printed only when COMPDET.ITEM_REM = 'Y'. Probe falls back if the columns are absent. */
+function saleBillPrintItemRemUnitColumnsSql(include) {
+  if (include) {
+    return `A.ITEM_REM,
+        A.ITEM_UNIT`;
+  }
+  return `CAST(NULL AS VARCHAR2(400)) AS ITEM_REM,
+        CAST(NULL AS VARCHAR2(40)) AS ITEM_UNIT`;
+}
+
 function envTrimEarly(name) {
   const v = process.env[name];
   if (v === undefined || v === null) return '';
@@ -2664,6 +2674,34 @@ async function runCompdetHeaderRow(comp_code, comp_uid, comp_year_opt) {
   return null;
 }
 
+/**
+ * G_ITEM_REM from the main DAL hub COMPDET (not the year schema).
+ * select item_rem from compdet where comp_code=:comp_code and comp_uid=:comp_uid
+ */
+async function fetchCompdetItemRemFlag(comp_code, comp_uid) {
+  const cu = String(comp_uid ?? '').trim();
+  if (comp_code == null || String(comp_code).trim() === '' || !cu) return 'N';
+  try {
+    const rows = await runQuery(
+      `SELECT item_rem
+         FROM compdet
+        WHERE comp_code = :comp_code
+          AND TRIM(TO_CHAR(comp_uid)) = TRIM(:comp_uid)
+          AND ROWNUM = 1`,
+      { comp_code, comp_uid: cu },
+      null
+    );
+    return String(rowValueCI(rows?.[0], 'item_rem') ?? '')
+      .trim()
+      .toUpperCase() === 'Y'
+      ? 'Y'
+      : 'N';
+  } catch (err) {
+    if (isOptionalPrintSqlError(err)) return 'N';
+    throw err;
+  }
+}
+
 /** Login-selected COMP_YEAR — avoids picking latest compdet when multiple years share comp_uid. */
 function parseCompYearOpt(v) {
   if (v == null || String(v).trim() === '') return undefined;
@@ -2825,6 +2863,7 @@ function enrichCompdetSalePrintGlobals(row) {
   row.G_MSME_NO = tv('msme_no') || tv('MSME_no') || tv('MSME_NO');
   row.G_BANK_AC_NO2 = tv('bank_ac_no2');
   row.G_UDYAM_NO = tv('udyam_no');
+  row.G_ITEM_REM = tv('item_rem').toUpperCase() === 'Y' ? 'Y' : 'N';
 }
 
 function diffDays(endDate, startDate) {
@@ -3331,7 +3370,14 @@ function saleBillQrFragmentsForTypeNum(saleTypeNum, taxNonZero, signedColAttempt
  * Dispatch caption lines come from `/api/sale-bill-print` PLANT merge (GODOWN fallback for older DBs; Fox SALE_B_TYPE G parity).
  * disOthMode: 'both' | 'othQuoted' | 'none'; typeMatch: 'numeric' | 'varchar'
  */
-function buildSaleBillPrintSql(qrSelectFragment, disOthMode, typeMatch, extraSaleLineCols, relaxBillDate = false) {
+function buildSaleBillPrintSql(
+  qrSelectFragment,
+  disOthMode,
+  typeMatch,
+  extraSaleLineCols,
+  relaxBillDate = false,
+  includeItemRemUnit = true
+) {
   let disOthLines = '';
   if (disOthMode === 'both') {
     disOthLines = `A.DIS_AMT,
@@ -3434,6 +3480,7 @@ ${extDelvCols}
         ${saleBillPrintPackingColumnSql()},
         A.MARKA,
         A.STATUS,
+        ${saleBillPrintItemRemUnitColumnsSql(includeItemRemUnit)},
         A.QNTY,
         ${saleBillPrintGdWeightColumnsSql()},
         A.WEIGHT,
@@ -3510,7 +3557,7 @@ ${extraCols}        A.RATE,
 }
 
 /** Fast probe path (matches former “Lean”: core joins only, no optional OTH-charge graphs). */
-function buildSaleBillPrintSqlNano(qrSelectFragment, typeMatch, relaxBillDate = false) {
+function buildSaleBillPrintSqlNano(qrSelectFragment, typeMatch, relaxBillDate = false, includeItemRemUnit = true) {
   const typeClause =
     typeMatch === 'numeric' ? `A.TYPE = :sale_type_num` : `UPPER(TRIM(A.TYPE)) = UPPER(TRIM(:type_char))`;
   return `
@@ -3561,6 +3608,7 @@ function buildSaleBillPrintSqlNano(qrSelectFragment, typeMatch, relaxBillDate = 
         ${saleBillPrintPackingColumnSql()},
         A.MARKA,
         A.STATUS,
+        ${saleBillPrintItemRemUnitColumnsSql(includeItemRemUnit)},
         A.QNTY,
         ${saleBillPrintGdWeightColumnsSql()},
         A.WEIGHT,
@@ -3682,27 +3730,40 @@ async function runSaleBillPrintRows(binds, comp_uid) {
   }
 
   let lastErr;
+  function isItemRemUnitIdentifierError(err) {
+    return /ITEM_REM|ITEM_UNIT/i.test(String(err?.message || ''));
+  }
   async function tryNano(typeMatch, queryBinds, qrFragments) {
     const timeoutOpts = saleBillPrintCallTimeoutOpts();
     const frags =
       Array.isArray(qrFragments) && qrFragments.length > 0
         ? qrFragments
         : ['CAST(NULL AS VARCHAR2(4000)) AS SIGNED_QR_CODE'];
-    for (const frag of frags) {
-      try {
-        const sql = buildSaleBillPrintSqlNano(frag, typeMatch, relaxBillDate);
-        const rows = await runQuery(sql, queryBinds, comp_uid, {
-          suppressDbErrorLog: true,
-          ...timeoutOpts,
-        });
-        /** Statement parsed and ran — do not rethrow earlier ORA-00904 from signed-QR column probes. */
-        lastErr = null;
-        if (Array.isArray(rows) && rows.length > 0) return rows;
-      } catch (e) {
-        lastErr = e;
-        const msg = String(e.message || '');
-        if (!msg.includes('00904') && !/invalid identifier/i.test(msg)) throw e;
+    for (const includeItemRemUnit of [true, false]) {
+      let parsedOk = false;
+      let itemRemMissing = false;
+      for (const frag of frags) {
+        try {
+          const sql = buildSaleBillPrintSqlNano(frag, typeMatch, relaxBillDate, includeItemRemUnit);
+          const rows = await runQuery(sql, queryBinds, comp_uid, {
+            suppressDbErrorLog: true,
+            ...timeoutOpts,
+          });
+          /** Statement parsed and ran — do not rethrow earlier ORA-00904 from signed-QR column probes. */
+          lastErr = null;
+          parsedOk = true;
+          if (Array.isArray(rows) && rows.length > 0) return rows;
+        } catch (e) {
+          lastErr = e;
+          const msg = String(e.message || '');
+          if (!msg.includes('00904') && !/invalid identifier/i.test(msg)) throw e;
+          if (includeItemRemUnit && isItemRemUnitIdentifierError(e)) {
+            itemRemMissing = true;
+            break;
+          }
+        }
       }
+      if (parsedOk || !itemRemMissing) break;
     }
     return null;
   }
@@ -3716,23 +3777,38 @@ async function runSaleBillPrintRows(binds, comp_uid) {
         ? qrFragments
         : ['CAST(NULL AS VARCHAR2(4000)) AS SIGNED_QR_CODE'];
     probeVariants: for (const extraSaleLineCols of extraColOpts) {
-      for (const dom of disOthModes) {
-        for (const frag of fragList) {
-          try {
-            const sql = buildSaleBillPrintSql(frag, dom, typeMatch, extraSaleLineCols, relaxBillDate);
-            const rows = await runQuery(sql, queryBinds, comp_uid, {
-              suppressDbErrorLog: true,
-              ...timeoutOpts,
-            });
-            lastErr = null;
-            if (Array.isArray(rows) && rows.length > 0) return rows;
-            break probeVariants;
-          } catch (e) {
-            lastErr = e;
-            const msg = String(e.message || '');
-            if (!msg.includes('00904') && !/invalid identifier/i.test(msg)) throw e;
+      for (const includeItemRemUnit of [true, false]) {
+        let itemRemMissing = false;
+        domLoop: for (const dom of disOthModes) {
+          for (const frag of fragList) {
+            try {
+              const sql = buildSaleBillPrintSql(
+                frag,
+                dom,
+                typeMatch,
+                extraSaleLineCols,
+                relaxBillDate,
+                includeItemRemUnit
+              );
+              const rows = await runQuery(sql, queryBinds, comp_uid, {
+                suppressDbErrorLog: true,
+                ...timeoutOpts,
+              });
+              lastErr = null;
+              if (Array.isArray(rows) && rows.length > 0) return rows;
+              break probeVariants;
+            } catch (e) {
+              lastErr = e;
+              const msg = String(e.message || '');
+              if (!msg.includes('00904') && !/invalid identifier/i.test(msg)) throw e;
+              if (includeItemRemUnit && isItemRemUnitIdentifierError(e)) {
+                itemRemMissing = true;
+                break domLoop;
+              }
+            }
           }
         }
+        if (!itemRemMissing) break;
       }
     }
     return null;
@@ -11843,6 +11919,7 @@ app.get('/api/compdet-print-header', async (req, res) => {
     const one = await runCompdetHeaderRow(comp_code, comp_uid, comp_year);
     if (one) {
       enrichCompdetSalePrintGlobals(one);
+      one.G_ITEM_REM = await fetchCompdetItemRemFlag(comp_code, comp_uid);
       await drainOracleLobsInRows([one]);
       normalizeRowBuffers(one);
       await hydrateImageFieldInRows([one], 'sale_logo');
@@ -11908,10 +11985,12 @@ app.get('/api/sale-bill-print', async (req, res) => {
       },
       comp_uid
     );
+    let compdetPrintRow = null;
     if (!finYear && comp_code && comp_uid != null && String(comp_uid).trim() !== '') {
-      const cd = await runCompdetHeaderRow(comp_code, comp_uid, comp_year);
-      finYear = computeGFinYearFromCompdetRow(cd);
+      compdetPrintRow = await runCompdetHeaderRow(comp_code, comp_uid, comp_year);
+      finYear = computeGFinYearFromCompdetRow(compdetPrintRow);
     }
+    const gItemRem = await fetchCompdetItemRemFlag(comp_code, comp_uid);
     const first = rows[0] ?? null;
     const rowBType = first ? rowValueCI(first, 'b_type') : null;
     const rowPlantCode = first ? rowValueCI(first, 'plant_code') : null;
@@ -11972,6 +12051,7 @@ app.get('/api/sale-bill-print', async (req, res) => {
       const rr = parseFloat(rowValueCI(r, 'rate'));
       const rqOk = Number.isFinite(rq) && Math.abs(rq) > 0.000001;
       r.DISPLAY_RATE = rqOk ? rq : Number.isFinite(rr) ? rr : 0;
+      r.G_ITEM_REM = gItemRem;
       if (finYear) {
         const inv = rowValueCI(r, 'sale_inv_no');
         if (inv == null || String(inv).trim() === '') {
