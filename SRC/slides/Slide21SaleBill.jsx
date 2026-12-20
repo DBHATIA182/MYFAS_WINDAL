@@ -453,9 +453,11 @@ function emptyLine(defaultPlant = '') {
     item_name: '',
     s_code: '',
     marka: '',
+    item_rem: '',
     plant_code: pc,
     qnty: 0,
     status: 'B',
+    item_unit: '',
     cal: '1',
     weight: 0,
     rate: 0,
@@ -1477,9 +1479,11 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
             item_name: '',
             s_code: r.S_CODE != null ? String(r.S_CODE) : '',
             marka: String(r.MARKA ?? r.marka ?? '').trim(),
+            item_rem: String(r.ITEM_REM ?? r.item_rem ?? '').trim(),
             plant_code: String(r.PLANT_CODE ?? r.plant_code ?? '').trim(),
             qnty: Number(r.QNTY ?? r.qnty ?? 0) || 0,
             status: String(r.STATUS ?? r.status ?? 'B'),
+            item_unit: String(r.ITEM_UNIT ?? r.item_unit ?? '').trim(),
             cal: String(r.CAL ?? r.cal ?? '1').replace(/\D/g, '').slice(0, 1) || '1',
             weight: clampSaleWeight(Number(r.WEIGHT ?? r.weight ?? 0) || 0),
             rate: roundRate2(Number(r.RATE ?? r.rate ?? 0) || 0),
@@ -1701,9 +1705,11 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
           item_code: L.item_code,
           s_code: L.s_code !== '' && L.s_code != null && !Number.isNaN(Number(L.s_code)) ? Number(L.s_code) : undefined,
           marka: L.marka,
+          item_rem: L.item_rem,
           plant_code: L.plant_code,
           qnty: Number(L.qnty) || 0,
           status: L.status,
+          item_unit: L.item_unit,
           cal: parseCal(L.cal),
           weight: clampSaleWeight(Number(L.weight) || 0),
           rate: roundRate2(Number(L.rate) || 0),
@@ -1847,15 +1853,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
             </p>
           ) : null
         }
-      />
-
-      {err ? (
-        <p className="deploy-update-msg deploy-update-msg--err">{err}</p>
-      ) : null}
-      {mastersLoading ? (
-        <p className="sale-bill-masters-loading-hint">Loading party, broker and item lists in background…</p>
-      ) : null}
-
+      >
       <footer className="sale-bill-footer slide-21-sale-bill-ignore-enter" role="toolbar" aria-label="Sale bill actions">
         <div className="sale-bill-footer-inner">
         <SaleBillFooterButton className="btn btn-secondary" icon="←" onClick={onPrev} aria-label="Back" title="Back">
@@ -1937,6 +1935,14 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         ) : null}
         </div>
       </footer>
+      </SaleEntryScreenHeader>
+
+      {err ? (
+        <p className="deploy-update-msg deploy-update-msg--err">{err}</p>
+      ) : null}
+      {mastersLoading ? (
+        <p className="sale-bill-masters-loading-hint">Loading party, broker and item lists in background…</p>
+      ) : null}
 
       <section className="sale-bill-section sale-bill-section--toolbar sale-bill-section--card">
         <div className="sale-bill-toolbar">
@@ -2569,42 +2575,47 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         </div>
       </section>
 
-      <section className="sale-bill-section sale-bill-section--card">
-        <h3 className="sale-bill-section__title">Line items</h3>
+      <section className="sale-bill-section sale-bill-section--card sale-bill-section--lines">
+        <h3 className="sale-bill-section__title">
+          Line items
+          <span className="sale-bill-line-count">{lines.length}</span>
+        </h3>
         <div className="sale-bill-lines-wrap">
           <table className="report-table sale-bill-lines-table">
           <thead>
             <tr>
               <th>#</th>
-              <th title="Tap Pick or F1 (PC) — pending challan">Ch no</th>
-              <th>Ch tp</th>
-              <th title="Tap Pick or F1 (PC) — pending order">SO no</th>
+              <th title="Pending challan — Pick or F1">Challan</th>
+              <th title="Challan type">Type</th>
+              <th title="Pending order — Pick or F1">SO</th>
               <th>Item</th>
               <th>Marka</th>
+              {String(ctx?.G_ITEM_REM ?? '').trim().toUpperCase() === 'Y' ? <th>Item rem</th> : null}
               <th>Plant</th>
               <th>Qty</th>
-              <th>St</th>
-              <th title="Max 9999999999.999">Wt</th>
-              <th title="Up to 9999999.99, two decimal places">Rate (0.00)</th>
-              <th>Cal</th>
-              <th>Amt</th>
-              <th>Dis%</th>
-              <th title="CGST_PER">CGST %</th>
-              <th title="CGST_AMT">CGST amt</th>
-              <th title="SGST_PER">SGST %</th>
-              <th title="SGST_AMT">SGST amt</th>
-              <th title="IGST_PER">IGST %</th>
-              <th title="IGST_AMT">IGST amt</th>
-              <th title="Up to 99.9999, four decimal places">Bk rate (0.0000)</th>
-              <th>Bk BW</th>
+              <th title="B Bags, K Katta, H Thalis">St</th>
+              {String(ctx?.G_ITEM_REM ?? '').trim().toUpperCase() === 'Y' ? <th>Item unit</th> : null}
+              <th title="Max 9999999999.999">Weight</th>
+              <th title="Up to 9999999.99, two decimal places">Rate</th>
+              <th title="1 = on weight, 2 = per unit">Cal</th>
+              <th>Amount</th>
+              <th>Dis %</th>
+              <th title="CGST percent">CGST %</th>
+              <th title="CGST amount">CGST</th>
+              <th title="SGST percent">SGST %</th>
+              <th title="SGST amount">SGST</th>
+              <th title="IGST percent">IGST %</th>
+              <th title="IGST amount">IGST</th>
+              <th title="Up to 99.9999, four decimal places">Bk rate</th>
+              <th title="B = qty, W = weight, A = amount %">B/W</th>
               <th>Bk amt</th>
             </tr>
           </thead>
           <tbody>
             {lines.map((L, idx) => (
               <tr key={idx}>
-                <td>{idx + 1}</td>
-                <td>
+                <td className="sale-bill-line-idx" data-label="Line">{idx + 1}</td>
+                <td data-label="Challan">
                   <div className="sale-bill-line-pick-cell">
                     <input
                       type="text"
@@ -2633,7 +2644,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     </button>
                   </div>
                 </td>
-                <td>
+                <td data-label="Type">
                   <input
                     type="text"
                     inputMode="text"
@@ -2650,7 +2661,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     disabled={!canEditSaleBillFields}
                   />
                 </td>
-                <td>
+                <td data-label="SO">
                   <div className="sale-bill-line-pick-cell">
                     <input
                       type="text"
@@ -2679,7 +2690,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     </button>
                   </div>
                 </td>
-                <td>
+                <td className="sale-bill-line-span" data-label="Item">
                   <select
                     value={L.item_code}
                     onChange={(e) => {
@@ -2695,7 +2706,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     ))}
                   </select>
                 </td>
-                <td>
+                <td data-label="Marka">
                   <select
                     value={L.marka}
                     onChange={(e) => recalcLine(idx, { marka: e.target.value })}
@@ -2712,7 +2723,21 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     })}
                   </select>
                 </td>
-                <td>
+                {String(ctx?.G_ITEM_REM ?? '').trim().toUpperCase() === 'Y' ? (
+                  <td className="sale-bill-line-span" data-label="Item rem">
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="sale-bill-line-item-rem"
+                      style={{ width: '8rem' }}
+                      value={L.item_rem || ''}
+                      onChange={(e) => recalcLine(idx, { item_rem: e.target.value })}
+                      disabled={!canEditSaleBillFields}
+                    />
+                  </td>
+                ) : null}
+                <td data-label="Plant">
                   <select
                     value={L.plant_code}
                     onChange={(e) => recalcLine(idx, { plant_code: e.target.value })}
@@ -2726,7 +2751,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     ))}
                   </select>
                 </td>
-                <td>
+                <td data-label="Qty">
                   <input
                     type="text"
                     inputMode="decimal"
@@ -2737,7 +2762,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     disabled={!canEditSaleBillFields}
                   />
                 </td>
-                <td>
+                <td data-label="Status">
                   <input
                     type="text"
                     inputMode="text"
@@ -2753,7 +2778,21 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     disabled={!canEditSaleBillFields}
                   />
                 </td>
-                <td>
+                {String(ctx?.G_ITEM_REM ?? '').trim().toUpperCase() === 'Y' ? (
+                  <td data-label="Item unit">
+                    <input
+                      type="text"
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="sale-bill-line-item-unit"
+                      style={{ width: '4.5rem' }}
+                      value={L.item_unit || ''}
+                      onChange={(e) => recalcLine(idx, { item_unit: e.target.value })}
+                      disabled={!canEditSaleBillFields}
+                    />
+                  </td>
+                ) : null}
+                <td data-label="Weight">
                   <input
                     type="text"
                     inputMode="decimal"
@@ -2779,7 +2818,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     disabled={!canEditSaleBillFields}
                   />
                 </td>
-                <td>
+                <td data-label="Rate">
                   <input
                     type="number"
                     step="0.01"
@@ -2802,7 +2841,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     disabled={!canEditSaleBillFields}
                   />
                 </td>
-                <td>
+                <td data-label="Cal">
                   <input
                     type="text"
                     inputMode="numeric"
@@ -2818,8 +2857,8 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     disabled={!canEditSaleBillFields}
                   />
                 </td>
-                <td>{fmtCellAmt(L.amount)}</td>
-                <td>
+                <td className="num sale-bill-line-money" data-label="Amount">{fmtCellAmt(L.amount)}</td>
+                <td data-label="Dis %">
                   <input
                     type="text"
                     inputMode="decimal"
@@ -2829,7 +2868,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     disabled={!canEditSaleBillFields}
                   />
                 </td>
-                <td>
+                <td data-label="CGST %">
                   <input
                     type="text"
                     inputMode="decimal"
@@ -2840,8 +2879,8 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     title="CGST_PER"
                   />
                 </td>
-                <td className="num">{fmtAmtAlways(L.cgst_amt)}</td>
-                <td>
+                <td className="num sale-bill-line-money" data-label="CGST">{fmtAmtAlways(L.cgst_amt)}</td>
+                <td data-label="SGST %">
                   <input
                     type="text"
                     inputMode="decimal"
@@ -2852,8 +2891,8 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     title="SGST_PER"
                   />
                 </td>
-                <td className="num">{fmtAmtAlways(L.sgst_amt)}</td>
-                <td>
+                <td className="num sale-bill-line-money" data-label="SGST">{fmtAmtAlways(L.sgst_amt)}</td>
+                <td data-label="IGST %">
                   <input
                     type="text"
                     inputMode="decimal"
@@ -2864,8 +2903,8 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     title="IGST_PER"
                   />
                 </td>
-                <td className="num">{fmtAmtAlways(L.igst_amt)}</td>
-                <td>
+                <td className="num sale-bill-line-money" data-label="IGST">{fmtAmtAlways(L.igst_amt)}</td>
+                <td data-label="Bk rate">
                   <input
                     type="text"
                     inputMode="decimal"
@@ -2897,7 +2936,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     title="Bk rate: up to 99.9999 (four decimals), e.g. .3125 or .8250"
                   />
                 </td>
-                <td>
+                <td data-label="B/W">
                   <input
                     type="text"
                     inputMode="text"
@@ -2915,7 +2954,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
                     disabled={!canEditSaleBillFields}
                   />
                 </td>
-                <td className="num">{fmtAmtAlways(L.bk_amt)}</td>
+                <td className="num sale-bill-line-money" data-label="Bk amt">{fmtAmtAlways(L.bk_amt)}</td>
               </tr>
             ))}
           </tbody>
@@ -2939,10 +2978,13 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
 
       <section className="sale-bill-section sale-bill-section--card">
         <h3 className="sale-bill-section__title">Totals & charges</h3>
-        <p className="sale-bill-totals-summary">
-          Amount <strong>{totals.amount.toFixed(2)}</strong> · Discount <strong>{totals.dis.toFixed(2)}</strong> · CGST{' '}
-          <strong>{totals.cg.toFixed(2)}</strong> · SGST <strong>{totals.sg.toFixed(2)}</strong> · IGST <strong>{totals.ig.toFixed(2)}</strong>
-        </p>
+        <div className="sale-bill-totals-summary">
+          <span>Amount <strong>{totals.amount.toFixed(2)}</strong></span>
+          <span>Discount <strong>{totals.dis.toFixed(2)}</strong></span>
+          <span>CGST <strong>{totals.cg.toFixed(2)}</strong></span>
+          <span>SGST <strong>{totals.sg.toFixed(2)}</strong></span>
+          <span>IGST <strong>{totals.ig.toFixed(2)}</strong></span>
+        </div>
         <div className="sale-bill-totals-grid">
           <label className="sale-bill-field sale-bill-field--block">
             <span className="sale-bill-field__label">Labour</span>
@@ -3100,6 +3142,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         <p className="sale-bill-net-payable">
           Net payable <span>{(billAmtRounded - tdsAmt).toFixed(2)}</span>
         </p>
+        <h4 className="sale-bill-subsection">Transport</h4>
         <div className="sale-bill-transport-row">
           <label className="sale-bill-field sale-bill-field--block">
             <span className="sale-bill-field__label">Truck</span>

@@ -5,6 +5,9 @@ import { generatePDF, sharePdfWithWhatsApp } from '../utils/pdfgenerator';
 import { downloadExcelRows } from '../utils/excelExport';
 import { toInputDateString, toOracleDate, toDisplayDate, getCurBal, formatCurBal } from '../utils/dateFormat';
 import SessionInfoLine from '../components/SessionInfoLine';
+import SaleBillPrintModal from '../components/SaleBillPrintModal';
+import PurchaseBillPrintModal from '../components/PurchaseBillPrintModal';
+import { formatLedgerVoucherApiError } from '../utils/apiLabel';
 import VoiceSearchButton from '../components/VoiceSearchButton';
 import { filterCodeNameCityRowsSmart, SEARCH_NO_MATCH, SEARCH_TYPE_HINT } from '../utils/masterSearchFilter';
 import { applyVoicePartyBrokerSearch } from '../utils/voiceSearchApply';
@@ -54,7 +57,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
   const [billStart, setBillStart] = useState('');
   const [billEnd, setBillEnd] = useState('');
   const [payEndDate, setPayEndDate] = useState('');
-  const [requireInterest, setRequireInterest] = useState('N');
+  const [requireInterest, setRequireInterest] = useState('Y');
   const [interestAsOf, setInterestAsOf] = useState('');
   const [intGsDays, setIntGsDays] = useState('0');
   const [intGedDays, setIntGedDays] = useState('30');
@@ -68,6 +71,13 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
   const billStartInputRef = useRef(null);
   const customerLedgerDrillRanRef = useRef(null);
   const [listHighlight, setListHighlight] = useState(0);
+  const [billPrintOpen, setBillPrintOpen] = useState(false);
+  const [billPrintParams, setBillPrintParams] = useState(null);
+  const [purchasePrintOpen, setPurchasePrintOpen] = useState(false);
+  const [purchasePrintParams, setPurchasePrintParams] = useState(null);
+  const [voucherRows, setVoucherRows] = useState(null);
+  const [voucherTitle, setVoucherTitle] = useState('');
+  const [voucherLoading, setVoucherLoading] = useState(false);
 
   const compCode = formData.comp_code ?? formData.COMP_CODE;
   const compUid = formData.comp_uid ?? formData.COMP_UID;
@@ -76,17 +86,109 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
   const isSupplierLedger = String(formData.reportType || '').toLowerCase() === 'supplier-ledger';
   const ledgerKind = isSupplierLedger ? 'supplier' : 'customer';
   const ledgerTitle = isSupplierLedger ? 'SupplierLedger' : 'CustomerLedger';
+  const ledgerHeading = isSupplierLedger ? 'Supplier ledger' : 'Customer ledger';
   const showPartyBal = !isSupplierLedger;
   const openedFromOverdue =
     formData.customerLedgerDrilldown?.returnReport === 'overdue-customers' ||
     formData.customerLedgerDrilldown?.returnSlide === 34;
 
   const handleReportBack = () => {
+    if (voucherRows != null) {
+      setVoucherRows(null);
+      setVoucherTitle('');
+      return;
+    }
     if (openedFromOverdue) {
       onPrev?.();
       return;
     }
     setShowReport(false);
+  };
+
+  const CUSTOMER_BILL_VR = new Set(['S', 'Y', 'SL', 'SE', 'SW', 'SI', 'SR', 'W', 'CN', 'CH']);
+  const SUPPLIER_BILL_VR = new Set(['PU', 'PI', 'PR']);
+
+  const openBillLedgerRow = async (row) => {
+    const vrType = String(row?.VR_TYPE ?? row?.vr_type ?? '').trim().toUpperCase();
+    const vrNo = row?.VR_NO ?? row?.vr_no;
+    const billNo = row?.BILL_NO ?? row?.bill_no ?? vrNo;
+    const billDateRaw = row?.BILL_DATE ?? row?.bill_date ?? row?.VR_DATE ?? row?.vr_date;
+    const vrDateRaw = row?.VR_DATE ?? row?.vr_date ?? billDateRaw;
+    const billYmd = toInputDateString(billDateRaw);
+    const vrYmd = toInputDateString(vrDateRaw);
+    const bType = row?.B_TYPE ?? row?.b_type;
+    const bTypeStr = bType != null && String(bType).trim() !== '' ? String(bType).trim() : ' ';
+
+    if (!isSupplierLedger && CUSTOMER_BILL_VR.has(vrType)) {
+      const oracleDt = toOracleDate(billYmd);
+      if (billNo == null || String(billNo).trim() === '' || !oracleDt) {
+        alert('Cannot open sale bill: missing bill number or bill date.');
+        return;
+      }
+      setBillPrintParams({
+        type: vrType,
+        billNo: String(billNo).trim(),
+        bType: bTypeStr,
+        oracleDt,
+        relaxBillDate: true,
+        compYear: String(compYear || '').trim(),
+        label: `Sale bill — ${vrType} / ${String(billNo).trim()} / ${toDisplayDate(billYmd)}`,
+      });
+      setBillPrintOpen(true);
+      return;
+    }
+
+    if (isSupplierLedger && SUPPLIER_BILL_VR.has(vrType)) {
+      const oracleDt = toOracleDate(billYmd || vrYmd);
+      const rNo = billNo ?? vrNo;
+      if (rNo == null || String(rNo).trim() === '' || !oracleDt) {
+        alert('Cannot open purchase bill: missing bill number or bill date.');
+        return;
+      }
+      setPurchasePrintParams({
+        type: vrType,
+        rNo: String(rNo).trim(),
+        oracleDt,
+        label: `Purchase bill — ${vrType} / ${String(rNo).trim()} / ${toDisplayDate(billYmd || vrYmd)}`,
+      });
+      setPurchasePrintOpen(true);
+      return;
+    }
+
+    if (!vrType) {
+      alert('Cannot open voucher: missing voucher type on this line.');
+      return;
+    }
+    const n = Number(vrNo);
+    if (!Number.isFinite(n) || n <= 0 || !vrYmd) {
+      alert('Cannot open voucher: missing voucher number or voucher date.');
+      return;
+    }
+    setVoucherLoading(true);
+    try {
+      const { data } = await axios.get(`${apiBase}/api/ledger-voucher`, {
+        params: {
+          comp_code: compCode,
+          vr_type: vrType,
+          vr_date: toOracleDate(vrYmd),
+          vr_no: n,
+          comp_uid: compUid,
+        },
+        withCredentials: true,
+        timeout: 30000,
+      });
+      const rows = Array.isArray(data) ? data : [];
+      if (rows.length === 0) {
+        alert('No voucher lines found for this voucher.');
+        return;
+      }
+      setVoucherRows(rows);
+      setVoucherTitle(`${vrType} ${n} · ${toDisplayDate(vrYmd)}`);
+    } catch (err) {
+      alert('Error: ' + formatLedgerVoucherApiError(err, apiBase));
+    } finally {
+      setVoucherLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -310,6 +412,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
       requireInterest === 'Y' ? toDisplayDate(interestAsOf || payEndDate) : '',
     billLedgerTitle: ledgerTitle,
     billLedgerKind: ledgerKind,
+    billLedgerAsOfDate: payEndDate,
   };
 
   const downloadPDF = () =>
@@ -325,12 +428,72 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
     return sharePdfWithWhatsApp('bill-ledger', reportData, pdfMeta, shareText);
   };
 
+  const billDrillModals = (
+    <>
+      <SaleBillPrintModal
+        open={billPrintOpen}
+        onClose={() => {
+          setBillPrintOpen(false);
+          setBillPrintParams(null);
+        }}
+        apiBase={apiBase}
+        compCode={compCode}
+        compUid={compUid}
+        billParams={billPrintParams}
+        companyName={compName}
+      />
+      <PurchaseBillPrintModal
+        open={purchasePrintOpen}
+        onClose={() => {
+          setPurchasePrintOpen(false);
+          setPurchasePrintParams(null);
+        }}
+        apiBase={apiBase}
+        compCode={compCode}
+        compUid={compUid}
+        billParams={purchasePrintParams}
+        companyName={compName}
+      />
+    </>
+  );
+
+  if (showReport && voucherRows != null) {
+    return (
+      <div className="slide slide-report slide-report--mobile-toolbar-row slide-report--bill-ledger">
+        {billDrillModals}
+        <SessionInfoLine formData={formData} helpReportId="customer-ledger" />
+        <div className="report-toolbar">
+          <h2>Voucher entries</h2>
+          <div className="toolbar-actions">
+            <button type="button" className="btn btn-toolbar-back" onClick={() => { setVoucherRows(null); setVoucherTitle(''); }}>
+              ← Ledger
+            </button>
+          </div>
+        </div>
+        <div className="report-info">
+          <p>
+            <strong>{voucherTitle}</strong>
+          </p>
+        </div>
+        <div className="report-display">
+          <ReportTable data={voucherRows} type="ledger-voucher" />
+        </div>
+        <div className="button-group">
+          <button type="button" className="btn btn-secondary" onClick={() => { setVoucherRows(null); setVoucherTitle(''); }}>
+            ← Back to ledger
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (showReport && reportData.length > 0) {
     return (
       <div className="slide slide-report slide-report--mobile-toolbar-row slide-report--bill-ledger">
+        {billDrillModals}
         <SessionInfoLine formData={formData} helpReportId="customer-ledger" />
         <div className="report-toolbar">
-          <h2>{ledgerTitle}</h2>
+          <h2>{ledgerHeading}</h2>
           <div className="toolbar-actions">
             <button
               type="button"
@@ -375,22 +538,28 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
           </div>
         </div>
 
-        <div className="report-info">
-          <p>
+        <div className="report-info bill-ledger-info">
+          <p className="bill-ledger-info__company">
             <strong>{compName || 'Company'}</strong>
             {compYear ? <> | FY {compYear}</> : null}
           </p>
-          <p>
-            {formatBillLedgerPartyCaption(selectedPartyRow, selectedCode)}
-            <br />
+          <p className="bill-ledger-info__party">{formatBillLedgerPartyCaption(selectedPartyRow, selectedCode)}</p>
+          <p className="bill-ledger-info__meta">
             Bills {toDisplayDate(billStart)} – {toDisplayDate(billEnd)} · Payment cut-off {toDisplayDate(payEndDate)}
-            <br />
-            {mco === 'O' ? 'Outstanding only' : 'All bills'} · {isSupplierLedger ? 'Balance formula: CR - DR' : 'Balance formula: DR - CR'}
+            {' · '}
+            {mco === 'O' ? 'Outstanding only' : 'All bills'}
+            {requireInterest === 'Y' ? ` · Interest as of ${toDisplayDate(interestAsOf || payEndDate)}` : ''}
+            {voucherLoading ? ' · Opening…' : ''}
+          </p>
+          <p className="bill-ledger-info__notes">
+            {isSupplierLedger ? 'Balance formula: CR - DR' : 'Balance formula: DR - CR'}.
+            Tap a bill to open the bill. Tap a payment to open the voucher.
+            Pending bills show days from the bill date to the payment cut-off. Cleared bills show the days taken to receive payment. When interest is charged, each entry also shows interest days.
+            Closing = {isSupplierLedger ? 'total credit + interest − total debit' : 'total debit + interest − total credit'}.
             {requireInterest === 'Y' ? (
               <>
-                <br />
-                Interest ({isSupplierLedger ? 'GETINT_SUP' : 'GETINT'}) as of {toDisplayDate(interestAsOf || payEndDate)} · grace {intGsDays}/{intGedDays}{' '}
-                days · group_cd {intGroupCd} · bombay_dhara {intBombayDhara}
+                {' '}
+                Interest ({isSupplierLedger ? 'GETINT_SUP' : 'GETINT'}) · grace {intGsDays}/{intGedDays} days · group_cd {intGroupCd} · bombay_dhara {intBombayDhara}
               </>
             ) : null}
           </p>
@@ -402,12 +571,16 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
             type="bill-ledger"
             billLedgerInterest={requireInterest === 'Y'}
             billLedgerKind={ledgerKind}
+            onBillLedgerRowClick={(row) => {
+              void openBillLedgerRow(row);
+            }}
             meta={{
               billLedgerCompanyName: compName,
               billLedgerPartyCode: selectedCode,
               billLedgerPartyName: selectedPartyRow?.NAME ?? selectedPartyRow?.name ?? '',
               billLedgerPartyCity: selectedPartyRow?.CITY ?? selectedPartyRow?.city ?? '',
               billLedgerPartyTel: selectedPartyRow?.TEL_NO_O ?? selectedPartyRow?.tel_no_o ?? '',
+              billLedgerAsOfDate: payEndDate,
             }}
           />
         </div>
@@ -427,7 +600,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
   return (
     <div className="slide slide-6 slide-6-ledger-form">
       <div className="report-toolbar report-toolbar--ledger-form">
-        <h2>{ledgerTitle} — parameters</h2>
+        <h2>{ledgerHeading}</h2>
         <div className="toolbar-actions">
           <button type="button" onClick={onPrev} className="btn btn-secondary btn-toolbar-back">
             ← Back
@@ -449,11 +622,14 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
         id="bill-ledger-form"
         ref={formRef}
         onSubmit={handleSubmit}
-        className="report-form report-form--ledger"
+        className="report-form report-form--ledger ledger-entry"
         onKeyDown={onFormFieldEnter}
       >
+        <section className="ledger-entry__card">
+          <h3 className="ledger-entry__title">{isSupplierLedger ? 'Supplier' : 'Customer'}</h3>
         <div className="form-group account-search-group">
           <label htmlFor="party-search">{isSupplierLedger ? 'Search supplier' : 'Search customer'}</label>
+          {!selectedCode ? (
           <div className="account-search-input-row">
             <input
               id="party-search"
@@ -494,14 +670,18 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
               onTranscript={applyPartyVoiceSearch}
             />
           </div>
+          ) : null}
           {selectedCode ? (
-            <p className="account-selected-hint">
-              Selected: <strong>{selectedPartyRow?.NAME ?? '—'}</strong> (<code>{selectedCode}</code>)
+            <div className="ledger-entry__selected">
+              <div>
+                <strong>{selectedPartyRow?.NAME ?? '—'}</strong>
+                <span>
+                  {selectedCode}
+                  {selectedPartyRow?.CITY || selectedPartyRow?.city ? ` · ${selectedPartyRow?.CITY ?? selectedPartyRow?.city}` : ''}
+                </span>
+              </div>
               {showPartyBal ? (
-                <>
-                  {' · '}
-                  Bal {formatCurBal(getCurBal(selectedPartyRow) ?? 0)}
-                </>
+                <em>Bal {formatCurBal(getCurBal(selectedPartyRow) ?? 0)}</em>
               ) : null}
               <button
                 type="button"
@@ -515,7 +695,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
               >
                 Clear
               </button>
-            </p>
+            </div>
           ) : null}
           {!selectedCode && partySearch.trim() ? (
             <div className="account-search-results party-search-results" role="listbox" aria-label="Matching parties">
@@ -567,21 +747,10 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
             <p className="sale-bill-section__hint dc-party-search-hint">{SEARCH_TYPE_HINT}</p>
           ) : null}
         </div>
+        </section>
 
-        <div className="form-group">
-          <span className="form-label-block">Transactions</span>
-          <div className="radio-row">
-            <label className="radio-inline">
-              <input type="radio" name="mco" value="A" checked={mco === 'A'} onChange={() => setMco('A')} />
-              All (A)
-            </label>
-            <label className="radio-inline">
-              <input type="radio" name="mco" value="O" checked={mco === 'O'} onChange={() => setMco('O')} />
-              Outstanding only (O)
-            </label>
-          </div>
-        </div>
-
+        <section className="ledger-entry__card">
+          <h3 className="ledger-entry__title">Period</h3>
         <div className="form-row-broker form-row-broker--dates">
           <div className="form-group">
             <label htmlFor="bill-start">Bill start date</label>
@@ -609,7 +778,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
             />
           </div>
           <div className="form-group">
-            <label htmlFor="pay-end">Payment ending date</label>
+            <label htmlFor="pay-end">Payment cut-off</label>
             <input
               id="pay-end"
               type="date"
@@ -621,11 +790,26 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
             />
           </div>
         </div>
+        </section>
 
-        <div className="form-group">
-          <span className="form-label-block">Interest on bills (Oracle {isSupplierLedger ? 'GETINT_SUP' : 'GETINT'})</span>
-          <div className="radio-row">
-            <label className="radio-inline">
+        <section className="ledger-entry__card">
+          <h3 className="ledger-entry__title">Bills to show</h3>
+          <div className="ledger-entry__seg" role="radiogroup" aria-label="Transactions">
+            <label className={mco === 'A' ? 'is-on' : ''}>
+              <input type="radio" name="mco" value="A" checked={mco === 'A'} onChange={() => setMco('A')} />
+              All bills
+            </label>
+            <label className={mco === 'O' ? 'is-on' : ''}>
+              <input type="radio" name="mco" value="O" checked={mco === 'O'} onChange={() => setMco('O')} />
+              Outstanding
+            </label>
+          </div>
+        </section>
+
+        <section className="ledger-entry__card">
+          <h3 className="ledger-entry__title">Interest</h3>
+          <div className="ledger-entry__seg" role="radiogroup" aria-label="Interest on bills">
+            <label className={requireInterest === 'N' ? 'is-on' : ''}>
               <input
                 type="radio"
                 name="req-int"
@@ -633,9 +817,9 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
                 checked={requireInterest === 'N'}
                 onChange={() => setRequireInterest('N')}
               />
-              No (N)
+              No
             </label>
-            <label className="radio-inline">
+            <label className={requireInterest === 'Y' ? 'is-on' : ''}>
               <input
                 type="radio"
                 name="req-int"
@@ -646,15 +830,14 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
                   setInterestAsOf((prev) => prev || toInputDateString(new Date()));
                 }}
               />
-              Yes (Y) — add interest columns from GETINT
+              Yes
             </label>
           </div>
-        </div>
 
         {requireInterest === 'Y' ? (
-          <>
+          <div className="ledger-entry__interest">
             <div className="form-group">
-              <label htmlFor="int-asof">Interest as-of date (INDT / same DD-MM-YYYY as other dates)</label>
+              <label htmlFor="int-asof">Interest as-of date</label>
               <input
                 id="int-asof"
                 type="date"
@@ -666,7 +849,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
             </div>
             <div className="form-row-broker">
               <div className="form-group">
-                <label htmlFor="int-gs">G_GSDAYS</label>
+                <label htmlFor="int-gs">Grace days</label>
                 <input
                   id="int-gs"
                   type="text"
@@ -678,7 +861,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
                 />
               </div>
               <div className="form-group">
-                <label htmlFor="int-ged">G_GEDAYS</label>
+                <label htmlFor="int-ged">Credit days</label>
                 <input
                   id="int-ged"
                   type="text"
@@ -692,7 +875,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
             </div>
             <div className="form-row-broker">
               <div className="form-group">
-                <label htmlFor="int-grp">GROUP_CD</label>
+                <label htmlFor="int-grp">Group</label>
                 <input
                   id="int-grp"
                   type="text"
@@ -704,7 +887,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
                 />
               </div>
               <div className="form-group">
-                <label htmlFor="int-bomb">BOMBAY_DHARA</label>
+                <label htmlFor="int-bomb">Bombay dhara</label>
                 <input
                   id="int-bomb"
                   type="text"
@@ -716,8 +899,15 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
                 />
               </div>
             </div>
-          </>
+          </div>
         ) : null}
+        </section>
+
+        <div className="ledger-entry__run">
+          <button type="submit" className="btn btn-primary" disabled={loading}>
+            {loading ? 'Loading...' : 'Show ledger'}
+          </button>
+        </div>
       </form>
     </div>
   );

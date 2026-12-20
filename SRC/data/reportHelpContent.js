@@ -85,7 +85,7 @@ export const REPORT_HELP = {
         '6 Purchase — PO, GRN, purchase bill, purchase list',
         '7 Voucher — Cash / bank / journal entry and list',
         '8 Production — Production entry',
-        '9 Master — Account master, item master',
+        '9 Master — Account master, item master, user master, user password, godown master, marka master, sale bill B type, sale bill condition',
       ]),
     ],
   },
@@ -535,6 +535,96 @@ export const REPORT_HELP = {
       section('Use', [
         'Add/edit/delete per permissions.',
         'Manual bill no on add; print after save from entry or list.',
+      ]),
+    ],
+  },
+
+  'user-master': {
+    title: 'User Master',
+    summary: 'Maintain DAL.USERS names and module rights. Administrator password is required.',
+    sections: [
+      section('Open', [
+        'Enter the administrator password, then the user list opens.',
+        'Add assigns the next user number. User name is required and up to 10 characters.',
+      ]),
+      section('Rights', [
+        'Each module has Access, Add, Edit, and Delete.',
+        'Also set Supervisor, Approve SO, Access reports, freeze date, freeze days, and company.',
+        'On Edit, Re-set user password = Y clears the stored password. Set the new password on User Password.',
+      ]),
+    ],
+  },
+
+  'user-password': {
+    title: 'User Password',
+    summary: 'Set a user password after the old password is accepted.',
+    sections: [
+      section('Use', [
+        'Select the user name.',
+        'Enter the old password. A blank old password is accepted only when the stored password is blank.',
+        'Enter the new password and confirm it, then Save. New password cannot be blank.',
+      ]),
+    ],
+  },
+
+  'godown-master': {
+    title: 'Godown Master',
+    summary: 'Maintain PLANT godown codes, names, and group category.',
+    sections: [
+      section('Entry', [
+        'Add, Edit, Delete, Save, and Cancel are on the toolbar.',
+        'Plant code is up to 6 characters and cannot be changed on Edit.',
+        'Name is up to 40 characters. Group Cat is 1 character.',
+      ]),
+      section('ChkList', [
+        'ChkList opens Godown Master List ordered by godown code.',
+        'Pdf, Excel, and WhatsApp export the checklist.',
+      ]),
+    ],
+  },
+
+  'marka-master': {
+    title: 'Marka Master',
+    summary: 'Maintain MARKA names used on sale and related entries.',
+    sections: [
+      section('Entry', [
+        'Add, Edit, Delete, Save, and Cancel are on the toolbar.',
+        'Marka is up to 40 characters and cannot be changed on Edit.',
+        'Min Rate and Max Rate appear when the MARKA table has those columns.',
+        'Delete is refused when the marka is already used in entries.',
+      ]),
+      section('ChkList', [
+        'ChkList opens Marka Master List ordered by marka.',
+        'Pdf, Excel, and WhatsApp export the checklist.',
+      ]),
+    ],
+  },
+
+  'sale-btype-master': {
+    title: 'Sale Bill B.Type Master',
+    summary: 'Maintain SALE_B_TYPE rows used for sale bill starting number and dispatch print.',
+    sections: [
+      section('Entry', [
+        'Add, Edit, Delete, Save, and Cancel are on the toolbar.',
+        'B.Type is 1 character and cannot be changed on Edit.',
+        'Also enter address, GST no., state, telephone, FSSAI no., sale bill starting init, and e-invoice / e-way company code.',
+        'Delete is refused when the B.Type is already used in entries.',
+      ]),
+      section('ChkList', [
+        'ChkList opens Sale Bill B.Type List ordered by B.Type.',
+        'Pdf, Excel, and WhatsApp export the checklist.',
+      ]),
+    ],
+  },
+
+  'sale-cond-master': {
+    title: 'Sale Bill Condition Master',
+    summary: 'Maintain the seven sale bill condition lines for the company.',
+    sections: [
+      section('Entry', [
+        'Edit unlocks the condition lines, then Save stores them.',
+        'Condition 1 and 6 are up to 100 characters. The other lines are up to 150.',
+        'Dark prints condition 6 and 7 in dark on the VFP bill.',
       ]),
     ],
   },

@@ -3,6 +3,15 @@ import TrialBalanceDesktopTable from './TrialBalanceDesktopTable';
 import TrialDateWiseDesktopTable from './TrialDateWiseDesktopTable';
 import { formatLedgerDateDisplay } from '../utils/dateFormat';
 import {
+  billLedgerClosingBalance,
+  billLedgerDetailFull,
+  billLedgerDetailText,
+  billLedgerDisplayDays,
+  billLedgerInterestDays,
+  billLedgerLineDays,
+  billLedgerSkipsInterest,
+} from '../utils/billLedgerDetail';
+import {
   buildBrokerOsDisplayRows,
   brokerOsBCodeOf,
   brokerOsCrFirstFromSchedule,
@@ -66,6 +75,7 @@ export default function ReportTable({
   saleListSortMode = 'date',
   billLedgerInterest = false,
   billLedgerKind = 'customer',
+  onBillLedgerRowClick,
   filterActive = false,
 }) {
   const [trialSelectedKey, setTrialSelectedKey] = useState(null);
@@ -642,25 +652,36 @@ export default function ReportTable({
 
     let sumDr = 0;
     let sumCr = 0;
-    let sumCurrent = 0;
     let sumInterest = 0;
-    let sumClosePlusInt = 0;
+    let sumClosing = 0;
+    const asOfDate = meta?.billLedgerAsOfDate ?? '';
+    const billLinesByKey = new Map();
+    (data || []).forEach((row) => {
+      const key = billKeyOf(row);
+      if (!billLinesByKey.has(key)) billLinesByKey.set(key, []);
+      billLinesByKey.get(key).push(row);
+    });
     const displayRows = [];
 
     let billDr = 0;
     let billCr = 0;
-    let billCurrent = 0;
+    let billSkipInt = false;
+    let billOpenRow = null;
+    const billLedgerClickable = typeof onBillLedgerRowClick === 'function';
 
     data.forEach((row, idx) => {
       const dr = parseFloat(row.DR_AMT ?? row.dr_amt ?? 0) || 0;
       const cr = parseFloat(row.CR_AMT ?? row.cr_amt ?? 0) || 0;
-      const cl = parseFloat(row.CL_BALANCE ?? row.cl_balance ?? 0) || 0;
-
       sumDr += dr;
       sumCr += cr;
       billDr += dr;
       billCr += cr;
-      billCurrent = cl;
+      if (billLedgerSkipsInterest(row)) billSkipInt = true;
+      const vrOpen = String(row.VR_TYPE ?? row.vr_type ?? '').trim().toUpperCase();
+      const billVr = billLedgerCrFirst
+        ? vrOpen === 'PU' || vrOpen === 'PI' || vrOpen === 'PR'
+        : vrOpen === 'S' || vrOpen === 'Y' || vrOpen === 'SL' || vrOpen === 'SE' || vrOpen === 'W' || vrOpen === 'CN';
+      if (!billOpenRow || billVr) billOpenRow = billVr || !billOpenRow ? row : billOpenRow;
 
       displayRows.push({ kind: 'detail', row, idx });
 
@@ -670,14 +691,12 @@ export default function ReportTable({
       const billEnds = !next || curKey !== nextKey;
       if (!billEnds) return;
 
-      sumCurrent += billCurrent;
-      const intAmt = billLedgerInterest ? parseFloat(row.INTEREST_AMT ?? row.interest_amt ?? '') || 0 : 0;
-      const idays = billLedgerInterest ? (row.INTEREST_DAYS ?? row.interest_days ?? '') : '';
-      const closePlusInt = billLedgerInterest ? billCurrent + intAmt : null;
-      if (billLedgerInterest) {
-        sumInterest += intAmt;
-        sumClosePlusInt += closePlusInt ?? 0;
-      }
+      const skipInt = billLedgerInterest && billSkipInt;
+      const intAmt = billLedgerInterest && !skipInt ? parseFloat(row.INTEREST_AMT ?? row.interest_amt ?? '') || 0 : 0;
+      const pendingDays = billLedgerDisplayDays(billLinesByKey.get(curKey) || [row], asOfDate);
+      const closingBal = billLedgerClosingBalance(billDr, billCr, intAmt, billLedgerCrFirst);
+      if (billLedgerInterest && !skipInt) sumInterest += intAmt;
+      sumClosing += closingBal;
       displayRows.push({
         kind: 'bill-total',
         CODE: row.CODE ?? row.code ?? '',
@@ -687,30 +706,39 @@ export default function ReportTable({
         B_TYPE: row.B_TYPE ?? row.b_type ?? '',
         DR_AMT: billDr,
         CR_AMT: billCr,
-        CL_BALANCE: billCurrent,
-        INTEREST_DAYS: idays === '' || idays == null ? null : idays,
+        CL_BALANCE: closingBal,
+        PENDING_DAYS: pendingDays,
+        INTEREST_DAYS: billLedgerInterest ? billLedgerInterestDays(row) : null,
         INTEREST_AMT: intAmt,
-        CLOSE_PLUS_INT: closePlusInt,
+        SKIP_INTEREST: skipInt ? 'Y' : 'N',
+        openRow: billOpenRow,
       });
 
       billDr = 0;
       billCr = 0;
-      billCurrent = 0;
+      billSkipInt = false;
+      billOpenRow = null;
     });
 
-    const intHead = billLedgerInterest ? (
+    const daysText = (days) => (days == null || days === '' ? '—' : String(days));
+    const daysCell = (days, intDays) => (
       <>
-        <th className="text-right col-bill-ledger-int-days" scope="col" title="Interest days">
+        <span>{daysText(days)}</span>
+        {intDays != null ? <span className="bill-ledger-int-days">Int {intDays}</span> : null}
+      </>
+    );
+    const intHead = (
+      <>
+        <th className="text-right col-bill-ledger-int-days" scope="col" title="Pending days to the payment cut-off, or days taken to receive payment when the bill is cleared">
           Days
         </th>
-        <th className="text-right bill-ledger-th-interest col-bill-ledger-int-amt" scope="col">
-          Int
-        </th>
-        <th className="text-right col-bill-ledger-int-close" scope="col" title="Closing + interest">
-          Cl+int
-        </th>
+        {billLedgerInterest ? (
+          <th className="text-right bill-ledger-th-interest col-bill-ledger-int-amt" scope="col">
+            Int
+          </th>
+        ) : null}
       </>
-    ) : null;
+    );
 
     const firstRow = data?.[0] || {};
     const partyCodeTop = String(meta?.billLedgerPartyCode ?? firstRow.CODE ?? firstRow.code ?? '').trim();
@@ -720,7 +748,19 @@ export default function ReportTable({
     const compTop = String(meta?.billLedgerCompanyName ?? '').trim();
     const partyLineTop = formatBillLedgerPartyCaption(partyNameTop, partyCodeTop, partyCityTop, partyTelTop);
 
+    const billCards = [];
+    let cardLines = [];
+    displayRows.forEach((item) => {
+      if (item.kind === 'detail') {
+        cardLines.push(item.row);
+        return;
+      }
+      billCards.push({ total: item, lines: cardLines });
+      cardLines = [];
+    });
+
     return (
+      <div className="bill-ledger-report">
       <div className="table-responsive table-responsive--bill-ledger">
         {compTop ? (
           <p style={{ margin: '0 0 4px', fontWeight: 700, color: '#0f172a' }}>{compTop}</p>
@@ -738,37 +778,39 @@ export default function ReportTable({
           <colgroup>
             {/*
               One <col> per table column (must match thead th count exactly).
-              With interest: 7 + Dr/Cr/Bal + Days/Int/Cl+int = 13 cols.
-              Without: 7 + Dr/Cr/Bal = 10 cols.
+              With interest: 8 + Dr/Cr/Bal + Days/Int = 13 cols.
+              Without: 8 + Dr/Cr/Bal + Days = 12 cols.
             */}
             {billLedgerInterest ? (
               <>
-                <col style={{ width: '6.5%' }} />
-                <col style={{ width: '9.5%' }} />
+                <col style={{ width: '6%' }} />
+                <col style={{ width: '8%' }} />
                 <col style={{ width: '2.5%' }} />
-                <col style={{ width: '9.5%' }} />
-                <col style={{ width: '9.5%' }} />
-                <col style={{ width: '5.5%' }} />
+                <col style={{ width: '8%' }} />
+                <col style={{ width: '8%' }} />
+                <col style={{ width: '5%' }} />
                 <col style={{ width: '2.5%' }} />
+                <col style={{ width: '16%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '5%' }} />
+                <col style={{ width: '8%' }} />
+              </>
+            ) : (
+              <>
+                <col style={{ width: '7%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '3%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '6%' }} />
+                <col style={{ width: '3%' }} />
+                <col style={{ width: '16%' }} />
                 <col style={{ width: '10%' }} />
                 <col style={{ width: '10%' }} />
                 <col style={{ width: '10%' }} />
                 <col style={{ width: '5%' }} />
-                <col style={{ width: '10%' }} />
-                <col style={{ width: '9.5%' }} />
-              </>
-            ) : (
-              <>
-                <col style={{ width: '10%' }} />
-                <col style={{ width: '14%' }} />
-                <col style={{ width: '3%' }} />
-                <col style={{ width: '14%' }} />
-                <col style={{ width: '14%' }} />
-                <col style={{ width: '8%' }} />
-                <col style={{ width: '4%' }} />
-                <col style={{ width: '11%' }} />
-                <col style={{ width: '11%' }} />
-                <col style={{ width: '11%' }} />
               </>
             )}
           </colgroup>
@@ -795,6 +837,9 @@ export default function ReportTable({
               <th scope="col" className="col-bill-ledger-vt" title="Voucher type">
                 VT
               </th>
+              <th scope="col" className="col-bill-ledger-detail" title="First 20 characters of detail">
+                Detail
+              </th>
               <th
                 className="text-right col-bill-ledger-amt"
                 scope="col"
@@ -809,7 +854,15 @@ export default function ReportTable({
               >
                 {billLedgerCrFirst ? 'Dr.Amount' : 'Cr.Amount'}
               </th>
-              <th className="text-right col-bill-ledger-amt" scope="col" title="Closing balance">
+              <th
+                className="text-right col-bill-ledger-amt"
+                scope="col"
+                title={
+                  billLedgerCrFirst
+                    ? 'Bill total and grand total: total credit + interest − total debit'
+                    : 'Bill total and grand total: total debit + interest − total credit'
+                }
+              >
                 Closing Bal.
               </th>
               {intHead}
@@ -821,9 +874,16 @@ export default function ReportTable({
                 const billNo = item.BILL_NO ?? '—';
                 const billDt = formatLedgerDateDisplay(item.BILL_DATE ?? item.bill_date);
                 const bType = item.B_TYPE ?? item.b_type ?? '—';
+                const skipInt = item.SKIP_INTEREST === 'Y';
                 return (
-                  <tr key={`bt-${i}`} className="bill-ledger-bill-total">
-                    <td colSpan={7}>
+                  <tr
+                    key={`bt-${i}`}
+                    className={`bill-ledger-bill-total${billLedgerClickable ? ' clickable-row' : ''}`}
+                    onClick={() => {
+                      if (billLedgerClickable && item.openRow) onBillLedgerRowClick(item.openRow);
+                    }}
+                  >
+                    <td colSpan={8}>
                       <strong>Bill total — {billDt} / {billNo} / {bType}</strong>
                     </td>
                     <td className="text-right col-bill-ledger-amt">
@@ -832,21 +892,16 @@ export default function ReportTable({
                     <td className="text-right col-bill-ledger-amt">
                       <strong>{fmtAlways(billLedgerCrFirst ? item.DR_AMT : item.CR_AMT)}</strong>
                     </td>
-                    <td className="text-right col-bill-ledger-amt">
+                    <td className="text-right col-bill-ledger-amt bill-ledger-close-amt">
                       <strong>{fmtAlways(item.CL_BALANCE)}</strong>
                     </td>
+                    <td className="text-right col-bill-ledger-int-days">
+                      <strong>{daysCell(item.PENDING_DAYS, billLedgerInterest && !skipInt ? item.INTEREST_DAYS : null)}</strong>
+                    </td>
                     {billLedgerInterest ? (
-                      <>
-                        <td className="text-right col-bill-ledger-int-days">
-                          <strong>{item.INTEREST_DAYS != null && item.INTEREST_DAYS !== '' ? item.INTEREST_DAYS : '—'}</strong>
-                        </td>
-                        <td className="text-right bill-ledger-interest-amt col-bill-ledger-int-amt">
-                          <strong>{fmtAlways(item.INTEREST_AMT)}</strong>
-                        </td>
-                        <td className="text-right col-bill-ledger-int-close">
-                          <strong>{fmtAlways(item.CLOSE_PLUS_INT)}</strong>
-                        </td>
-                      </>
+                      <td className="text-right bill-ledger-interest-amt col-bill-ledger-int-amt">
+                        <strong>{skipInt ? '—' : fmtAlways(item.INTEREST_AMT)}</strong>
+                      </td>
                     ) : null}
                   </tr>
                 );
@@ -857,8 +912,16 @@ export default function ReportTable({
               const vrDt = row.VR_DATE ?? row.vr_date;
               const vDt = row.V_DATE ?? row.v_date;
               const cl = parseFloat(row.CL_BALANCE ?? row.cl_balance ?? 0) || 0;
+              const lineDays = billLedgerLineDays(row, billLinesByKey.get(billKeyOf(row)) || [row], asOfDate);
+              const lineIntDays = billLedgerInterest ? billLedgerInterestDays(row) : null;
               return (
-                <tr key={i}>
+                <tr
+                  key={i}
+                  className={billLedgerClickable ? 'clickable-row' : undefined}
+                  onClick={() => {
+                    if (billLedgerClickable) onBillLedgerRowClick(row);
+                  }}
+                >
                   <td
                     className="col-bill-ledger-bill-no"
                     title={String(row.BILL_NO ?? row.bill_no ?? '')}
@@ -882,37 +945,35 @@ export default function ReportTable({
                       {row.VR_TYPE ?? row.vr_type ?? '—'}
                     </span>
                   </td>
+                  <td className="col-bill-ledger-detail" title={billLedgerDetailFull(row)}>
+                    {billLedgerDetailText(row) || '—'}
+                  </td>
                   <td className={`text-right col-bill-ledger-amt ${billLedgerCrFirst ? 'cr-amt' : 'dr-amt'}`}>
                     {fmt(billLedgerCrFirst ? row.CR_AMT ?? row.cr_amt : row.DR_AMT ?? row.dr_amt)}
                   </td>
                   <td className={`text-right col-bill-ledger-amt ${billLedgerCrFirst ? 'dr-amt' : 'cr-amt'}`}>
                     {fmt(billLedgerCrFirst ? row.DR_AMT ?? row.dr_amt : row.CR_AMT ?? row.cr_amt)}
                   </td>
-                  <td className="text-right col-bill-ledger-amt" style={{ fontWeight: 700, color: '#2c7a7b' }}>
+                  <td className="text-right col-bill-ledger-amt bill-ledger-close-amt">
                     {fmtAlways(cl)}
                   </td>
+                  <td className="text-right col-bill-ledger-int-days">
+                    {daysCell(lineDays, lineIntDays)}
+                  </td>
                   {billLedgerInterest ? (
-                    <>
-                      <td className="text-right col-bill-ledger-int-days" style={{ opacity: 0.65 }}>
-                        —
-                      </td>
-                      <td className="text-right col-bill-ledger-int-amt" style={{ opacity: 0.65 }}>
-                        —
-                      </td>
-                      <td className="text-right col-bill-ledger-int-close" style={{ opacity: 0.65 }}>
-                        —
-                      </td>
-                    </>
+                    <td className="text-right col-bill-ledger-int-amt" style={{ opacity: 0.65 }}>
+                      —
+                    </td>
                   ) : null}
                 </tr>
               );
             })}
             <tr className="bill-ledger-grand-total">
-              <td colSpan={7}>
+              <td colSpan={8}>
                 <strong>GRAND TOTAL</strong>
                 <span className="bill-ledger-grand-note">
                   {' '}
-                  (Dr/Cr totals + sum of bill current balances
+                  ({billLedgerCrFirst ? 'total credit + interest − total debit' : 'total debit + interest − total credit'}
                   {billLedgerInterest ? `; interest per bill (${String(billLedgerKind).toLowerCase() === 'supplier' ? 'GETINT_SUP' : 'GETINT'})` : ''})
                 </span>
               </td>
@@ -922,25 +983,161 @@ export default function ReportTable({
               <td className="text-right col-bill-ledger-amt">
                 <strong>{fmtAlways(billLedgerCrFirst ? sumDr : sumCr)}</strong>
               </td>
-              <td className="text-right col-bill-ledger-amt">
-                <strong>{fmtAlways(sumCurrent)}</strong>
+              <td className="text-right col-bill-ledger-amt bill-ledger-close-amt">
+                <strong>{fmtAlways(sumClosing)}</strong>
+              </td>
+              <td className="text-right col-bill-ledger-int-days">
+                <strong>—</strong>
               </td>
               {billLedgerInterest ? (
-                <>
-                  <td className="text-right col-bill-ledger-int-days">
-                    <strong>—</strong>
-                  </td>
-                  <td className="text-right bill-ledger-interest-amt col-bill-ledger-int-amt">
-                    <strong>{fmtAlways(sumInterest)}</strong>
-                  </td>
-                  <td className="text-right col-bill-ledger-int-close">
-                    <strong>{fmtAlways(sumClosePlusInt)}</strong>
-                  </td>
-                </>
+                <td className="text-right bill-ledger-interest-amt col-bill-ledger-int-amt">
+                  <strong>{fmtAlways(sumInterest)}</strong>
+                </td>
               ) : null}
             </tr>
           </tbody>
         </table>
+      </div>
+      <div className="bill-ledger-cards">
+        <article className="bill-ledger-card bill-ledger-card--summary">
+          <p className="bill-ledger-card__kicker">{billCards.length} bill{billCards.length === 1 ? '' : 's'}</p>
+          <div className="bill-ledger-card__totals">
+            <div>
+              <span>Total {billLedgerCrFirst ? 'credit' : 'debit'}</span>
+              <strong>{fmtAlways(billLedgerCrFirst ? sumCr : sumDr)}</strong>
+            </div>
+            <div>
+              <span>Total {billLedgerCrFirst ? 'debit' : 'credit'}</span>
+              <strong>{fmtAlways(billLedgerCrFirst ? sumDr : sumCr)}</strong>
+            </div>
+            {billLedgerInterest ? (
+              <div>
+                <span>Total interest</span>
+                <strong>{fmtAlways(sumInterest)}</strong>
+              </div>
+            ) : null}
+            <div className="bill-ledger-card__totals-close">
+              <span>Closing</span>
+              <strong>{fmtAlways(sumClosing)}</strong>
+            </div>
+          </div>
+        </article>
+        {billCards.map((card, ci) => {
+          const total = card.total;
+          const skipInt = total.SKIP_INTEREST === 'Y';
+          const billDt = formatLedgerDateDisplay(total.BILL_DATE);
+          return (
+            <article key={`card-${ci}`} className="bill-ledger-card">
+              <header
+                className={`bill-ledger-card__head${billLedgerClickable ? ' bill-ledger-card__head--click' : ''}`}
+                onClick={() => {
+                  if (billLedgerClickable && total.openRow) onBillLedgerRowClick(total.openRow);
+                }}
+              >
+                <div className="bill-ledger-card__id">
+                  <strong>Bill {total.BILL_NO || '—'}</strong>
+                  <span>{billDt} · BT {total.B_TYPE || '—'}</span>
+                </div>
+                <span className="bill-ledger-card__days">
+                  {daysText(total.PENDING_DAYS)} days
+                  {billLedgerInterest && !skipInt && total.INTEREST_DAYS != null ? ` · Int ${total.INTEREST_DAYS}` : ''}
+                </span>
+              </header>
+              {card.lines.map((row, li) => {
+                const dr = billLedgerCrFirst ? row.CR_AMT ?? row.cr_amt : row.DR_AMT ?? row.dr_amt;
+                const cr = billLedgerCrFirst ? row.DR_AMT ?? row.dr_amt : row.CR_AMT ?? row.cr_amt;
+                const vrType = String(row.VR_TYPE ?? row.vr_type ?? '').trim().toUpperCase();
+                const isBillLine = billLedgerCrFirst
+                  ? vrType === 'PU' || vrType === 'PI' || vrType === 'PR'
+                  : vrType === 'S' || vrType === 'Y' || vrType === 'SL' || vrType === 'SE' || vrType === 'SW' || vrType === 'SI' || vrType === 'SR' || vrType === 'W' || vrType === 'CN' || vrType === 'CH';
+                return (
+                  <div
+                    key={`card-${ci}-${li}`}
+                    className={`bill-ledger-card__line${billLedgerClickable ? ' bill-ledger-card__line--click' : ''}`}
+                    onClick={() => {
+                      if (billLedgerClickable) onBillLedgerRowClick(row);
+                    }}
+                  >
+                    <div className="bill-ledger-card__meta">
+                      <span className={`bill-ledger-card__kind${isBillLine ? '' : ' bill-ledger-card__kind--pay'}`}>
+                        {isBillLine ? 'Bill' : 'Payment'}
+                      </span>
+                      <span>{formatLedgerDateDisplay(row.VR_DATE ?? row.vr_date)}</span>
+                      <span>{vrType || '—'} {row.VR_NO ?? row.vr_no ?? ''}</span>
+                      {billLedgerInterest && billLedgerInterestDays(row) != null ? (
+                        <span className="bill-ledger-card__int-days">Int days {billLedgerInterestDays(row)}</span>
+                      ) : null}
+                    </div>
+                    <p className="bill-ledger-card__detail" title={billLedgerDetailFull(row)}>
+                      {billLedgerDetailText(row) || '—'}
+                    </p>
+                    <div className="bill-ledger-card__grid">
+                      <div>
+                        <span>{billLedgerCrFirst ? 'Credit' : 'Debit'}</span>
+                        <strong>{fmtAlways(dr)}</strong>
+                      </div>
+                      <div>
+                        <span>{billLedgerCrFirst ? 'Debit' : 'Credit'}</span>
+                        <strong>{fmtAlways(cr)}</strong>
+                      </div>
+                      <div className="bill-ledger-card__close">
+                        <span>Balance</span>
+                        <strong>{fmtAlways(row.CL_BALANCE ?? row.cl_balance)}</strong>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              <footer className="bill-ledger-card__totals">
+                <div>
+                  <span>Total {billLedgerCrFirst ? 'credit' : 'debit'}</span>
+                  <strong>{fmtAlways(billLedgerCrFirst ? total.CR_AMT : total.DR_AMT)}</strong>
+                </div>
+                <div>
+                  <span>Total {billLedgerCrFirst ? 'debit' : 'credit'}</span>
+                  <strong>{fmtAlways(billLedgerCrFirst ? total.DR_AMT : total.CR_AMT)}</strong>
+                </div>
+                {billLedgerInterest ? (
+                  <div>
+                    <span>Interest</span>
+                    <strong>{skipInt ? '—' : fmtAlways(total.INTEREST_AMT)}</strong>
+                  </div>
+                ) : null}
+                <div className="bill-ledger-card__totals-close">
+                  <span>Closing</span>
+                  <strong>{fmtAlways(total.CL_BALANCE)}</strong>
+                </div>
+                {skipInt ? <p className="bill-ledger-card__skip">Interest not charged</p> : null}
+              </footer>
+            </article>
+          );
+        })}
+        <article className="bill-ledger-card bill-ledger-card--total">
+          <header className="bill-ledger-card__head">
+            <strong>Grand total</strong>
+          </header>
+          <div className="bill-ledger-card__totals">
+            <div>
+              <span>Total {billLedgerCrFirst ? 'credit' : 'debit'}</span>
+              <strong>{fmtAlways(billLedgerCrFirst ? sumCr : sumDr)}</strong>
+            </div>
+            <div>
+              <span>Total {billLedgerCrFirst ? 'debit' : 'credit'}</span>
+              <strong>{fmtAlways(billLedgerCrFirst ? sumDr : sumCr)}</strong>
+            </div>
+            {billLedgerInterest ? (
+              <div>
+                <span>Total interest</span>
+                <strong>{fmtAlways(sumInterest)}</strong>
+              </div>
+            ) : null}
+            <div className="bill-ledger-card__totals-close">
+              <span>Closing</span>
+              <strong>{fmtAlways(sumClosing)}</strong>
+            </div>
+          </div>
+        </article>
+      </div>
       </div>
     );
   }

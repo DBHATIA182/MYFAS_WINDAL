@@ -4,6 +4,14 @@ import axios from 'axios';
 import connectionConfig from '../../connection.config.json';
 import { mergePdfBlobs, yieldToMain } from './mergePdfBlobs';
 import { formatLedgerDateDisplay } from './dateFormat';
+import {
+  billLedgerClosingBalance,
+  billLedgerDetailText,
+  billLedgerDisplayDays,
+  billLedgerInterestDays,
+  billLedgerLineDays,
+  billLedgerSkipsInterest,
+} from './billLedgerDetail';
 import { buildBrokerOsDisplayRows, brokerOsBCodeOf, brokerOsCrFirstFromSchedule } from './brokerOsDisplay';
 import { buildSaleListDisplayRows, saleListMeas, isSaleListCn, saleListBrokerName } from './saleListDisplay';
 import { rupeesToWords } from './rupeesInWords';
@@ -1398,9 +1406,9 @@ function buildBillLedgerReportHtml(data, metadata) {
   const billLedgerCrFirst = ledgerKind === 'supplier';
   let sumDr = 0;
   let sumCr = 0;
-  let sumCurrent = 0;
   let sumInterest = 0;
-  let sumClosePlusInt = 0;
+  let sumClosing = 0;
+  const asOfDate = metadata.billLedgerAsOfDate || metadata.payEndDate || '';
 
   const company = escHtml(metadata.companyName);
   const year = escHtml(metadata.year);
@@ -1424,28 +1432,32 @@ function buildBillLedgerReportHtml(data, metadata) {
     const bType = String(row.B_TYPE ?? row.b_type ?? '').trim();
     return `${billDt}__${billNo}__${bType}`;
   };
+  const billLinesByKey = new Map();
+  rows.forEach((row) => {
+    const key = billKeyOf(row);
+    if (!billLinesByKey.has(key)) billLinesByKey.set(key, []);
+    billLinesByKey.get(key).push(row);
+  });
 
-  const intHead = useInt
-    ? '<th class="amount col-bill-ledger-int-days no-upper" title="Interest days">Days</th><th class="amount col-bill-ledger-int-amt no-upper">Int</th><th class="amount col-bill-ledger-int-close no-upper" title="Closing + interest">Cl+int</th>'
-    : '';
-  const intBlank = useInt
-    ? '<td class="amount col-bill-ledger-int-days" style="opacity:.65">—</td><td class="amount col-bill-ledger-int-amt" style="opacity:.65">—</td><td class="amount col-bill-ledger-int-close" style="opacity:.65">—</td>'
-    : '';
+  const intHead =
+    '<th class="amount col-bill-ledger-int-days no-upper" title="Pending days to the payment cut-off, or days taken to receive payment when the bill is cleared">Days</th>' +
+    (useInt ? '<th class="amount col-bill-ledger-int-amt no-upper">Int</th>' : '');
+  const daysText = (days) => (days == null || days === '' ? '—' : escHtml(String(days)));
 
   let bodyRows = '';
   let billDr = 0;
   let billCr = 0;
-  let billCurrent = 0;
+  let billSkipInt = false;
 
   rows.forEach((row, idx) => {
     const dr = parseFloat(row.DR_AMT ?? row.dr_amt ?? 0) || 0;
     const cr = parseFloat(row.CR_AMT ?? row.cr_amt ?? 0) || 0;
-    const cl = parseFloat(row.CL_BALANCE ?? row.cl_balance ?? 0) || 0;
     sumDr += dr;
     sumCr += cr;
     billDr += dr;
     billCr += cr;
-    billCurrent = cl;
+    if (billLedgerSkipsInterest(row)) billSkipInt = true;
+    const lineDays = billLedgerLineDays(row, billLinesByKey.get(billKeyOf(row)) || [row], asOfDate);
 
     const billDt = escHtml(formatLedgerDateDisplay(row.BILL_DATE ?? row.bill_date));
     const vrDt = escHtml(formatLedgerDateDisplay(row.VR_DATE ?? row.vr_date));
@@ -1461,10 +1473,12 @@ function buildBillLedgerReportHtml(data, metadata) {
               <td class="col-date col-bill-ledger-date">${vDtEsc}</td>
               <td class="col-vr col-bill-ledger-vr-no">${escHtml(row.VR_NO ?? row.vr_no ?? '')}</td>
               <td class="col-type col-bill-ledger-vt">${escHtml(row.VR_TYPE ?? row.vr_type ?? '')}</td>
+              <td class="col-bill-ledger-detail">${escHtml(billLedgerDetailText(row))}</td>
               <td class="amount col-bill-ledger-amt">${formatAmtPdf(billLedgerCrFirst ? row.CR_AMT ?? row.cr_amt : row.DR_AMT ?? row.dr_amt)}</td>
               <td class="amount col-bill-ledger-amt">${formatAmtPdf(billLedgerCrFirst ? row.DR_AMT ?? row.dr_amt : row.CR_AMT ?? row.cr_amt)}</td>
               <td class="amount col-bill-ledger-amt bal">${formatAmtPdf(row.CL_BALANCE ?? row.cl_balance)}</td>
-              ${intBlank}
+              <td class="amount col-bill-ledger-int-days">${daysText(lineDays)}${useInt && billLedgerInterestDays(row) != null ? `<br><span>Int ${escHtml(String(billLedgerInterestDays(row)))}</span>` : ''}</td>
+              ${useInt ? '<td class="amount col-bill-ledger-int-amt" style="opacity:.65">—</td>' : ''}
             </tr>`;
 
     const curKey = billKeyOf(row);
@@ -1475,45 +1489,46 @@ function buildBillLedgerReportHtml(data, metadata) {
 
     const bt = escHtml(String(row.B_TYPE ?? row.b_type ?? ''));
     const bn = escHtml(String(row.BILL_NO ?? row.bill_no ?? ''));
-    const intAmt = useInt ? parseFloat(row.INTEREST_AMT ?? row.interest_amt ?? '') || 0 : 0;
-    const idays = useInt ? row.INTEREST_DAYS ?? row.interest_days : '';
-    const idaysEsc = idays === '' || idays == null ? '—' : escHtml(String(idays));
-    const closePlus = useInt ? billCurrent + intAmt : 0;
-    if (useInt) {
-      sumInterest += intAmt;
-      sumClosePlusInt += closePlus;
-    }
-    const intCells = useInt
-      ? `<td class="amount col-bill-ledger-int-days"><strong>${idaysEsc}</strong></td><td class="amount bill-ledger-interest-amt-pdf col-bill-ledger-int-amt"><strong>${formatAmtPdf(intAmt)}</strong></td><td class="amount col-bill-ledger-int-close"><strong>${formatAmtPdf(closePlus)}</strong></td>`
-      : '';
+    const skipInt = useInt && billSkipInt;
+    const intAmt = useInt && !skipInt ? parseFloat(row.INTEREST_AMT ?? row.interest_amt ?? '') || 0 : 0;
+    const pendingDays = billLedgerDisplayDays(billLinesByKey.get(billKeyOf(row)) || [row], asOfDate);
+    const closingBal = billLedgerClosingBalance(billDr, billCr, intAmt, billLedgerCrFirst);
+    if (useInt && !skipInt) sumInterest += intAmt;
+    sumClosing += closingBal;
+    const intCells =
+      `<td class="amount col-bill-ledger-int-days"><strong>${daysText(pendingDays)}</strong>${useInt && !skipInt && billLedgerInterestDays(row) != null ? `<br><span>Int ${escHtml(String(billLedgerInterestDays(row)))}</span>` : ''}</td>` +
+      (useInt
+        ? `<td class="amount bill-ledger-interest-amt-pdf col-bill-ledger-int-amt"><strong>${skipInt ? '—' : formatAmtPdf(intAmt)}</strong></td>`
+        : '');
     bodyRows += `
             <tr class="subtotal-row">
-              <td colspan="7" class="col-name"><strong>Bill total — ${billDt} / ${bn} / ${bt}</strong></td>
+              <td colspan="8" class="col-name"><strong>Bill total — ${billDt} / ${bn} / ${bt}</strong></td>
               <td class="amount col-bill-ledger-amt"><strong>${formatAmtPdf(billLedgerCrFirst ? billCr : billDr)}</strong></td>
               <td class="amount col-bill-ledger-amt"><strong>${formatAmtPdf(billLedgerCrFirst ? billDr : billCr)}</strong></td>
-              <td class="amount col-bill-ledger-amt"><strong>${formatAmtPdf(billCurrent)}</strong></td>
+              <td class="amount col-bill-ledger-amt"><strong>${formatAmtPdf(closingBal)}</strong></td>
               ${intCells}
             </tr>`;
-    sumCurrent += billCurrent;
     billDr = 0;
     billCr = 0;
-    billCurrent = 0;
+    billSkipInt = false;
   });
 
-  const intGrand = useInt
-    ? `<td class="amount col-bill-ledger-int-days"><strong>—</strong></td><td class="amount bill-ledger-interest-amt-pdf col-bill-ledger-int-amt"><strong>${formatAmtPdf(sumInterest)}</strong></td><td class="amount col-bill-ledger-int-close"><strong>${formatAmtPdf(sumClosePlusInt)}</strong></td>`
-    : '';
+  const intGrand =
+    `<td class="amount col-bill-ledger-int-days"><strong>—</strong></td>` +
+    (useInt
+      ? `<td class="amount bill-ledger-interest-amt-pdf col-bill-ledger-int-amt"><strong>${formatAmtPdf(sumInterest)}</strong></td>`
+      : '');
   const pdfColgroup = useInt
     ? `<colgroup>
             <col style="width:6.5%" /><col style="width:9.5%" /><col style="width:2.5%" /><col style="width:9.5%" /><col style="width:9.5%" />
-            <col style="width:5.5%" /><col style="width:2.5%" />
-            <col style="width:10%" /><col style="width:10%" /><col style="width:10%" />
-            <col style="width:5%" /><col style="width:10%" /><col style="width:9.5%" />
+            <col style="width:5%" /><col style="width:2.5%" /><col style="width:13%" />
+            <col style="width:8.5%" /><col style="width:8.5%" /><col style="width:8.5%" />
+            <col style="width:4.5%" /><col style="width:8%" />
           </colgroup>`
     : `<colgroup>
-            <col style="width:10%" /><col style="width:14%" /><col style="width:3%" /><col style="width:14%" /><col style="width:14%" />
-            <col style="width:8%" /><col style="width:4%" />
-            <col style="width:11%" /><col style="width:11%" /><col style="width:11%" />
+            <col style="width:9%" /><col style="width:13%" /><col style="width:3%" /><col style="width:13%" /><col style="width:13%" />
+            <col style="width:6%" /><col style="width:3%" /><col style="width:14%" />
+            <col style="width:9%" /><col style="width:9%" /><col style="width:9%" /><col style="width:5%" />
           </colgroup>`;
   const filterRowExtra = useInt
     ? `<tr><td class="lbl">Interest as of</td><td class="val" colspan="3">${intAsOf} (Oracle GETINT)</td></tr>`
@@ -1547,6 +1562,7 @@ function buildBillLedgerReportHtml(data, metadata) {
             <th class="col-bill-ledger-date no-upper">V date</th>
             <th class="col-bill-ledger-vr-no no-upper">Vr no</th>
             <th class="col-bill-ledger-vt no-upper">VT</th>
+            <th class="col-bill-ledger-detail no-upper">Detail</th>
             <th class="amount col-bill-ledger-amt no-upper">${billLedgerCrFirst ? 'Cr.Amount' : 'Dr.Amount'}</th>
             <th class="amount col-bill-ledger-amt no-upper">${billLedgerCrFirst ? 'Dr.Amount' : 'Cr.Amount'}</th>
             <th class="amount col-bill-ledger-amt no-upper">Closing Bal.</th>
@@ -1556,20 +1572,21 @@ function buildBillLedgerReportHtml(data, metadata) {
         <tbody>
           ${bodyRows}
           <tr class="report-grand-total">
-            <td colspan="7" class="lbl-total">GRAND TOTAL <span style="font-weight:600;opacity:.9">(Dr/Cr sums + current bal total${useInt ? '; interest from GETINT' : ''})</span></td>
+            <td colspan="8" class="lbl-total">GRAND TOTAL <span style="font-weight:600;opacity:.9">(${billLedgerCrFirst ? 'total credit + interest − total debit' : 'total debit + interest − total credit'}${useInt ? '; interest from GETINT' : ''})</span></td>
             <td class="amount col-bill-ledger-amt">${formatAmtPdf(billLedgerCrFirst ? sumCr : sumDr)}</td>
             <td class="amount col-bill-ledger-amt">${formatAmtPdf(billLedgerCrFirst ? sumDr : sumCr)}</td>
-            <td class="amount col-bill-ledger-amt">${formatAmtPdf(sumCurrent)}</td>
+            <td class="amount col-bill-ledger-amt">${formatAmtPdf(sumClosing)}</td>
             ${intGrand}
           </tr>
         </tbody>
       </table>
 
       <div class="report-foot">
-        Current balance is shown per line and per bill total (Bill date + Bill no + B type), with a final grand total.
+        Pending bills show days from the bill date to the payment cut-off. Cleared bills show the days taken to receive payment. When interest is charged, each entry also shows interest days.
         <br />
-        Balance formula: ${ledgerKind === 'supplier' ? 'CR - DR' : 'DR - CR'}.
-        ${useInt ? `<br />Interest columns use Oracle ${ledgerKind === 'supplier' ? 'GETINT_SUP' : 'GETINT'} logic (legacy VFP9-compatible).` : ''}
+        Bill total and grand total show total debit, total credit, total interest, and closing balance
+        (${ledgerKind === 'supplier' ? 'total credit + interest − total debit' : 'total debit + interest − total credit'}).
+        ${useInt ? `<br />Interest uses Oracle ${ledgerKind === 'supplier' ? 'GETINT_SUP' : 'GETINT'} logic (legacy VFP9-compatible).` : ''}
         <br />
         Computer-generated report — no signature required.
       </div>
@@ -6418,6 +6435,113 @@ async function htmlDocumentToPdfBlob(documentHtml, options) {
   }
 }
 
+function buildGodownChecklistReportHtml(data, metadata) {
+  const rows = Array.isArray(data?.rows) ? data.rows : Array.isArray(data) ? data : [];
+  const company = escHtml(metadata.companyName || '');
+  const generated = escHtml(new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
+  const body = rows
+    .map((r, i) => {
+      const code = escHtml(r.PLANT_CODE ?? r.plant_code ?? '');
+      const name = escHtml(r.PLANT_NAME ?? r.plant_name ?? '');
+      const cat = escHtml(r.PLANT_CAT ?? r.plant_cat ?? '');
+      return `<tr><td>${i + 1}</td><td>${code}</td><td>${name}</td><td>${cat}</td></tr>`;
+    })
+    .join('');
+  return `
+    <div class="report-doc godown-checklist-pdf">
+      <style>${PDF_REPORT_STYLES}</style>
+      <div class="report-topbar">
+        <div class="kicker">GODOWN LIST</div>
+        <h1>Godown Master List</h1>
+        <div class="company">${company}</div>
+        <div class="report-period">Generated: ${generated}</div>
+      </div>
+      <table class="table-report">
+        <thead>
+          <tr><th>Sr</th><th>Godown Code</th><th>Name</th><th>Group Cat</th></tr>
+        </thead>
+        <tbody>${body || '<tr><td colspan="4">(No godowns)</td></tr>'}</tbody>
+      </table>
+      <div class="report-foot">${rows.length} godown${rows.length === 1 ? '' : 's'}.</div>
+    </div>
+  `;
+}
+
+function buildMarkaChecklistReportHtml(data, metadata) {
+  const rows = Array.isArray(data?.rows) ? data.rows : Array.isArray(data) ? data : [];
+  const hasRates = !!(data?.hasRates ?? metadata?.hasRates);
+  const company = escHtml(metadata.companyName || '');
+  const generated = escHtml(new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
+  const body = rows
+    .map((r, i) => {
+      const marka = escHtml(r.MARKA ?? r.marka ?? '');
+      if (!hasRates) return `<tr><td>${i + 1}</td><td>${marka}</td></tr>`;
+      const minRate = escHtml(Number(r.MIN_RATE ?? r.min_rate ?? 0).toFixed(2));
+      const maxRate = escHtml(Number(r.MAX_RATE ?? r.max_rate ?? 0).toFixed(2));
+      return `<tr><td>${i + 1}</td><td>${marka}</td><td>${minRate}</td><td>${maxRate}</td></tr>`;
+    })
+    .join('');
+  const head = hasRates
+    ? '<tr><th>Sr</th><th>Marka</th><th>Min Rate</th><th>Max Rate</th></tr>'
+    : '<tr><th>Sr</th><th>Marka</th></tr>';
+  const emptyCols = hasRates ? 4 : 2;
+  return `
+    <div class="report-doc marka-checklist-pdf">
+      <style>${PDF_REPORT_STYLES}</style>
+      <div class="report-topbar">
+        <div class="kicker">MARKA LIST</div>
+        <h1>Marka Master List</h1>
+        <div class="company">${company}</div>
+        <div class="report-period">Generated: ${generated}</div>
+      </div>
+      <table class="table-report">
+        <thead>
+          ${head}
+        </thead>
+        <tbody>${body || `<tr><td colspan="${emptyCols}">(No marka)</td></tr>`}</tbody>
+      </table>
+      <div class="report-foot">${rows.length} marka${rows.length === 1 ? '' : 's'}.</div>
+    </div>
+  `;
+}
+
+function buildSaleBTypeChecklistReportHtml(data, metadata) {
+  const rows = Array.isArray(data?.rows) ? data.rows : Array.isArray(data) ? data : [];
+  const company = escHtml(metadata.companyName || '');
+  const generated = escHtml(new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
+  const body = rows
+    .map((r, i) => {
+      const code = escHtml(r.GOD_B_TYPE ?? r.god_b_type ?? '');
+      const add1 = escHtml(r.GOD_ADD1 ?? r.god_add1 ?? '');
+      const add2 = escHtml(r.GOD_ADD2 ?? r.god_add2 ?? '');
+      const gst = escHtml(r.GOD_GST_NO ?? r.god_gst_no ?? '');
+      const state = escHtml(r.GOD_STATE ?? r.god_state ?? '');
+      const tel1 = escHtml(r.GOD_TEL_NO_1 ?? r.god_tel_no_1 ?? '');
+      const tel2 = escHtml(r.GOD_TEL_NO_2 ?? r.god_tel_no_2 ?? '');
+      const fssai = escHtml(r.GOD_FSSAI_NO ?? r.god_fssai_no ?? '');
+      return `<tr><td>${i + 1}</td><td>${code}</td><td>${add1}</td><td>${add2}</td><td>${gst}</td><td>${state}</td><td>${tel1}</td><td>${tel2}</td><td>${fssai}</td></tr>`;
+    })
+    .join('');
+  return `
+    <div class="report-doc sale-btype-checklist-pdf">
+      <style>${PDF_REPORT_STYLES}</style>
+      <div class="report-topbar">
+        <div class="kicker">SALE B.TYPE LIST</div>
+        <h1>Sale Bill B.Type List</h1>
+        <div class="company">${company}</div>
+        <div class="report-period">Generated: ${generated}</div>
+      </div>
+      <table class="table-report">
+        <thead>
+          <tr><th>Sr</th><th>B.Type</th><th>Address</th><th>Address 2</th><th>Gst No.</th><th>State</th><th>Tel.No.</th><th>Tel.No. 2</th><th>Fssai No.</th></tr>
+        </thead>
+        <tbody>${body || '<tr><td colspan="9">(No B.Type)</td></tr>'}</tbody>
+      </table>
+      <div class="report-foot">${rows.length} B.Type${rows.length === 1 ? '' : 's'}.</div>
+    </div>
+  `;
+}
+
 export function buildReportHtml(reportType, data, metadata) {
   if (reportType === 'ledger') return buildLedgerReportHtml(data, metadata);
   if (reportType === 'complete-ledger') return buildCompleteLedgerReportHtml(data, metadata);
@@ -6467,6 +6591,9 @@ export function buildReportHtml(reportType, data, metadata) {
       orderDocTitle: metadata?.orderDocTitle || 'PURCHASE ORDER',
     });
   }
+  if (reportType === 'godown-checklist') return buildGodownChecklistReportHtml(data, metadata);
+  if (reportType === 'marka-checklist') return buildMarkaChecklistReportHtml(data, metadata);
+  if (reportType === 'sale-btype-checklist') return buildSaleBTypeChecklistReportHtml(data, metadata);
   if (reportType === 'voucher-list') return buildVoucherListReportHtml(data, metadata);
   if (reportType === 'voucher-print') return buildVoucherPrintReportHtml(data, metadata);
   if (reportType === 'trial-balance-summary') return buildTrialBalanceSummaryReportHtml(data, metadata);
@@ -6908,6 +7035,12 @@ export async function sharePdfWithWhatsApp(reportType, data, metadata, shareText
                                   ? 'Dispatch challan list'
                                   : reportType === 'dispatch-challan-print'
                                     ? 'Dispatch challan'
+                                    : reportType === 'godown-checklist'
+                                      ? 'Godown Master List'
+                                      : reportType === 'marka-checklist'
+                                        ? 'Marka Master List'
+                                        : reportType === 'sale-btype-checklist'
+                                          ? 'Sale Bill B.Type List'
                         : 'Ledger';
   const text =
     shareText || `${metadata.companyName}\n${reportLabel}\n${metadata.endDate || ''}`;

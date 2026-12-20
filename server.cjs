@@ -5381,6 +5381,7 @@ app.get('/api/bill-ledger', async (req, res) => {
           A.V_DATE,
           A.VR_NO,
           A.VR_TYPE,
+          A.DETAIL,
           NVL(A.DR_AMT,0) DR_AMT,
           NVL(A.CR_AMT,0) CR_AMT
         FROM BILLS A, MASTER B
@@ -5439,6 +5440,7 @@ app.get('/api/bill-ledger', async (req, res) => {
           lines.V_DATE,
           lines.VR_NO,
           lines.VR_TYPE,
+          lines.DETAIL,
           lines.DR_AMT,
           lines.CR_AMT,
           SUM(${balanceExpr}) OVER (
@@ -5530,6 +5532,7 @@ app.get('/api/bill-ledger', async (req, res) => {
         filtered.V_DATE,
         filtered.VR_NO,
         filtered.VR_TYPE,
+        filtered.DETAIL,
         filtered.DR_AMT,
         filtered.CR_AMT,
         filtered.CL_BALANCE,
@@ -5566,6 +5569,7 @@ app.get('/api/bill-ledger', async (req, res) => {
         filtered.V_DATE,
         filtered.VR_NO,
         filtered.VR_TYPE,
+        filtered.DETAIL,
         filtered.DR_AMT,
         filtered.CR_AMT,
         filtered.CL_BALANCE,
@@ -5591,6 +5595,7 @@ app.get('/api/bill-ledger', async (req, res) => {
         filtered.V_DATE,
         filtered.VR_NO,
         filtered.VR_TYPE,
+        filtered.DETAIL,
         filtered.DR_AMT,
         filtered.CR_AMT,
         filtered.CL_BALANCE
@@ -5598,8 +5603,31 @@ app.get('/api/bill-ledger', async (req, res) => {
         orderBy;
     }
 
-    let rows = await runQuery(sql, binds, comp_uid);
+    let rows;
+    try {
+      rows = await runQuery(sql, binds, comp_uid);
+    } catch (detailErr) {
+      const detailMsg = String(detailErr?.message || '');
+      if (!/DETAIL/i.test(detailMsg) || !/ORA-00904|invalid identifier/i.test(detailMsg)) throw detailErr;
+      const sqlNoDetail = sql
+        .replace(/\s*A\.DETAIL,/g, '')
+        .replace(/\s*lines\.DETAIL,/g, '')
+        .replace(/\s*filtered\.DETAIL,/g, '');
+      rows = await runQuery(sqlNoDetail, binds, comp_uid);
+    }
     rows = rows || [];
+    const billKeyOfRow = (r) =>
+      [
+        String(r.CODE ?? r.code ?? '').trim(),
+        String(r.BILL_DATE ?? r.bill_date ?? '').trim(),
+        String(r.BILL_NO ?? r.bill_no ?? '').trim(),
+        String(r.B_TYPE ?? r.b_type ?? '').trim(),
+      ].join('|');
+    const skipInterestBills = new Set();
+    for (const r of rows) {
+      const detail = String(r.DETAIL ?? r.detail ?? '');
+      if (detail.trimStart().startsWith('*')) skipInterestBills.add(billKeyOfRow(r));
+    }
     if (wantInt) {
       rows = rows.map((r) => {
         const raw = r.GETINT_RAW ?? r.getint_raw;
@@ -5607,10 +5635,17 @@ app.get('/api/bill-ledger', async (req, res) => {
         const out = { ...r };
         delete out.GETINT_RAW;
         delete out.getint_raw;
-        out.INTEREST_DAYS = interestDays;
-        out.INTEREST_AMT = interestAmt;
+        const skip = skipInterestBills.has(billKeyOfRow(r));
+        out.SKIP_INTEREST = skip ? 'Y' : 'N';
+        out.INTEREST_DAYS = skip ? null : interestDays;
+        out.INTEREST_AMT = skip ? null : interestAmt;
         return out;
       });
+    } else if (skipInterestBills.size) {
+      rows = rows.map((r) => ({
+        ...r,
+        SKIP_INTEREST: skipInterestBills.has(billKeyOfRow(r)) ? 'Y' : 'N',
+      }));
     }
     rows = rows.map((r) => ({ ...r, LEDGER_KIND: ledgerKind }));
     res.json(rows);
@@ -6337,6 +6372,7 @@ app.get('/api/sale-bill-form-context', async (req, res) => {
       /** COMPDET column is GOD_CODE (default godown); SALE lines use PLANT_CODE — same code value for data entry default. */
       G_PLANT_CODE: godDefault != null && String(godDefault).trim() !== '' ? String(godDefault).trim() : null,
       G_AMT_CAL: tv('amt_cal'),
+      G_ITEM_REM: (await fetchCompdetHubPrintFlags(comp_code, comp_uid)).itemRem,
       G_GST_NO: tv('gst_no'),
       G_LABCD: tv('labcd'),
       G_INS_CODE: tv('ins_code'),
@@ -6891,6 +6927,1338 @@ app.delete('/api/item-master', async (req, res) => {
     res.json({ ok: true, item_code: itemCode, ITEM_CODE: itemCode });
   } catch (err) {
     console.error('❌ item-master DELETE error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** User Master (VFP USER.SCX): administrator password, then DAL.USERS. Never return PW. */
+const USER_MASTER_ADMIN_PW = 'SIGNAL';
+const userMasterUnlocks = new Map();
+const USER_MASTER_TOKEN_MS = 30 * 60 * 1000;
+
+function userMasterPruneTokens() {
+  const now = Date.now();
+  for (const [token, exp] of userMasterUnlocks.entries()) {
+    if (!exp || now > exp) userMasterUnlocks.delete(token);
+  }
+}
+
+function userMasterTokenFromReq(req) {
+  const header = req.headers && (req.headers['x-user-master-token'] || req.headers['X-User-Master-Token']);
+  return String(header || req.body?.admin_token || req.query?.admin_token || '').trim();
+}
+
+function requireUserMasterUnlock(req, res) {
+  userMasterPruneTokens();
+  const token = userMasterTokenFromReq(req);
+  const exp = token ? userMasterUnlocks.get(token) : 0;
+  if (!token || !exp || Date.now() > exp) {
+    res.status(403).json({ error: 'Administrator password required' });
+    return false;
+  }
+  userMasterUnlocks.set(token, Date.now() + USER_MASTER_TOKEN_MS);
+  return true;
+}
+
+function userFlag4(v) {
+  const raw = String(v ?? '');
+  let out = '';
+  for (let i = 0; i < 4; i += 1) out += raw.charAt(i) === '1' ? '1' : '0';
+  return out;
+}
+
+function userYn(v) {
+  const s = String(v ?? '').trim().toUpperCase();
+  if (!s) return '';
+  if (s.charAt(0) === 'Y') return 'Y';
+  if (s.charAt(0) === 'N') return 'N';
+  return s.slice(0, 1);
+}
+
+function userName10(v) {
+  return String(v ?? '')
+    .trim()
+    .toUpperCase()
+    .slice(0, 10);
+}
+
+function oraDateToYmd(v) {
+  if (v == null || v === '') return '';
+  if (typeof v === 'string') {
+    const m = v.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (m) return m[1];
+  }
+  const d = v instanceof Date ? v : new Date(v);
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, '0');
+  const da = String(d.getDate()).padStart(2, '0');
+  return `${y}-${mo}-${da}`;
+}
+
+function mapUserMasterRow(r) {
+  const pw = r.PW ?? r.pw;
+  return {
+    USER_NO: Number(r.USER_NO ?? r.user_no ?? 0) || 0,
+    USER_NAME: String(r.USER_NAME ?? r.user_name ?? '').trim(),
+    F1: userFlag4(r.F1 ?? r.f1),
+    F2: userFlag4(r.F2 ?? r.f2),
+    F3: userFlag4(r.F3 ?? r.f3),
+    F4: userFlag4(r.F4 ?? r.f4),
+    F5: userFlag4(r.F5 ?? r.f5),
+    F6: userFlag4(r.F6 ?? r.f6),
+    F7: userFlag4(r.F7 ?? r.f7),
+    F8: userFlag4(r.F8 ?? r.f8),
+    F9: userFlag4(r.F9 ?? r.f9),
+    F10: userFlag4(r.F10 ?? r.f10),
+    F11: userFlag4(r.F11 ?? r.f11),
+    F12: userFlag4(r.F12 ?? r.f12),
+    F13: userFlag4(r.F13 ?? r.f13),
+    SUPERVISOR: userYn(r.SUPERVISOR ?? r.supervisor),
+    F_DATE: oraDateToYmd(r.F_DATE ?? r.f_date),
+    F_DAYS: Number(r.F_DAYS ?? r.f_days ?? 0) || 0,
+    COMP_CODE: Number(r.COMP_CODE ?? r.comp_code ?? 0) || 0,
+    APPROVE_SO: userYn(r.APPROVE_SO ?? r.approve_so),
+    ACCESS_REPORTS: userYn(r.ACCESS_REPORTS ?? r.access_reports),
+    HAS_PW: String(pw ?? '').trim() ? 'Y' : 'N',
+  };
+}
+
+function userMasterBindsFromBody(body) {
+  const userNo = Math.floor(Number(body.user_no ?? body.USER_NO ?? 0));
+  const userName = userName10(body.user_name ?? body.USER_NAME);
+  const fDate = String(body.f_date ?? body.F_DATE ?? '').trim();
+  return {
+    user_no: userNo,
+    user_name: userName,
+    f1: userFlag4(body.f1 ?? body.F1),
+    f2: userFlag4(body.f2 ?? body.F2),
+    f3: userFlag4(body.f3 ?? body.F3),
+    f4: userFlag4(body.f4 ?? body.F4),
+    f5: userFlag4(body.f5 ?? body.F5),
+    f6: userFlag4(body.f6 ?? body.F6),
+    f7: userFlag4(body.f7 ?? body.F7),
+    f8: userFlag4(body.f8 ?? body.F8),
+    f9: userFlag4(body.f9 ?? body.F9),
+    f10: userFlag4(body.f10 ?? body.F10),
+    f11: userFlag4(body.f11 ?? body.F11),
+    f12: userFlag4(body.f12 ?? body.F12),
+    f13: userFlag4(body.f13 ?? body.F13),
+    supervisor: userYn(body.supervisor ?? body.SUPERVISOR),
+    f_date: /^\d{4}-\d{2}-\d{2}$/.test(fDate) ? fDate : null,
+    f_days: Math.floor(Number(body.f_days ?? body.F_DAYS ?? 0)) || 0,
+    comp_code: Math.floor(Number(body.comp_code ?? body.COMP_CODE ?? 0)) || 0,
+    approve_so: userYn(body.approve_so ?? body.APPROVE_SO),
+    access_reports: userYn(body.access_reports ?? body.ACCESS_REPORTS),
+    reset_pw: String(body.reset_pw ?? body.RESET_PW ?? '').trim().toUpperCase() === 'Y' ? 'Y' : 'N',
+  };
+}
+
+const USER_MASTER_SELECT = `
+  SELECT USER_NO, USER_NAME, PW,
+         NVL(F1, '    ') F1, NVL(F2, '    ') F2, NVL(F3, '    ') F3, NVL(F4, '    ') F4,
+         NVL(F5, '    ') F5, NVL(F6, '    ') F6, NVL(F7, '    ') F7, NVL(F8, '    ') F8,
+         NVL(F9, '    ') F9, NVL(F10, '    ') F10, NVL(F11, '    ') F11, NVL(F12, '    ') F12,
+         NVL(F13, '    ') F13, SUPERVISOR, F_DATE, NVL(F_DAYS, 0) F_DAYS, NVL(COMP_CODE, 0) COMP_CODE,
+         APPROVE_SO, ACCESS_REPORTS
+    FROM USERS`;
+
+app.post('/api/user-master/unlock', async (req, res) => {
+  try {
+    const entered = String(req.body?.admin_password ?? req.body?.password ?? '').trim().toUpperCase();
+    if (entered !== USER_MASTER_ADMIN_PW) {
+      return res.status(403).json({ error: 'Invalid Password' });
+    }
+    userMasterPruneTokens();
+    const token = crypto.randomBytes(24).toString('hex');
+    userMasterUnlocks.set(token, Date.now() + USER_MASTER_TOKEN_MS);
+    res.json({ ok: true, token });
+  } catch (err) {
+    console.error('❌ user-master unlock error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/user-master-list', async (req, res) => {
+  try {
+    if (!requireUserMasterUnlock(req, res)) return;
+    const rows = await runQuery(`${USER_MASTER_SELECT} ORDER BY USER_NO`, {}, null);
+    res.json((rows || []).map(mapUserMasterRow));
+  } catch (err) {
+    console.error('❌ user-master-list error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/user-master-next-no', async (req, res) => {
+  try {
+    if (!requireUserMasterUnlock(req, res)) return;
+    const rows = await runQuery(`SELECT NVL(MAX(USER_NO), 0) AS USER_NO FROM USERS`, {}, null);
+    const nextNo = (Number(rows?.[0]?.USER_NO ?? rows?.[0]?.user_no ?? 0) || 0) + 1;
+    res.json({ user_no: nextNo, USER_NO: nextNo });
+  } catch (err) {
+    console.error('❌ user-master-next-no error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/user-master', async (req, res) => {
+  try {
+    if (!requireUserMasterUnlock(req, res)) return;
+    const binds = userMasterBindsFromBody(req.body || {});
+    if (!binds.user_name) return res.status(400).json({ error: 'User Name Should Not Blank' });
+    if (!binds.user_no) return res.status(400).json({ error: 'user_no is required' });
+
+    const dupName = await runQuery(
+      `SELECT USER_NO FROM USERS WHERE UPPER(TRIM(USER_NAME)) = UPPER(TRIM(:user_name)) AND ROWNUM = 1`,
+      { user_name: binds.user_name },
+      null
+    );
+    if (dupName && dupName.length) {
+      return res.status(409).json({ error: `User name ${binds.user_name} already exists.` });
+    }
+    const dupNo = await runQuery(`SELECT USER_NO FROM USERS WHERE USER_NO = :user_no AND ROWNUM = 1`, { user_no: binds.user_no }, null);
+    if (dupNo && dupNo.length) {
+      return res.status(409).json({ error: `User no ${binds.user_no} already exists.` });
+    }
+
+    await runQuery(
+      `INSERT INTO USERS (
+         USER_NO, USER_NAME, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12, F13,
+         SUPERVISOR, F_DATE, F_DAYS, COMP_CODE, APPROVE_SO, ACCESS_REPORTS
+       ) VALUES (
+         :user_no, :user_name, :f1, :f2, :f3, :f4, :f5, :f6, :f7, :f8, :f9, :f10, :f11, :f12, :f13,
+         :supervisor, CASE WHEN :f_date IS NULL THEN NULL ELSE TO_DATE(:f_date, 'YYYY-MM-DD') END,
+         :f_days, :comp_code, :approve_so, :access_reports
+       )`,
+      {
+        user_no: binds.user_no,
+        user_name: binds.user_name,
+        f1: binds.f1,
+        f2: binds.f2,
+        f3: binds.f3,
+        f4: binds.f4,
+        f5: binds.f5,
+        f6: binds.f6,
+        f7: binds.f7,
+        f8: binds.f8,
+        f9: binds.f9,
+        f10: binds.f10,
+        f11: binds.f11,
+        f12: binds.f12,
+        f13: binds.f13,
+        supervisor: binds.supervisor,
+        f_date: binds.f_date,
+        f_days: binds.f_days,
+        comp_code: binds.comp_code,
+        approve_so: binds.approve_so,
+        access_reports: binds.access_reports,
+      },
+      null,
+      { autoCommit: true }
+    );
+    res.json({ ok: true, user_no: binds.user_no, USER_NO: binds.user_no, user_name: binds.user_name });
+  } catch (err) {
+    console.error('❌ user-master POST error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/user-master', async (req, res) => {
+  try {
+    if (!requireUserMasterUnlock(req, res)) return;
+    const binds = userMasterBindsFromBody(req.body || {});
+    if (!binds.user_no) return res.status(400).json({ error: 'user_no is required' });
+
+    const exists = await runQuery(
+      `SELECT USER_NO, USER_NAME FROM USERS WHERE USER_NO = :user_no AND ROWNUM = 1`,
+      { user_no: binds.user_no },
+      null
+    );
+    if (!exists || !exists.length) return res.status(404).json({ error: `User no ${binds.user_no} not found.` });
+
+    await runQuery(
+      `UPDATE USERS SET
+         F1 = :f1, F2 = :f2, F3 = :f3, F4 = :f4, F5 = :f5, F6 = :f6, F7 = :f7,
+         F8 = :f8, F9 = :f9, F10 = :f10, F11 = :f11, F12 = :f12, F13 = :f13,
+         SUPERVISOR = :supervisor,
+         F_DATE = CASE WHEN :f_date IS NULL THEN NULL ELSE TO_DATE(:f_date, 'YYYY-MM-DD') END,
+         H_B = 'H',
+         F_DAYS = :f_days,
+         COMP_CODE = :comp_code,
+         APPROVE_SO = :approve_so,
+         ACCESS_REPORTS = :access_reports
+       WHERE USER_NO = :user_no`,
+      {
+        user_no: binds.user_no,
+        f1: binds.f1,
+        f2: binds.f2,
+        f3: binds.f3,
+        f4: binds.f4,
+        f5: binds.f5,
+        f6: binds.f6,
+        f7: binds.f7,
+        f8: binds.f8,
+        f9: binds.f9,
+        f10: binds.f10,
+        f11: binds.f11,
+        f12: binds.f12,
+        f13: binds.f13,
+        supervisor: binds.supervisor,
+        f_date: binds.f_date,
+        f_days: binds.f_days,
+        comp_code: binds.comp_code,
+        approve_so: binds.approve_so,
+        access_reports: binds.access_reports,
+      },
+      null,
+      { autoCommit: true }
+    );
+
+    if (binds.reset_pw === 'Y') {
+      await runQuery(`UPDATE USERS SET PW = '' WHERE USER_NO = :user_no`, { user_no: binds.user_no }, null, { autoCommit: true });
+    }
+
+    const savedName = String(exists[0].USER_NAME ?? exists[0].user_name ?? '').trim();
+    res.json({ ok: true, user_no: binds.user_no, USER_NO: binds.user_no, user_name: savedName, reset_pw: binds.reset_pw });
+  } catch (err) {
+    console.error('❌ user-master PUT error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/user-master', async (req, res) => {
+  try {
+    if (!requireUserMasterUnlock(req, res)) return;
+    const body = req.body || {};
+    const userNo = Math.floor(Number(body.user_no ?? body.USER_NO ?? req.query.user_no ?? 0));
+    if (!userNo) return res.status(400).json({ error: 'user_no is required' });
+
+    const exists = await runQuery(
+      `SELECT USER_NO, USER_NAME FROM USERS WHERE USER_NO = :user_no AND ROWNUM = 1`,
+      { user_no: userNo },
+      null
+    );
+    if (!exists || !exists.length) return res.status(404).json({ error: `User no ${userNo} not found.` });
+
+    await runQuery(`DELETE FROM USERS WHERE USER_NO = :user_no`, { user_no: userNo }, null, { autoCommit: true });
+    res.json({ ok: true, user_no: userNo, USER_NO: userNo });
+  } catch (err) {
+    console.error('❌ user-master DELETE error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/user-password/users', async (req, res) => {
+  try {
+    const rows = await runQuery(
+      `SELECT USER_NO, USER_NAME FROM USERS ORDER BY USER_NAME, USER_NO`,
+      {},
+      null
+    );
+    res.json(
+      (rows || []).map((r) => ({
+        USER_NO: Number(r.USER_NO ?? r.user_no ?? 0) || 0,
+        USER_NAME: String(r.USER_NAME ?? r.user_name ?? '').trim(),
+      }))
+    );
+  } catch (err) {
+    console.error('❌ user-password users error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/user-password/verify', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const userNo = Math.floor(Number(body.user_no ?? body.USER_NO ?? 0));
+    const oldPw = String(body.old_password ?? body.OPW ?? '').replace(/\s+$/g, '');
+    if (!userNo) return res.status(400).json({ error: 'Select a user first.' });
+
+    const rows = await runQuery(
+      `SELECT USER_NAME, PW FROM USERS WHERE USER_NO = :user_no AND ROWNUM = 1`,
+      { user_no: userNo },
+      null
+    );
+    if (!rows || !rows.length) return res.status(404).json({ error: 'User not found.' });
+
+    const stored = String(rows[0].PW ?? rows[0].pw ?? '').replace(/\s+$/g, '');
+    if (stored !== oldPw || (stored !== '' && oldPw === '')) {
+      return res.status(403).json({ error: 'Invalid Password' });
+    }
+    res.json({ ok: true, user_no: userNo });
+  } catch (err) {
+    console.error('❌ user-password verify error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/user-password', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const userNo = Math.floor(Number(body.user_no ?? body.USER_NO ?? 0));
+    const oldPw = String(body.old_password ?? body.OPW ?? '').replace(/\s+$/g, '');
+    const newPw = String(body.new_password ?? body.NPW ?? '').replace(/\s+$/g, '').slice(0, 10);
+    if (!userNo) return res.status(400).json({ error: 'Select a user first.' });
+    if (!newPw) return res.status(400).json({ error: 'Password Should Not Blank' });
+
+    const rows = await runQuery(
+      `SELECT USER_NAME, PW FROM USERS WHERE USER_NO = :user_no AND ROWNUM = 1`,
+      { user_no: userNo },
+      null
+    );
+    if (!rows || !rows.length) return res.status(404).json({ error: 'User not found.' });
+
+    const stored = String(rows[0].PW ?? rows[0].pw ?? '').replace(/\s+$/g, '');
+    if (stored !== oldPw || (stored !== '' && oldPw === '')) {
+      return res.status(403).json({ error: 'Invalid Password' });
+    }
+
+    await runQuery(`UPDATE USERS SET PW = :new_pw WHERE USER_NO = :user_no`, { new_pw: newPw, user_no: userNo }, null, {
+      autoCommit: true,
+    });
+    res.json({ ok: true, user_no: userNo, USER_NO: userNo });
+  } catch (err) {
+    console.error('❌ user-password POST error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** Godown master (VFP PLANT / plant.scx): DAL.USERS F6 — pos 1–4 = open, add, edit, delete. */
+async function fetchGodownMasterUserF6String(user_name, comp_uid) {
+  const u = String(user_name || '').trim().toUpperCase();
+  if (!u) return { f6: '', source: 'empty_user' };
+  const schemas = isEffectiveCompUid(comp_uid) ? [String(comp_uid).trim(), null] : [null];
+  const tables = ['DAL.USERS', 'USERS'];
+  for (const sch of schemas) {
+    for (const t of tables) {
+      const sql = `SELECT F6 FROM ${t} WHERE UPPER(TRIM(USER_NAME)) = :u AND ROWNUM = 1`;
+      try {
+        const rows = await runQuery(sql, { u }, sch, { suppressDbErrorLog: true });
+        const raw = rows?.[0]?.F6 ?? rows?.[0]?.f6;
+        if (raw != null && String(raw).trim() !== '') {
+          return { f6: String(raw).trim(), source: t };
+        }
+      } catch (err) {
+        if (!isLoginOptionalTableError(err) && !isUnknownUsersColumnError(err)) {
+          /* ignore */
+        }
+      }
+    }
+  }
+  return { f6: '', source: 'none' };
+}
+
+function godownMasterPermissionsFromF6(f6) {
+  return rightsPermissionsFromString(f6, 'legacy_no_f6', 'f6');
+}
+
+function trimGodownField(v, max) {
+  return String(v ?? '')
+    .trim()
+    .toUpperCase()
+    .slice(0, max);
+}
+
+function mapGodownRow(r) {
+  return {
+    COMP_CODE: r.COMP_CODE ?? r.comp_code,
+    COMP_YEAR: r.COMP_YEAR ?? r.comp_year,
+    PLANT_CODE: String(r.PLANT_CODE ?? r.plant_code ?? '').trim(),
+    PLANT_NAME: String(r.PLANT_NAME ?? r.plant_name ?? '').trim(),
+    PLANT_CAT: String(r.PLANT_CAT ?? r.plant_cat ?? '').trim(),
+  };
+}
+
+async function countGodownUsage(comp_code, plant_code, comp_uid) {
+  const checks = [
+    ['SALE', 'PLANT_CODE'],
+    ['PURCHASE', 'PLANT_CODE'],
+    ['STOCK', 'PLANT_CODE'],
+    ['STOCK', 'GOD_CODE'],
+    ['ISSUE', 'PLANT_CODE'],
+    ['LEDGER', 'PLANT_CODE'],
+    ['VOUCHER', 'PLANT_CODE'],
+    ['PROD', 'PLANT_CODE'],
+    ['PSALE', 'PLANT_CODE'],
+    ['JOBWORK', 'PLANT_CODE'],
+    ['COLDST', 'GOD_CODE'],
+    ['ITEMMAST', 'PLANT_CODE'],
+    ['HI_SALE', 'PLANT_CODE'],
+    ['HI_PUR', 'PLANT_CODE'],
+    ['HI_ISSUE', 'PLANT_CODE'],
+    ['HI_PROD', 'PLANT_CODE'],
+    ['HI_PSALE', 'PLANT_CODE'],
+    ['HI_JOBWORK', 'PLANT_CODE'],
+    ['HI_VOU', 'PLANT_CODE'],
+  ];
+  let total = 0;
+  for (const [table, col] of checks) {
+    try {
+      const rows = await runQuery(
+        `SELECT COUNT(*) AS CNT FROM ${table} WHERE COMP_CODE = :comp_code AND TRIM(${col}) = :plant_code`,
+        { comp_code, plant_code },
+        comp_uid,
+        { suppressDbErrorLog: true }
+      );
+      total += Number(rows?.[0]?.CNT ?? rows?.[0]?.cnt ?? 0) || 0;
+      if (total > 0) return total;
+    } catch (err) {
+      const msg = String(err?.message || '');
+      if (!/ORA-00904|ORA-00942|invalid identifier|table or view does not exist/i.test(msg)) throw err;
+    }
+  }
+  return total;
+}
+
+app.get('/api/godown-master-user-permissions', async (req, res) => {
+  try {
+    const { comp_uid, user_name } = req.query;
+    if (comp_uid == null || String(comp_uid).trim() === '' || !String(user_name || '').trim()) {
+      return res.status(400).json({ error: 'comp_uid and user_name are required' });
+    }
+    const { f6, source } = await fetchGodownMasterUserF6String(String(user_name), comp_uid);
+    res.json({ f6, source, ...godownMasterPermissionsFromF6(f6) });
+  } catch (err) {
+    console.error('❌ godown-master-user-permissions error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/godown-master-list', async (req, res) => {
+  try {
+    const comp_code = String(req.query.comp_code ?? '').trim();
+    const comp_uid = req.query.comp_uid;
+    const user_name = String(req.query.user_name ?? '').trim();
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !user_name) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and user_name are required' });
+    }
+    const { f6 } = await fetchGodownMasterUserF6String(user_name, comp_uid);
+    const perms = godownMasterPermissionsFromF6(f6);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+
+    const q = String(req.query.q ?? '').trim().toUpperCase();
+    const binds = { comp_code };
+    let sql = `
+      SELECT COMP_CODE, COMP_YEAR, PLANT_CODE, PLANT_NAME, PLANT_CAT
+        FROM PLANT
+       WHERE COMP_CODE = :comp_code`;
+    if (q) {
+      sql += ` AND (UPPER(TRIM(PLANT_CODE)) LIKE :q OR UPPER(TRIM(PLANT_NAME)) LIKE :q OR UPPER(TRIM(NVL(PLANT_CAT, ' '))) LIKE :q)`;
+      binds.q = `%${q}%`;
+    }
+    sql += ` ORDER BY PLANT_CODE`;
+    const rows = await runQuery(sql, binds, comp_uid);
+    res.json((rows || []).map(mapGodownRow));
+  } catch (err) {
+    console.error('❌ godown-master-list error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/godown-master', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const comp_code = String(body.comp_code ?? '').trim();
+    const comp_uid = body.comp_uid;
+    const user_name = String(body.user_name ?? '').trim();
+    const comp_year = Math.floor(Number(body.comp_year ?? body.COMP_YEAR ?? 0)) || 0;
+    const plant_code = trimGodownField(body.plant_code ?? body.PLANT_CODE, 6);
+    const plant_name = String(body.plant_name ?? body.PLANT_NAME ?? '')
+      .trim()
+      .toUpperCase()
+      .slice(0, 40);
+    const plant_cat = trimGodownField(body.plant_cat ?? body.PLANT_CAT, 1);
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !user_name) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and user_name are required' });
+    }
+    const { f6 } = await fetchGodownMasterUserF6String(user_name, comp_uid);
+    const perms = godownMasterPermissionsFromF6(f6);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+    if (!perms.canAdd) return res.status(403).json({ error: 'You Can Not Add' });
+    if (!plant_code) return res.status(400).json({ error: 'Plant Code Can Not Be Empty' });
+    if (!plant_name) return res.status(400).json({ error: 'Plant Name Can Not Be Empty' });
+
+    const exists = await runQuery(
+      `SELECT PLANT_CODE FROM PLANT WHERE COMP_CODE = :comp_code AND TRIM(PLANT_CODE) = :plant_code AND ROWNUM = 1`,
+      { comp_code, plant_code },
+      comp_uid
+    );
+    if (exists && exists.length) return res.status(409).json({ error: '!!! Plant Code Already Exist !!!' });
+
+    await runQuery(
+      `INSERT INTO PLANT (COMP_CODE, COMP_YEAR, PLANT_CODE, PLANT_NAME, PLANT_CAT)
+       VALUES (:comp_code, :comp_year, :plant_code, :plant_name, :plant_cat)`,
+      { comp_code, comp_year, plant_code, plant_name, plant_cat: plant_cat || null },
+      comp_uid,
+      { autoCommit: true }
+    );
+    res.json({ ok: true, plant_code, PLANT_CODE: plant_code });
+  } catch (err) {
+    console.error('❌ godown-master POST error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/godown-master', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const comp_code = String(body.comp_code ?? '').trim();
+    const comp_uid = body.comp_uid;
+    const user_name = String(body.user_name ?? '').trim();
+    const plant_code = trimGodownField(body.plant_code ?? body.PLANT_CODE, 6);
+    const plant_name = String(body.plant_name ?? body.PLANT_NAME ?? '')
+      .trim()
+      .toUpperCase()
+      .slice(0, 40);
+    const plant_cat = trimGodownField(body.plant_cat ?? body.PLANT_CAT, 1);
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !user_name) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and user_name are required' });
+    }
+    const { f6 } = await fetchGodownMasterUserF6String(user_name, comp_uid);
+    const perms = godownMasterPermissionsFromF6(f6);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+    if (!perms.canEdit) return res.status(403).json({ error: 'You Can Not Edit' });
+    if (!plant_code) return res.status(400).json({ error: 'Plant Code Can Not Be Empty' });
+    if (!plant_name) return res.status(400).json({ error: 'Plant Name Can Not Be Empty' });
+
+    const exists = await runQuery(
+      `SELECT PLANT_CODE FROM PLANT WHERE COMP_CODE = :comp_code AND TRIM(PLANT_CODE) = :plant_code AND ROWNUM = 1`,
+      { comp_code, plant_code },
+      comp_uid
+    );
+    if (!exists || !exists.length) return res.status(404).json({ error: `Godown ${plant_code} not found.` });
+
+    await runQuery(
+      `UPDATE PLANT
+          SET PLANT_NAME = :plant_name, PLANT_CAT = :plant_cat
+        WHERE COMP_CODE = :comp_code AND TRIM(PLANT_CODE) = :plant_code`,
+      { comp_code, plant_code, plant_name, plant_cat: plant_cat || null },
+      comp_uid,
+      { autoCommit: true }
+    );
+    res.json({ ok: true, plant_code, PLANT_CODE: plant_code });
+  } catch (err) {
+    console.error('❌ godown-master PUT error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/godown-master', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const comp_code = String(body.comp_code ?? req.query.comp_code ?? '').trim();
+    const comp_uid = body.comp_uid ?? req.query.comp_uid;
+    const user_name = String(body.user_name ?? req.query.user_name ?? '').trim();
+    const plant_code = trimGodownField(body.plant_code ?? body.PLANT_CODE ?? req.query.plant_code, 6);
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !user_name) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and user_name are required' });
+    }
+    if (!plant_code) return res.status(400).json({ error: 'plant_code is required' });
+    const { f6 } = await fetchGodownMasterUserF6String(user_name, comp_uid);
+    const perms = godownMasterPermissionsFromF6(f6);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+    if (!perms.canDelete) return res.status(403).json({ error: 'You Can Not Delete' });
+
+    const exists = await runQuery(
+      `SELECT PLANT_CODE FROM PLANT WHERE COMP_CODE = :comp_code AND TRIM(PLANT_CODE) = :plant_code AND ROWNUM = 1`,
+      { comp_code, plant_code },
+      comp_uid
+    );
+    if (!exists || !exists.length) return res.status(404).json({ error: `Godown ${plant_code} not found.` });
+
+    const used = await countGodownUsage(comp_code, plant_code, comp_uid);
+    if (used > 0) return res.status(409).json({ error: 'Entries Already Exist' });
+
+    await runQuery(
+      `DELETE FROM PLANT WHERE COMP_CODE = :comp_code AND TRIM(PLANT_CODE) = :plant_code`,
+      { comp_code, plant_code },
+      comp_uid,
+      { autoCommit: true }
+    );
+    res.json({ ok: true, plant_code, PLANT_CODE: plant_code });
+  } catch (err) {
+    console.error('❌ godown-master DELETE error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** Marka master (VFP marka.scx / menu Marka Master): DAL.USERS F6 — pos 1–4 = open, add, edit, delete. */
+const markaRateColumnCache = new Map();
+
+function trimMarkaField(v, max) {
+  return String(v ?? '')
+    .trim()
+    .toUpperCase()
+    .slice(0, max);
+}
+
+function parseMarkaRate(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  return Math.round(n * 100) / 100;
+}
+
+async function markaHasRateColumns(comp_uid) {
+  const key = String(comp_uid || '').trim().toUpperCase() || '_';
+  if (markaRateColumnCache.has(key)) return markaRateColumnCache.get(key);
+  try {
+    await runQuery(`SELECT MIN_RATE, MAX_RATE FROM MARKA WHERE ROWNUM = 1`, {}, comp_uid, {
+      suppressDbErrorLog: true,
+    });
+    markaRateColumnCache.set(key, true);
+    return true;
+  } catch (err) {
+    const msg = String(err?.message || '');
+    if (/ORA-00904|invalid identifier/i.test(msg)) {
+      markaRateColumnCache.set(key, false);
+      return false;
+    }
+    throw err;
+  }
+}
+
+function mapMarkaRow(r, hasRates) {
+  return {
+    COMP_CODE: r.COMP_CODE ?? r.comp_code,
+    COMP_YEAR: r.COMP_YEAR ?? r.comp_year,
+    MARKA: String(r.MARKA ?? r.marka ?? '').trim(),
+    MIN_RATE: hasRates ? Number(r.MIN_RATE ?? r.min_rate ?? 0) || 0 : 0,
+    MAX_RATE: hasRates ? Number(r.MAX_RATE ?? r.max_rate ?? 0) || 0 : 0,
+  };
+}
+
+async function countMarkaUsage(comp_code, marka, comp_uid) {
+  const checks = [
+    ['SALE', 'MARKA'],
+    ['PURCHASE', 'MARKA'],
+    ['STOCK', 'MARKA'],
+    ['ISSUE', 'MARKA'],
+    ['PSALE', 'MARKA'],
+    ['SORDER', 'MARKA'],
+    ['PORDER', 'MARKA'],
+    ['PROD', 'MARKA'],
+    ['JOBWORK', 'MARKA'],
+    ['COLDST', 'MARKA'],
+    ['HI_SALE', 'MARKA'],
+    ['HI_PUR', 'MARKA'],
+    ['HI_ISSUE', 'MARKA'],
+    ['HI_PSALE', 'MARKA'],
+    ['HI_PROD', 'MARKA'],
+    ['HI_JOBWORK', 'MARKA'],
+  ];
+  let total = 0;
+  for (const [table, col] of checks) {
+    try {
+      const rows = await runQuery(
+        `SELECT COUNT(*) AS CNT FROM ${table} WHERE COMP_CODE = :comp_code AND UPPER(TRIM(${col})) = :marka`,
+        { comp_code, marka },
+        comp_uid,
+        { suppressDbErrorLog: true }
+      );
+      total += Number(rows?.[0]?.CNT ?? rows?.[0]?.cnt ?? 0) || 0;
+      if (total > 0) return total;
+    } catch (err) {
+      const msg = String(err?.message || '');
+      if (!/ORA-00904|ORA-00942|invalid identifier|table or view does not exist/i.test(msg)) throw err;
+    }
+  }
+  return total;
+}
+
+app.get('/api/marka-master-user-permissions', async (req, res) => {
+  try {
+    const { comp_uid, user_name } = req.query;
+    if (comp_uid == null || String(comp_uid).trim() === '' || !String(user_name || '').trim()) {
+      return res.status(400).json({ error: 'comp_uid and user_name are required' });
+    }
+    const { f6, source } = await fetchGodownMasterUserF6String(String(user_name), comp_uid);
+    const hasRates = await markaHasRateColumns(comp_uid);
+    res.json({ f6, source, hasRates, ...godownMasterPermissionsFromF6(f6) });
+  } catch (err) {
+    console.error('❌ marka-master-user-permissions error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/marka-master-list', async (req, res) => {
+  try {
+    const comp_code = String(req.query.comp_code ?? '').trim();
+    const comp_uid = req.query.comp_uid;
+    const user_name = String(req.query.user_name ?? '').trim();
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !user_name) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and user_name are required' });
+    }
+    const { f6 } = await fetchGodownMasterUserF6String(user_name, comp_uid);
+    const perms = godownMasterPermissionsFromF6(f6);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+
+    const hasRates = await markaHasRateColumns(comp_uid);
+    const q = String(req.query.q ?? '').trim().toUpperCase();
+    const binds = { comp_code };
+    let sql = hasRates
+      ? `SELECT COMP_CODE, COMP_YEAR, MARKA, NVL(MIN_RATE, 0) AS MIN_RATE, NVL(MAX_RATE, 0) AS MAX_RATE
+           FROM MARKA
+          WHERE COMP_CODE = :comp_code`
+      : `SELECT COMP_CODE, COMP_YEAR, MARKA
+           FROM MARKA
+          WHERE COMP_CODE = :comp_code`;
+    if (q) {
+      sql += ` AND UPPER(TRIM(MARKA)) LIKE :q`;
+      binds.q = `%${q}%`;
+    }
+    sql += ` ORDER BY MARKA`;
+    const rows = await runQuery(sql, binds, comp_uid);
+    res.json((rows || []).map((r) => mapMarkaRow(r, hasRates)));
+  } catch (err) {
+    console.error('❌ marka-master-list error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/marka-master', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const comp_code = String(body.comp_code ?? '').trim();
+    const comp_uid = body.comp_uid;
+    const user_name = String(body.user_name ?? '').trim();
+    const comp_year = Math.floor(Number(body.comp_year ?? body.COMP_YEAR ?? 0)) || 0;
+    const marka = trimMarkaField(body.marka ?? body.MARKA, 40);
+    const min_rate = parseMarkaRate(body.min_rate ?? body.MIN_RATE);
+    const max_rate = parseMarkaRate(body.max_rate ?? body.MAX_RATE);
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !user_name) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and user_name are required' });
+    }
+    const { f6 } = await fetchGodownMasterUserF6String(user_name, comp_uid);
+    const perms = godownMasterPermissionsFromF6(f6);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+    if (!perms.canAdd) return res.status(403).json({ error: 'You Can Not Add' });
+    if (!marka) return res.status(400).json({ error: 'Marka Can Not Be Empty' });
+
+    const exists = await runQuery(
+      `SELECT MARKA FROM MARKA WHERE COMP_CODE = :comp_code AND UPPER(TRIM(MARKA)) = :marka AND ROWNUM = 1`,
+      { comp_code, marka },
+      comp_uid
+    );
+    if (exists && exists.length) return res.status(409).json({ error: '!!! Marka Already Exist !!!' });
+
+    const hasRates = await markaHasRateColumns(comp_uid);
+    if (hasRates) {
+      await runQuery(
+        `INSERT INTO MARKA (COMP_CODE, COMP_YEAR, MARKA, MIN_RATE, MAX_RATE)
+         VALUES (:comp_code, :comp_year, :marka, :min_rate, :max_rate)`,
+        { comp_code, comp_year, marka, min_rate, max_rate },
+        comp_uid,
+        { autoCommit: true }
+      );
+    } else {
+      await runQuery(
+        `INSERT INTO MARKA (COMP_CODE, COMP_YEAR, MARKA)
+         VALUES (:comp_code, :comp_year, :marka)`,
+        { comp_code, comp_year, marka },
+        comp_uid,
+        { autoCommit: true }
+      );
+    }
+    res.json({ ok: true, marka, MARKA: marka });
+  } catch (err) {
+    console.error('❌ marka-master POST error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/marka-master', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const comp_code = String(body.comp_code ?? '').trim();
+    const comp_uid = body.comp_uid;
+    const user_name = String(body.user_name ?? '').trim();
+    const marka = trimMarkaField(body.marka ?? body.MARKA, 40);
+    const min_rate = parseMarkaRate(body.min_rate ?? body.MIN_RATE);
+    const max_rate = parseMarkaRate(body.max_rate ?? body.MAX_RATE);
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !user_name) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and user_name are required' });
+    }
+    const { f6 } = await fetchGodownMasterUserF6String(user_name, comp_uid);
+    const perms = godownMasterPermissionsFromF6(f6);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+    if (!perms.canEdit) return res.status(403).json({ error: 'You Can Not Edit' });
+    if (!marka) return res.status(400).json({ error: 'Marka Can Not Be Empty' });
+
+    const exists = await runQuery(
+      `SELECT MARKA FROM MARKA WHERE COMP_CODE = :comp_code AND UPPER(TRIM(MARKA)) = :marka AND ROWNUM = 1`,
+      { comp_code, marka },
+      comp_uid
+    );
+    if (!exists || !exists.length) return res.status(404).json({ error: `Marka ${marka} not found.` });
+
+    const hasRates = await markaHasRateColumns(comp_uid);
+    if (hasRates) {
+      await runQuery(
+        `UPDATE MARKA
+            SET MIN_RATE = :min_rate, MAX_RATE = :max_rate
+          WHERE COMP_CODE = :comp_code AND UPPER(TRIM(MARKA)) = :marka`,
+        { comp_code, marka, min_rate, max_rate },
+        comp_uid,
+        { autoCommit: true }
+      );
+    }
+    res.json({ ok: true, marka, MARKA: marka });
+  } catch (err) {
+    console.error('❌ marka-master PUT error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/marka-master', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const comp_code = String(body.comp_code ?? req.query.comp_code ?? '').trim();
+    const comp_uid = body.comp_uid ?? req.query.comp_uid;
+    const user_name = String(body.user_name ?? req.query.user_name ?? '').trim();
+    const marka = trimMarkaField(body.marka ?? body.MARKA ?? req.query.marka, 40);
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !user_name) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and user_name are required' });
+    }
+    if (!marka) return res.status(400).json({ error: 'marka is required' });
+    const { f6 } = await fetchGodownMasterUserF6String(user_name, comp_uid);
+    const perms = godownMasterPermissionsFromF6(f6);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+    if (!perms.canDelete) return res.status(403).json({ error: 'You Can Not Delete' });
+
+    const exists = await runQuery(
+      `SELECT MARKA FROM MARKA WHERE COMP_CODE = :comp_code AND UPPER(TRIM(MARKA)) = :marka AND ROWNUM = 1`,
+      { comp_code, marka },
+      comp_uid
+    );
+    if (!exists || !exists.length) return res.status(404).json({ error: `Marka ${marka} not found.` });
+
+    const used = await countMarkaUsage(comp_code, marka, comp_uid);
+    if (used > 0) return res.status(409).json({ error: '!!! Entries Already Exist...Can Not Delete !!!' });
+
+    await runQuery(
+      `DELETE FROM MARKA WHERE COMP_CODE = :comp_code AND UPPER(TRIM(MARKA)) = :marka`,
+      { comp_code, marka },
+      comp_uid,
+      { autoCommit: true }
+    );
+    res.json({ ok: true, marka, MARKA: marka });
+  } catch (err) {
+    console.error('❌ marka-master DELETE error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** Sale Bill B.Type master (VFP SALE_BTYPE): DAL.USERS F6 — pos 1–4 = open, add, edit, delete. */
+function trimBTypeText(v, max) {
+  return String(v ?? '')
+    .trim()
+    .slice(0, max);
+}
+
+function trimBTypeCode(v) {
+  return String(v ?? '')
+    .trim()
+    .toUpperCase()
+    .slice(0, 1);
+}
+
+function parseEinvCompCode(v, fallback) {
+  const n = Math.floor(Number(v));
+  if (Number.isFinite(n) && n > 0) return n;
+  const fb = Math.floor(Number(fallback));
+  return Number.isFinite(fb) && fb > 0 ? fb : 0;
+}
+
+function mapSaleBTypeRow(r) {
+  return {
+    COMP_CODE: r.COMP_CODE ?? r.comp_code,
+    COMP_YEAR: r.COMP_YEAR ?? r.comp_year,
+    GOD_B_TYPE: String(r.GOD_B_TYPE ?? r.god_b_type ?? '').trim(),
+    GOD_ADD1: String(r.GOD_ADD1 ?? r.god_add1 ?? '').trim(),
+    GOD_ADD2: String(r.GOD_ADD2 ?? r.god_add2 ?? '').trim(),
+    GOD_GST_NO: String(r.GOD_GST_NO ?? r.god_gst_no ?? '').trim(),
+    GOD_STATE: String(r.GOD_STATE ?? r.god_state ?? '').trim(),
+    GOD_TEL_NO_1: String(r.GOD_TEL_NO_1 ?? r.god_tel_no_1 ?? '').trim(),
+    GOD_TEL_NO_2: String(r.GOD_TEL_NO_2 ?? r.god_tel_no_2 ?? '').trim(),
+    GOD_FSSAI_NO: String(r.GOD_FSSAI_NO ?? r.god_fssai_no ?? '').trim(),
+    SALE_BILL_INIT: String(r.SALE_BILL_INIT ?? r.sale_bill_init ?? '').trim(),
+    EINV_COMP_CODE: Number(r.EINV_COMP_CODE ?? r.einv_comp_code ?? 0) || 0,
+  };
+}
+
+function saleBTypePayload(body, comp_code) {
+  return {
+    god_b_type: trimBTypeCode(body.god_b_type ?? body.GOD_B_TYPE),
+    god_add1: trimBTypeText(body.god_add1 ?? body.GOD_ADD1, 50),
+    god_add2: trimBTypeText(body.god_add2 ?? body.GOD_ADD2, 50),
+    god_gst_no: trimBTypeText(body.god_gst_no ?? body.GOD_GST_NO, 15).toUpperCase(),
+    god_state: trimBTypeText(body.god_state ?? body.GOD_STATE, 50),
+    god_tel_no_1: trimBTypeText(body.god_tel_no_1 ?? body.GOD_TEL_NO_1, 50),
+    god_tel_no_2: trimBTypeText(body.god_tel_no_2 ?? body.GOD_TEL_NO_2, 50),
+    god_fssai_no: trimBTypeText(body.god_fssai_no ?? body.GOD_FSSAI_NO, 50),
+    sale_bill_init: trimBTypeText(body.sale_bill_init ?? body.SALE_BILL_INIT, 10),
+    einv_comp_code: parseEinvCompCode(body.einv_comp_code ?? body.EINV_COMP_CODE, comp_code),
+  };
+}
+
+async function countSaleBTypeUsage(comp_code, god_b_type, comp_uid) {
+  const checks = [
+    ['SALE', 'B_TYPE'],
+    ['SALE', 'RB_TYPE'],
+    ['HI_SALE', 'B_TYPE'],
+    ['HI_SALE', 'RB_TYPE'],
+    ['PSALE', 'B_TYPE'],
+    ['PSALE', 'RB_TYPE'],
+    ['HI_PSALE', 'B_TYPE'],
+    ['HI_PSALE', 'RB_TYPE'],
+    ['STOCK', 'B_TYPE'],
+    ['OPDET', 'B_TYPE'],
+    ['AUDIT_STOCK', 'B_TYPE'],
+  ];
+  let total = 0;
+  for (const [table, col] of checks) {
+    try {
+      const rows = await runQuery(
+        `SELECT COUNT(*) AS CNT FROM ${table} WHERE COMP_CODE = :comp_code AND UPPER(TRIM(${col})) = :god_b_type`,
+        { comp_code, god_b_type },
+        comp_uid,
+        { suppressDbErrorLog: true }
+      );
+      total += Number(rows?.[0]?.CNT ?? rows?.[0]?.cnt ?? 0) || 0;
+      if (total > 0) return total;
+    } catch (err) {
+      const msg = String(err?.message || '');
+      if (!/ORA-00904|ORA-00942|invalid identifier|table or view does not exist/i.test(msg)) throw err;
+    }
+  }
+  return total;
+}
+
+app.get('/api/sale-btype-master-user-permissions', async (req, res) => {
+  try {
+    const { comp_uid, user_name } = req.query;
+    if (comp_uid == null || String(comp_uid).trim() === '' || !String(user_name || '').trim()) {
+      return res.status(400).json({ error: 'comp_uid and user_name are required' });
+    }
+    const { f6, source } = await fetchGodownMasterUserF6String(String(user_name), comp_uid);
+    res.json({ f6, source, ...godownMasterPermissionsFromF6(f6) });
+  } catch (err) {
+    console.error('❌ sale-btype-master-user-permissions error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/sale-btype-master-list', async (req, res) => {
+  try {
+    const comp_code = String(req.query.comp_code ?? '').trim();
+    const comp_uid = req.query.comp_uid;
+    const user_name = String(req.query.user_name ?? '').trim();
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !user_name) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and user_name are required' });
+    }
+    const { f6 } = await fetchGodownMasterUserF6String(user_name, comp_uid);
+    const perms = godownMasterPermissionsFromF6(f6);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+
+    const q = String(req.query.q ?? '').trim().toUpperCase();
+    const binds = { comp_code };
+    let sql = `
+      SELECT COMP_CODE, COMP_YEAR, GOD_B_TYPE, GOD_ADD1, GOD_ADD2, GOD_GST_NO, GOD_STATE,
+             GOD_TEL_NO_1, GOD_TEL_NO_2, GOD_FSSAI_NO, SALE_BILL_INIT, EINV_COMP_CODE
+        FROM SALE_B_TYPE
+       WHERE COMP_CODE = :comp_code`;
+    if (q) {
+      sql += ` AND (
+        UPPER(TRIM(NVL(GOD_B_TYPE, ' '))) LIKE :q
+        OR UPPER(TRIM(NVL(GOD_ADD1, ' '))) LIKE :q
+        OR UPPER(TRIM(NVL(GOD_GST_NO, ' '))) LIKE :q
+        OR UPPER(TRIM(NVL(SALE_BILL_INIT, ' '))) LIKE :q
+      )`;
+      binds.q = `%${q}%`;
+    }
+    sql += ` ORDER BY GOD_B_TYPE`;
+    const rows = await runQuery(sql, binds, comp_uid);
+    res.json((rows || []).map(mapSaleBTypeRow));
+  } catch (err) {
+    console.error('❌ sale-btype-master-list error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/sale-btype-master', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const comp_code = String(body.comp_code ?? '').trim();
+    const comp_uid = body.comp_uid;
+    const user_name = String(body.user_name ?? '').trim();
+    const comp_year = Math.floor(Number(body.comp_year ?? body.COMP_YEAR ?? 0)) || 0;
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !user_name) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and user_name are required' });
+    }
+    const { f6 } = await fetchGodownMasterUserF6String(user_name, comp_uid);
+    const perms = godownMasterPermissionsFromF6(f6);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+    if (!perms.canAdd) return res.status(403).json({ error: 'You Can Not Add' });
+    const fields = saleBTypePayload(body, comp_code);
+    if (!fields.god_b_type) return res.status(400).json({ error: 'B.Type Can Not Be Empty' });
+
+    const exists = await runQuery(
+      `SELECT GOD_B_TYPE FROM SALE_B_TYPE
+        WHERE COMP_CODE = :comp_code AND UPPER(TRIM(GOD_B_TYPE)) = :god_b_type AND ROWNUM = 1`,
+      { comp_code, god_b_type: fields.god_b_type },
+      comp_uid
+    );
+    if (exists && exists.length) return res.status(409).json({ error: '!!! B.TYPE Code Already Exist !!!' });
+
+    await runQuery(
+      `INSERT INTO SALE_B_TYPE (
+          COMP_CODE, COMP_YEAR, GOD_ADD1, GOD_ADD2, GOD_GST_NO, GOD_STATE,
+          GOD_TEL_NO_1, GOD_TEL_NO_2, GOD_B_TYPE, GOD_FSSAI_NO, SALE_BILL_INIT, EINV_COMP_CODE
+        ) VALUES (
+          :comp_code, :comp_year, :god_add1, :god_add2, :god_gst_no, :god_state,
+          :god_tel_no_1, :god_tel_no_2, :god_b_type, :god_fssai_no, :sale_bill_init, :einv_comp_code
+        )`,
+      { comp_code, comp_year, ...fields },
+      comp_uid,
+      { autoCommit: true }
+    );
+    res.json({ ok: true, god_b_type: fields.god_b_type, GOD_B_TYPE: fields.god_b_type });
+  } catch (err) {
+    console.error('❌ sale-btype-master POST error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/sale-btype-master', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const comp_code = String(body.comp_code ?? '').trim();
+    const comp_uid = body.comp_uid;
+    const user_name = String(body.user_name ?? '').trim();
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !user_name) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and user_name are required' });
+    }
+    const { f6 } = await fetchGodownMasterUserF6String(user_name, comp_uid);
+    const perms = godownMasterPermissionsFromF6(f6);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+    if (!perms.canEdit) return res.status(403).json({ error: 'You Can Not Edit' });
+    const fields = saleBTypePayload(body, comp_code);
+    if (!fields.god_b_type) return res.status(400).json({ error: 'B.Type Can Not Be Empty' });
+
+    const exists = await runQuery(
+      `SELECT GOD_B_TYPE FROM SALE_B_TYPE
+        WHERE COMP_CODE = :comp_code AND UPPER(TRIM(GOD_B_TYPE)) = :god_b_type AND ROWNUM = 1`,
+      { comp_code, god_b_type: fields.god_b_type },
+      comp_uid
+    );
+    if (!exists || !exists.length) return res.status(404).json({ error: `B.Type ${fields.god_b_type} not found.` });
+
+    await runQuery(
+      `UPDATE SALE_B_TYPE
+          SET GOD_ADD1 = :god_add1, GOD_ADD2 = :god_add2, GOD_GST_NO = :god_gst_no, GOD_STATE = :god_state,
+              GOD_TEL_NO_1 = :god_tel_no_1, GOD_TEL_NO_2 = :god_tel_no_2, GOD_FSSAI_NO = :god_fssai_no,
+              SALE_BILL_INIT = :sale_bill_init, EINV_COMP_CODE = :einv_comp_code
+        WHERE COMP_CODE = :comp_code AND UPPER(TRIM(GOD_B_TYPE)) = :god_b_type`,
+      { comp_code, ...fields },
+      comp_uid,
+      { autoCommit: true }
+    );
+    res.json({ ok: true, god_b_type: fields.god_b_type, GOD_B_TYPE: fields.god_b_type });
+  } catch (err) {
+    console.error('❌ sale-btype-master PUT error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/sale-btype-master', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const comp_code = String(body.comp_code ?? req.query.comp_code ?? '').trim();
+    const comp_uid = body.comp_uid ?? req.query.comp_uid;
+    const user_name = String(body.user_name ?? req.query.user_name ?? '').trim();
+    const god_b_type = trimBTypeCode(body.god_b_type ?? body.GOD_B_TYPE ?? req.query.god_b_type);
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !user_name) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and user_name are required' });
+    }
+    if (!god_b_type) return res.status(400).json({ error: 'god_b_type is required' });
+    const { f6 } = await fetchGodownMasterUserF6String(user_name, comp_uid);
+    const perms = godownMasterPermissionsFromF6(f6);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+    if (!perms.canDelete) return res.status(403).json({ error: 'You Can Not Delete' });
+
+    const exists = await runQuery(
+      `SELECT GOD_B_TYPE FROM SALE_B_TYPE
+        WHERE COMP_CODE = :comp_code AND UPPER(TRIM(GOD_B_TYPE)) = :god_b_type AND ROWNUM = 1`,
+      { comp_code, god_b_type },
+      comp_uid
+    );
+    if (!exists || !exists.length) return res.status(404).json({ error: `B.Type ${god_b_type} not found.` });
+
+    const used = await countSaleBTypeUsage(comp_code, god_b_type, comp_uid);
+    if (used > 0) return res.status(409).json({ error: 'Entries Already Exist' });
+
+    await runQuery(
+      `DELETE FROM SALE_B_TYPE WHERE COMP_CODE = :comp_code AND UPPER(TRIM(GOD_B_TYPE)) = :god_b_type`,
+      { comp_code, god_b_type },
+      comp_uid,
+      { autoCommit: true }
+    );
+    res.json({ ok: true, god_b_type, GOD_B_TYPE: god_b_type });
+  } catch (err) {
+    console.error('❌ sale-btype-master DELETE error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** Sale Bill Condition master (VFP salecond.prg / SALE_COND): one row per company. */
+const SALE_COND_LIMITS = { COND1: 100, COND2: 150, COND3: 150, COND4: 150, COND5: 150, COND6: 100, COND7: 150 };
+
+function rtrimCond(v, max) {
+  return String(v ?? '')
+    .replace(/\s+$/g, '')
+    .slice(0, max);
+}
+
+function mapSaleCondRow(r, comp_code, comp_year) {
+  const dark = String(r?.COND_DARK ?? r?.cond_dark ?? 'Y')
+    .trim()
+    .toUpperCase()
+    .slice(0, 1);
+  return {
+    COMP_CODE: r?.COMP_CODE ?? r?.comp_code ?? comp_code,
+    COMP_YEAR: r?.COMP_YEAR ?? r?.comp_year ?? comp_year,
+    COND1: String(r?.COND1 ?? r?.cond1 ?? ''),
+    COND2: String(r?.COND2 ?? r?.cond2 ?? ''),
+    COND3: String(r?.COND3 ?? r?.cond3 ?? ''),
+    COND4: String(r?.COND4 ?? r?.cond4 ?? ''),
+    COND5: String(r?.COND5 ?? r?.cond5 ?? ''),
+    COND6: String(r?.COND6 ?? r?.cond6 ?? ''),
+    COND7: String(r?.COND7 ?? r?.cond7 ?? ''),
+    COND_DARK: dark === 'N' ? 'N' : 'Y',
+  };
+}
+
+app.get('/api/sale-cond-master-user-permissions', async (req, res) => {
+  try {
+    const { comp_uid, user_name } = req.query;
+    if (comp_uid == null || String(comp_uid).trim() === '' || !String(user_name || '').trim()) {
+      return res.status(400).json({ error: 'comp_uid and user_name are required' });
+    }
+    const { f6, source } = await fetchGodownMasterUserF6String(String(user_name), comp_uid);
+    res.json({ f6, source, ...godownMasterPermissionsFromF6(f6) });
+  } catch (err) {
+    console.error('❌ sale-cond-master-user-permissions error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/sale-cond-master', async (req, res) => {
+  try {
+    const comp_code = String(req.query.comp_code ?? '').trim();
+    const comp_uid = req.query.comp_uid;
+    const user_name = String(req.query.user_name ?? '').trim();
+    const comp_year = Math.floor(Number(req.query.comp_year ?? 0)) || 0;
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !user_name) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and user_name are required' });
+    }
+    const { f6 } = await fetchGodownMasterUserF6String(user_name, comp_uid);
+    const perms = godownMasterPermissionsFromF6(f6);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+
+    const rows = await runQuery(
+      `SELECT COMP_CODE, COMP_YEAR, COND1, COND2, COND3, COND4, COND5, COND6, COND7, COND_DARK
+         FROM SALE_COND
+        WHERE COMP_CODE = :comp_code AND ROWNUM = 1`,
+      { comp_code },
+      comp_uid
+    );
+    res.json(mapSaleCondRow(rows?.[0] || null, comp_code, comp_year));
+  } catch (err) {
+    console.error('❌ sale-cond-master GET error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/sale-cond-master', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const comp_code = String(body.comp_code ?? '').trim();
+    const comp_uid = body.comp_uid;
+    const user_name = String(body.user_name ?? '').trim();
+    const comp_year = Math.floor(Number(body.comp_year ?? body.COMP_YEAR ?? 0)) || 0;
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !user_name) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and user_name are required' });
+    }
+    const { f6 } = await fetchGodownMasterUserF6String(user_name, comp_uid);
+    const perms = godownMasterPermissionsFromF6(f6);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+    if (!perms.canEdit && !perms.canAdd) return res.status(403).json({ error: 'You Can Not Edit' });
+
+    const fields = {
+      cond1: rtrimCond(body.cond1 ?? body.COND1, SALE_COND_LIMITS.COND1),
+      cond2: rtrimCond(body.cond2 ?? body.COND2, SALE_COND_LIMITS.COND2),
+      cond3: rtrimCond(body.cond3 ?? body.COND3, SALE_COND_LIMITS.COND3),
+      cond4: rtrimCond(body.cond4 ?? body.COND4, SALE_COND_LIMITS.COND4),
+      cond5: rtrimCond(body.cond5 ?? body.COND5, SALE_COND_LIMITS.COND5),
+      cond6: rtrimCond(body.cond6 ?? body.COND6, SALE_COND_LIMITS.COND6),
+      cond7: rtrimCond(body.cond7 ?? body.COND7, SALE_COND_LIMITS.COND7),
+      cond_dark:
+        String(body.cond_dark ?? body.COND_DARK ?? 'Y')
+          .trim()
+          .toUpperCase()
+          .slice(0, 1) === 'N'
+          ? 'N'
+          : 'Y',
+    };
+
+    const exists = await runQuery(
+      `SELECT COMP_CODE FROM SALE_COND WHERE COMP_CODE = :comp_code AND ROWNUM = 1`,
+      { comp_code },
+      comp_uid
+    );
+    if (exists && exists.length) {
+      if (!perms.canEdit) return res.status(403).json({ error: 'You Can Not Edit' });
+      await runQuery(
+        `UPDATE SALE_COND
+            SET COMP_YEAR = :comp_year, COND1 = :cond1, COND2 = :cond2, COND3 = :cond3, COND4 = :cond4,
+                COND5 = :cond5, COND6 = :cond6, COND7 = :cond7, COND_DARK = :cond_dark
+          WHERE COMP_CODE = :comp_code`,
+        { comp_code, comp_year, ...fields },
+        comp_uid,
+        { autoCommit: true }
+      );
+    } else {
+      if (!perms.canAdd) return res.status(403).json({ error: 'You Can Not Add' });
+      await runQuery(
+        `INSERT INTO SALE_COND (COMP_CODE, COMP_YEAR, COND1, COND2, COND3, COND4, COND5, COND6, COND7, COND_DARK)
+         VALUES (:comp_code, :comp_year, :cond1, :cond2, :cond3, :cond4, :cond5, :cond6, :cond7, :cond_dark)`,
+        { comp_code, comp_year, ...fields },
+        comp_uid,
+        { autoCommit: true }
+      );
+    }
+    res.json({
+      ok: true,
+      ...mapSaleCondRow(
+        {
+          COMP_CODE: comp_code,
+          COMP_YEAR: comp_year,
+          COND1: fields.cond1,
+          COND2: fields.cond2,
+          COND3: fields.cond3,
+          COND4: fields.cond4,
+          COND5: fields.cond5,
+          COND6: fields.cond6,
+          COND7: fields.cond7,
+          COND_DARK: fields.cond_dark,
+        },
+        comp_code,
+        comp_year
+      ),
+    });
+  } catch (err) {
+    console.error('❌ sale-cond-master PUT error:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
@@ -11729,9 +13097,11 @@ app.post('/api/sale-bill-save', async (req, res) => {
         item_code,
         s_code,
         marka,
+        item_rem: String(L.item_rem ?? L.ITEM_REM ?? '').trim().slice(0, 200) || null,
         plant_code,
         qnty,
         status,
+        item_unit: String(L.item_unit ?? L.ITEM_UNIT ?? '').trim().slice(0, 20) || null,
         cal,
         weight,
         rate,
@@ -11769,8 +13139,8 @@ app.post('/api/sale-bill-save', async (req, res) => {
     const insertSql = `
       INSERT INTO SALE (
         COMP_CODE, COMP_YEAR, TYPE, VR_TYPE, B_TYPE, BILL_DATE, V_DATE, BILL_NO, SALE_INV_NO,
-        CODE, DELV_CODE, B_CODE, DAYS, TRN_NO, CH_NO, CH_TYPE, SO_NO, ITEM_CODE, S_CODE, MARKA, PLANT_CODE,
-        QNTY, STATUS, CAL, WEIGHT, RATE, AMOUNT, DIS_PER, DIS_AMT, TAXABLE,
+        CODE, DELV_CODE, B_CODE, DAYS, TRN_NO, CH_NO, CH_TYPE, SO_NO, ITEM_CODE, S_CODE, MARKA, ITEM_REM, PLANT_CODE,
+        QNTY, STATUS, ITEM_UNIT, CAL, WEIGHT, RATE, AMOUNT, DIS_PER, DIS_AMT, TAXABLE,
         CGST_PER, SGST_PER, IGST_PER, CGST_AMT, SGST_AMT, IGST_AMT,
         BK_RATE, BK_BW, BK_AMT,
         LABOUR, FREIGHT, INS, OTH_EXP, ADD_CODE, LABCD, FGTCD, INS_CODE,
@@ -11778,8 +13148,8 @@ app.post('/api/sale-bill-save', async (req, res) => {
         TRUCK_NO, TPT, GR_NO
       ) VALUES (
         :comp_code, :comp_year, :type, :vr_type, :b_type, TO_DATE(:bill_date, 'DD-MM-YYYY'), TO_DATE(:bill_date, 'DD-MM-YYYY'), :bill_no, :sale_inv_no,
-        :code, :delv_code, :b_code, :days, :trn_no, :ch_no, :ch_type, :so_no, :item_code, :s_code, :marka, :plant_code,
-        :qnty, :status, :cal, :weight, :rate, :amount, :dis_per, :dis_amt, :taxable,
+        :code, :delv_code, :b_code, :days, :trn_no, :ch_no, :ch_type, :so_no, :item_code, :s_code, :marka, :item_rem, :plant_code,
+        :qnty, :status, :item_unit, :cal, :weight, :rate, :amount, :dis_per, :dis_amt, :taxable,
         :cgst_per, :sgst_per, :igst_per, :cgst_amt, :sgst_amt, :igst_amt,
         :bk_rate, :bk_bw, :bk_amt,
         :labour, :freight, :ins, :oth_exp, :add_code, :labcd, :fgtcd, :ins_code,
@@ -11790,8 +13160,8 @@ app.post('/api/sale-bill-save', async (req, res) => {
     const insertSqlNoCh = `
       INSERT INTO SALE (
         COMP_CODE, COMP_YEAR, TYPE, VR_TYPE, B_TYPE, BILL_DATE, V_DATE, BILL_NO, SALE_INV_NO,
-        CODE, DELV_CODE, B_CODE, DAYS, TRN_NO, ITEM_CODE, S_CODE, MARKA, PLANT_CODE,
-        QNTY, STATUS, CAL, WEIGHT, RATE, AMOUNT, DIS_PER, DIS_AMT, TAXABLE,
+        CODE, DELV_CODE, B_CODE, DAYS, TRN_NO, ITEM_CODE, S_CODE, MARKA, ITEM_REM, PLANT_CODE,
+        QNTY, STATUS, ITEM_UNIT, CAL, WEIGHT, RATE, AMOUNT, DIS_PER, DIS_AMT, TAXABLE,
         CGST_PER, SGST_PER, IGST_PER, CGST_AMT, SGST_AMT, IGST_AMT,
         BK_RATE, BK_BW, BK_AMT,
         LABOUR, FREIGHT, INS, OTH_EXP, ADD_CODE, LABCD, FGTCD, INS_CODE,
@@ -11799,8 +13169,8 @@ app.post('/api/sale-bill-save', async (req, res) => {
         TRUCK_NO, TPT, GR_NO
       ) VALUES (
         :comp_code, :comp_year, :type, :vr_type, :b_type, TO_DATE(:bill_date, 'DD-MM-YYYY'), TO_DATE(:bill_date, 'DD-MM-YYYY'), :bill_no, :sale_inv_no,
-        :code, :delv_code, :b_code, :days, :trn_no, :item_code, :s_code, :marka, :plant_code,
-        :qnty, :status, :cal, :weight, :rate, :amount, :dis_per, :dis_amt, :taxable,
+        :code, :delv_code, :b_code, :days, :trn_no, :item_code, :s_code, :marka, :item_rem, :plant_code,
+        :qnty, :status, :item_unit, :cal, :weight, :rate, :amount, :dis_per, :dis_amt, :taxable,
         :cgst_per, :sgst_per, :igst_per, :cgst_amt, :sgst_amt, :igst_amt,
         :bk_rate, :bk_bw, :bk_amt,
         :labour, :freight, :ins, :oth_exp, :add_code, :labcd, :fgtcd, :ins_code,
@@ -11811,8 +13181,8 @@ app.post('/api/sale-bill-save', async (req, res) => {
     const insertSqlSlim = `
       INSERT INTO SALE (
         COMP_CODE, COMP_YEAR, TYPE, VR_TYPE, B_TYPE, BILL_DATE, V_DATE, BILL_NO, SALE_INV_NO,
-        CODE, DELV_CODE, B_CODE, DAYS, TRN_NO, ITEM_CODE, S_CODE, MARKA, PLANT_CODE,
-        QNTY, STATUS, CAL, WEIGHT, RATE, AMOUNT, DIS_PER, DIS_AMT, TAXABLE,
+        CODE, DELV_CODE, B_CODE, DAYS, TRN_NO, ITEM_CODE, S_CODE, MARKA, ITEM_REM, PLANT_CODE,
+        QNTY, STATUS, ITEM_UNIT, CAL, WEIGHT, RATE, AMOUNT, DIS_PER, DIS_AMT, TAXABLE,
         CGST_PER, SGST_PER, IGST_PER, CGST_AMT, SGST_AMT, IGST_AMT,
         BK_RATE, BK_BW, BK_AMT,
         LABOUR, FREIGHT, INS, OTH_EXP,
@@ -11820,8 +13190,8 @@ app.post('/api/sale-bill-save', async (req, res) => {
         TRUCK_NO, TPT, GR_NO
       ) VALUES (
         :comp_code, :comp_year, :type, :vr_type, :b_type, TO_DATE(:bill_date, 'DD-MM-YYYY'), TO_DATE(:bill_date, 'DD-MM-YYYY'), :bill_no, :sale_inv_no,
-        :code, :delv_code, :b_code, :days, :trn_no, :item_code, :s_code, :marka, :plant_code,
-        :qnty, :status, :cal, :weight, :rate, :amount, :dis_per, :dis_amt, :taxable,
+        :code, :delv_code, :b_code, :days, :trn_no, :item_code, :s_code, :marka, :item_rem, :plant_code,
+        :qnty, :status, :item_unit, :cal, :weight, :rate, :amount, :dis_per, :dis_amt, :taxable,
         :cgst_per, :sgst_per, :igst_per, :cgst_amt, :sgst_amt, :igst_amt,
         :bk_rate, :bk_bw, :bk_amt,
         :labour, :freight, :ins, :oth_exp,
@@ -11841,17 +13211,45 @@ app.post('/api/sale-bill-save', async (req, res) => {
       return rest;
     });
 
+    function saleInsertSqlWithoutItemCols(sql) {
+      return sql
+        .replace(/,\s*ITEM_REM/g, '')
+        .replace(/,\s*ITEM_UNIT/g, '')
+        .replace(/,\s*:item_rem/g, '')
+        .replace(/,\s*:item_unit/g, '');
+    }
+    function saleInsertBindsWithoutItemCols(rows) {
+      return rows.map((r) => {
+        const { item_rem, item_unit, ...rest } = r;
+        return rest;
+      });
+    }
+    async function execSaleLines(sql, rows) {
+      try {
+        await conn.executeMany(sql, rows, { autoCommit: false });
+      } catch (e) {
+        const msg = String(e?.message || '');
+        if ((msg.includes('ORA-00904') || /invalid identifier/i.test(msg)) && /ITEM_REM|ITEM_UNIT/i.test(msg)) {
+          await conn.executeMany(saleInsertSqlWithoutItemCols(sql), saleInsertBindsWithoutItemCols(rows), {
+            autoCommit: false,
+          });
+          return;
+        }
+        throw e;
+      }
+    }
+
     try {
-      await conn.executeMany(insertSql, bindRows, { autoCommit: false });
+      await execSaleLines(insertSql, bindRows);
     } catch (e1) {
       const msg = String(e1?.message || '');
       if (msg.includes('ORA-00904') || msg.includes('invalid identifier')) {
         try {
-          await conn.executeMany(insertSqlNoCh, noChBindRows, { autoCommit: false });
+          await execSaleLines(insertSqlNoCh, noChBindRows);
         } catch (e2) {
           const msg2 = String(e2?.message || '');
           if (msg2.includes('ORA-00904') || msg2.includes('invalid identifier')) {
-            await conn.executeMany(insertSqlSlim, slimNoChBindRows, { autoCommit: false });
+            await execSaleLines(insertSqlSlim, slimNoChBindRows);
           } else {
             throw e2;
           }

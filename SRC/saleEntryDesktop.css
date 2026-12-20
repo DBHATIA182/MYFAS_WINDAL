@@ -509,18 +509,101 @@
 }
 
 .app--desktop .slide-21-sale-bill.sale-bill-page {
-  max-width: min(1080px, calc(100vw - 2rem));
+  max-width: none;
+  width: 100%;
   height: auto;
   min-height: 0;
   overflow: visible;
   display: flex;
   flex-direction: column;
+  padding: 0.45rem 0.65rem 0.75rem;
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
-.app--desktop .slide-21-sale-bill .sale-bill-footer {
-  order: -1;
-  margin-top: 0;
-  margin-bottom: 0.4rem;
+@media (min-width: 900px) {
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-wrap {
+    max-height: min(48vh, 28rem);
+    overflow: auto;
+  }
+
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table {
+    min-width: 0;
+    width: max-content;
+  }
+
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-wrap {
+    scrollbar-color: #94a3b8 #f1f5f9;
+  }
+
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table input,
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table select {
+    width: 4.25rem !important;
+    min-width: 0 !important;
+    max-width: 4.25rem;
+    box-sizing: border-box;
+  }
+
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table td.sale-bill-line-span select {
+    width: 10rem !important;
+    max-width: 12rem;
+  }
+
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table td[data-label='Marka'] select,
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table td[data-label='Plant'] select {
+    width: 6rem !important;
+    max-width: 7.5rem;
+  }
+
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table .sale-bill-line-item-rem,
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table td[data-label='Weight'] input,
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table .sale-bill-rate-input {
+    width: 6rem !important;
+    max-width: 6.5rem;
+  }
+
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table td[data-label='Type'] input,
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table td[data-label='Status'] input,
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table td[data-label='Cal'] input,
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table td[data-label='B/W'] input {
+    width: 2.4rem !important;
+    max-width: 2.6rem;
+  }
+
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    box-shadow: 0 1px 0 rgba(15, 23, 42, 0.28);
+  }
+
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-table tbody tr:nth-child(even) td {
+    background: #f8fafc;
+  }
+
+  .app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-totals-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.app--desktop .slide-21-sale-bill .sale-entry-screen-header .sale-bill-footer {
+  order: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+
+.app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-entry-screen-header .sale-bill-footer-inner {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+
+.app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-section--lines,
+.app--desktop .slide-21-sale-bill:not(.slide-21-sale-bill--mobile) .sale-bill-lines-wrap {
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* Sale bill entry — scroll long form inside app-main (fas-flow sets slide height:100% + overflow:hidden) */

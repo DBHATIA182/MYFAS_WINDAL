@@ -29,6 +29,12 @@ import Slide38PendingPurchaseOrder from './slides/Slide38PendingPurchaseOrder';
 import Slide39PendingDispatchChallan from './slides/Slide39PendingDispatchChallan';
 import Slide40CompleteLedger from './slides/Slide40CompleteLedger';
 import Slide41DispatchChallanHub from './slides/Slide41DispatchChallanHub';
+import Slide42UserMaster from './slides/Slide42UserMaster';
+import Slide43UserPassword from './slides/Slide43UserPassword';
+import Slide44GodownMaster from './slides/Slide44GodownMaster';
+import Slide45MarkaMaster from './slides/Slide45MarkaMaster';
+import Slide46SaleBTypeMaster from './slides/Slide46SaleBTypeMaster';
+import Slide47SaleCondMaster from './slides/Slide47SaleCondMaster';
 import Slide17TradingAc from './slides/Slide17TradingAc';
 import Slide18PlProfitLoss from './slides/Slide18PlProfitLoss';
 import Slide19BalanceSheet from './slides/Slide19BalanceSheet';
@@ -610,6 +616,12 @@ function App() {
     else if (reportType === 'purchase-bill-entry') setCurrentSlide(25);
     else if (reportType === 'account-master') setCurrentSlide(26);
     else if (reportType === 'item-master') setCurrentSlide(27);
+    else if (reportType === 'user-master') setCurrentSlide(42);
+    else if (reportType === 'user-password') setCurrentSlide(43);
+    else if (reportType === 'godown-master') setCurrentSlide(44);
+    else if (reportType === 'marka-master') setCurrentSlide(45);
+    else if (reportType === 'sale-btype-master') setCurrentSlide(46);
+    else if (reportType === 'sale-cond-master') setCurrentSlide(47);
     else if (reportType === 'voucher-entry') setCurrentSlide(28);
     else if (reportType === 'trial-balance-summary') setCurrentSlide(30);
     else if (reportType === 'trial-date-wise') setCurrentSlide(31);
@@ -791,6 +803,42 @@ function App() {
           reportType: 'item-master',
           slideNo: 27,
           title: 'Item Master',
+        },
+        {
+          phrases: ['open user master', 'user master'],
+          reportType: 'user-master',
+          slideNo: 42,
+          title: 'User Master',
+        },
+        {
+          phrases: ['open user password', 'user password', 'set password'],
+          reportType: 'user-password',
+          slideNo: 43,
+          title: 'User Password',
+        },
+        {
+          phrases: ['open godown master', 'godown master', 'plant master'],
+          reportType: 'godown-master',
+          slideNo: 44,
+          title: 'Godown Master',
+        },
+        {
+          phrases: ['open marka master', 'marka master'],
+          reportType: 'marka-master',
+          slideNo: 45,
+          title: 'Marka Master',
+        },
+        {
+          phrases: ['open sale bill b type master', 'sale bill b type', 'b type master', 'sale b type'],
+          reportType: 'sale-btype-master',
+          slideNo: 46,
+          title: 'Sale Bill B.Type Master',
+        },
+        {
+          phrases: ['open sale bill condition', 'sale bill condition', 'sale condition master'],
+          reportType: 'sale-cond-master',
+          slideNo: 47,
+          title: 'Sale Bill Condition Master',
         },
         {
           phrases: ['open voucher entry', 'voucher entry', 'cash voucher entry', 'bank voucher entry', 'journal voucher'],
@@ -1298,6 +1346,60 @@ function App() {
         )}
         {currentSlide === 27 && (
           <Slide27ItemMaster
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
+            onPrev={() => setCurrentSlide(3)}
+            onReset={handleReset}
+          />
+        )}
+        {currentSlide === 42 && (
+          <Slide42UserMaster
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
+            onPrev={() => setCurrentSlide(3)}
+            onReset={handleReset}
+          />
+        )}
+        {currentSlide === 43 && (
+          <Slide43UserPassword
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
+            onPrev={() => setCurrentSlide(3)}
+            onReset={handleReset}
+          />
+        )}
+        {currentSlide === 44 && (
+          <Slide44GodownMaster
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
+            onPrev={() => setCurrentSlide(3)}
+            onReset={handleReset}
+          />
+        )}
+        {currentSlide === 45 && (
+          <Slide45MarkaMaster
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
+            onPrev={() => setCurrentSlide(3)}
+            onReset={handleReset}
+          />
+        )}
+        {currentSlide === 46 && (
+          <Slide46SaleBTypeMaster
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
+            onPrev={() => setCurrentSlide(3)}
+            onReset={handleReset}
+          />
+        )}
+        {currentSlide === 47 && (
+          <Slide47SaleCondMaster
             apiBase={API_BASE}
             formData={formData}
             userName={loginUserName}
