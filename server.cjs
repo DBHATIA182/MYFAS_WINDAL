@@ -14913,7 +14913,7 @@ app.get('/api/purchase-list', async (req, res) => {
         AND A.TYPE = :type
         AND A.R_DATE BETWEEN TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY')) AND TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY'))
         AND A.CODE = DECODE(:code, 0, NVL(A.CODE, 0), :code)
-        AND A.BK_CODE = DECODE(:bk_code, 0, NVL(A.BK_CODE, 0), :bk_code)
+        AND (:bk_code = 0 OR A.BK_CODE = :bk_code)
         AND A.ITEM_CODE = DECODE(:item_code, '', A.ITEM_CODE, :item_code)
         AND A.PLANT_CODE = DECODE(:plant_code, '', A.PLANT_CODE, :plant_code)
       ORDER BY A.R_DATE, A.R_NO`;
@@ -16540,6 +16540,7 @@ app.get('/api/purchase-bill-form-context', async (req, res) => {
       G_CGST_CODE: tv('cgst_code'),
       G_SGST_CODE: tv('sgst_code'),
       G_IGST_CODE: tv('igst_code'),
+      G_TCS_CODE: tv('tcs_code_p') ?? tv('tcs_code'),
       G_NTDS_CODE: tv('ntds_code') ?? tv('tds_code'),
       G_OTH_CODE: tv('oth_code'),
       G_PUR_DANE: String(tv('pur_dane') ?? 'N').trim().toUpperCase() || 'N',
@@ -16561,7 +16562,7 @@ app.get('/api/purchase-bill-lookups', async (req, res) => {
       return res.status(400).json({ error: 'comp_code and comp_uid are required' });
     }
     const partySql = `
-      SELECT CODE, NAME, CITY, GST_NO, PAN
+      SELECT CODE, NAME, CITY, GST_NO, PAN, NVL(L_C, 'L') AS L_C
       FROM MASTER
       WHERE COMP_CODE = :comp_code
       ORDER BY NAME, CITY, CODE`;
@@ -16595,6 +16596,21 @@ app.get('/api/purchase-bill-lookups', async (req, res) => {
     });
   } catch (err) {
     console.error('❌ purchase-bill-lookups error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/purchase-nature-list', async (req, res) => {
+  try {
+    const { comp_code, comp_uid } = req.query;
+    if (!comp_code || comp_uid == null) {
+      return res.status(400).json({ error: 'comp_code and comp_uid are required' });
+    }
+    const sql = `SELECT NATURE FROM NATURE WHERE COMP_CODE = :comp_code ORDER BY NATURE`;
+    const rows = await runQuery(sql, { comp_code }, comp_uid);
+    res.json(rows || []);
+  } catch (err) {
+    console.error('❌ purchase-nature-list error:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
@@ -16645,11 +16661,12 @@ app.get('/api/purchase-bill-raw', async (req, res) => {
       return res.status(400).json({ error: 'comp_code, comp_uid, r_date, and r_no are required' });
     }
     const sql = `
-      SELECT A.*, B.NAME, B.CITY, B.GST_NO, BK.NAME AS BK_NAME, C.ITEM_NAME
+      SELECT A.*, B.NAME, B.CITY, B.GST_NO, BK.NAME AS BK_NAME, C.ITEM_NAME, D.NAME AS PUR_NAME
       FROM PURCHASE A
       LEFT JOIN MASTER B ON B.COMP_CODE = A.COMP_CODE AND B.CODE = A.CODE
       LEFT JOIN MASTER BK ON BK.COMP_CODE = A.COMP_CODE AND BK.CODE = A.BK_CODE
       LEFT JOIN ITEMMAST C ON C.COMP_CODE = A.COMP_CODE AND C.ITEM_CODE = A.ITEM_CODE
+      LEFT JOIN MASTER D ON D.COMP_CODE = A.COMP_CODE AND D.CODE = A.P_CODE
       WHERE A.COMP_CODE = :comp_code
         AND TRIM(A.TYPE) = TRIM(:type)
         AND TRUNC(A.R_DATE) = TRUNC(TO_DATE(:r_date, 'DD-MM-YYYY'))
@@ -16710,8 +16727,8 @@ app.get('/api/purchase-bill-posting', async (req, res) => {
     if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !r_date || !r_no) {
       return res.status(400).json({ error: 'comp_code, comp_uid, r_date, and r_no are required' });
     }
-    if (vr_type !== 'PU' && vr_type !== 'DN') {
-      return res.status(400).json({ error: 'vr_type must be PU or DN' });
+    if (vr_type !== 'PU' && vr_type !== 'DN' && vr_type !== 'EV') {
+      return res.status(400).json({ error: 'vr_type must be PU, DN, or EV' });
     }
     const binds = { comp_code, r_date, r_no, vr_type };
     const dateMatch = `TRUNC(A.VR_DATE) = TRUNC(TO_DATE(:r_date, 'DD-MM-YYYY'))`;
@@ -17110,6 +17127,515 @@ app.post('/api/purchase-bill-save', async (req, res) => {
       } catch (_) {}
     }
     console.error('❌ purchase-bill-save error:', err.message);
+    res.status(500).json({ error: err.message });
+  } finally {
+    if (conn) {
+      try {
+        await conn.close();
+      } catch (_) {}
+    }
+  }
+});
+
+/** Purchase Bill Others Items (EXPVOU type EV). */
+app.post('/api/purchase-other-save', async (req, res) => {
+  let conn;
+  try {
+    const body = req.body || {};
+    const comp_code = String(body.comp_code || '').trim();
+    const comp_uid = String(body.comp_uid || '').trim();
+    const user_name = String(body.user_name || '').trim().toUpperCase();
+    const mode = String(body.mode || '').trim().toLowerCase();
+    const r_date = String(body.r_date || '').trim();
+    const header = body.header && typeof body.header === 'object' ? body.header : {};
+    const linesIn = Array.isArray(body.lines) ? body.lines : [];
+    const pu_type = 'EV';
+
+    if (!comp_code || !comp_uid || !user_name || !['add', 'edit', 'delete'].includes(mode)) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, user_name, mode=add|edit|delete required' });
+    }
+    if (!r_date) return res.status(400).json({ error: 'r_date (DD-MM-YYYY) required' });
+
+    const { f2 } = await fetchPurchaseBillUserF2String(user_name, comp_uid);
+    const perms = purchaseBillPermissionsFromF2(f2);
+    if (!perms.canOpen) return res.status(403).json({ error: 'Access Denied' });
+    if (mode === 'add' && !perms.canAdd) return res.status(403).json({ error: 'You Can Not Add' });
+    if (mode === 'edit' && !perms.canEdit) return res.status(403).json({ error: 'You Can Not Edit' });
+    if (mode === 'delete' && !perms.canDelete) return res.status(403).json({ error: 'You Can Not Delete' });
+
+    const comp_year_sel = parseCompYearOpt(body.comp_year);
+    const compdet = await runCompdetHeaderRow(comp_code, comp_uid, comp_year_sel);
+    if (!compdet) return res.status(400).json({ error: 'compdet not found' });
+    const comp_year = Number(compdet?.COMP_YEAR ?? compdet?.comp_year ?? comp_year_sel ?? 0) || 0;
+    const fy = assertSaleBillDateInFinancialYear(r_date, compdet);
+    if (!fy.ok) return res.status(400).json({ error: fy.error });
+
+    const rnd = (n) => Math.round((Number(n) || 0) * 100) / 100;
+    const connCfg = { user: comp_uid, password: comp_uid, connectString: activeDbConfig.connectString };
+    conn = await getDbConnection(connCfg);
+
+    const delPurSql = `
+      DELETE FROM PURCHASE A
+      WHERE A.COMP_CODE = :comp_code
+        AND TRIM(A.TYPE) = 'EV'
+        AND TRUNC(A.R_DATE) = TRUNC(TO_DATE(:r_date, 'DD-MM-YYYY'))
+        AND TRIM(TO_CHAR(A.R_NO)) = TRIM(TO_CHAR(:r_no))`;
+    const delTdsSql = `
+      DELETE FROM TDS T
+      WHERE T.COMP_CODE = :comp_code
+        AND TRIM(T.VR_TYPE) = 'EV'
+        AND TRUNC(T.VR_DATE) = TRUNC(TO_DATE(:r_date, 'DD-MM-YYYY'))
+        AND TRIM(TO_CHAR(T.VR_NO)) = TRIM(TO_CHAR(:r_no))`;
+
+    if (mode === 'delete') {
+      const rnoDel = body.r_no;
+      if (rnoDel == null || String(rnoDel).trim() === '') {
+        return res.status(400).json({ error: 'r_no required for delete' });
+      }
+      await purchaseBillDeleteSatelliteRows(conn, {
+        comp_code,
+        comp_year,
+        pu_type,
+        r_date,
+        r_no: rnoDel,
+      });
+      await conn.execute(delTdsSql, { comp_code, r_date, r_no: String(rnoDel).trim() }, { autoCommit: false });
+      await conn.execute(delPurSql, { comp_code, r_date, r_no: String(rnoDel).trim() }, { autoCommit: false });
+      await conn.commit();
+      return res.json({ ok: true, mode: 'delete' });
+    }
+
+    let r_no_use = body.r_no;
+    if (mode === 'add') {
+      const manualRn = r_no_use != null && String(r_no_use).trim() !== '';
+      if (!manualRn) {
+        const maxRows = await conn.execute(
+          `SELECT NVL(MAX(NVL(R_NO, 0)), 0) + 1 AS NR FROM PURCHASE
+            WHERE COMP_CODE = :cc AND TRIM(TYPE) = 'EV'
+              AND TRUNC(R_DATE) = TRUNC(TO_DATE(:rd, 'DD-MM-YYYY'))`,
+          { cc: comp_code, rd: r_date },
+          { outFormat: oracledb.OUT_FORMAT_OBJECT }
+        );
+        r_no_use = Number(maxRows.rows?.[0]?.NR ?? maxRows.rows?.[0]?.nr) || 1;
+      } else {
+        r_no_use = Math.max(1, Math.floor(Number(r_no_use)));
+      }
+    }
+    if (r_no_use == null || String(r_no_use).trim() === '') {
+      return res.status(400).json({ error: 'r_no required for edit' });
+    }
+    r_no_use = String(r_no_use).trim();
+
+    const code = parseMasterCodeForSql(header.code);
+    if (code === undefined) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Party code is required' });
+    }
+    const plant = String(header.plant_code ?? '').trim();
+    if (!plant) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Plant is required' });
+    }
+
+    const bill_date = String(header.bill_date || r_date).trim() || r_date;
+    const billFy = assertSaleBillDateInFinancialYear(bill_date, compdet);
+    if (!billFy.ok) {
+      await conn.rollback();
+      return res.status(400).json({ error: billFy.error });
+    }
+    const bill_no = String(header.bill_no ?? '').trim().slice(0, 16);
+    const remarks = String(header.remarks ?? '').trim().slice(0, 200);
+    const input_yn = String(header.input_yn ?? '').trim().toUpperCase().slice(0, 1);
+    const nature = String(header.nature ?? '').trim().slice(0, 20);
+    const localCentral = String(header.l_c ?? 'L').trim().toUpperCase() === 'C' ? 'C' : 'L';
+
+    const lines = [];
+    for (const raw of linesIn) {
+      const item_code = String(raw?.item_code ?? '').trim();
+      if (!item_code) continue;
+      const p_code = parseMasterCodeForSql(raw?.p_code);
+      if (p_code === undefined) {
+        await conn.rollback();
+        return res.status(400).json({ error: `Purchase code is required for item ${item_code}` });
+      }
+      const weight = Number(raw.weight) || 0;
+      const rate = Number(raw.rate) || 0;
+      const amount = rnd(weight * rate);
+      const freight = rnd(raw.freight);
+      const base = rnd(amount + freight);
+      let cgst_per = 0;
+      let sgst_per = 0;
+      let igst_per = 0;
+      let cgst_amt = 0;
+      let sgst_amt = 0;
+      let igst_amt = 0;
+      if (localCentral === 'C') {
+        igst_per = Number(raw.igst_per) || 0;
+        igst_amt = rnd((base * igst_per) / 100);
+      } else {
+        cgst_per = Number(raw.cgst_per) || 0;
+        sgst_per = Number(raw.sgst_per) || cgst_per;
+        cgst_amt = rnd((base * cgst_per) / 100);
+        sgst_amt = rnd((base * sgst_per) / 100);
+      }
+      lines.push({
+        item_code,
+        p_code,
+        weight,
+        rate,
+        amount,
+        freight,
+        taxable: base,
+        cgst_per,
+        sgst_per,
+        igst_per,
+        cgst_amt,
+        sgst_amt,
+        igst_amt,
+      });
+    }
+    if (!lines.length) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Enter at least one item' });
+    }
+
+    const sumAmt = rnd(lines.reduce((s, r) => s + r.amount, 0));
+    const sumFgt = rnd(lines.reduce((s, r) => s + r.freight, 0));
+    const sumCgst = rnd(lines.reduce((s, r) => s + r.cgst_amt, 0));
+    const sumSgst = rnd(lines.reduce((s, r) => s + r.sgst_amt, 0));
+    const sumIgst = rnd(lines.reduce((s, r) => s + r.igst_amt, 0));
+    const sumWgt = lines.reduce((s, r) => s + r.weight, 0);
+    const bill_amt = rnd(sumAmt + sumFgt + sumCgst + sumSgst + sumIgst);
+    if (bill_amt === 0) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Bill amount cannot be zero' });
+    }
+
+    const cgst_code = parseMasterCodeForSql(header.cgst_code) ?? null;
+    const sgst_code = parseMasterCodeForSql(header.sgst_code) ?? null;
+    const igst_code = parseMasterCodeForSql(header.igst_code) ?? null;
+    const tcs_code = parseMasterCodeForSql(header.tcs_code) ?? null;
+    const ntds_code = parseMasterCodeForSql(header.ntds_code) ?? null;
+    const tcs_per = Number(header.tcs_per) || 0;
+    const tcs_amt = tcs_per ? rnd((bill_amt * tcs_per) / 100) : rnd(header.tcs_amt);
+    const ntds_per = Number(header.ntds_per) || 0;
+    const ntds_amt = ntds_per ? rnd((sumAmt * ntds_per) / 100) : rnd(header.ntds_amt);
+
+    const glOk = async (gl, label) => {
+      if (!gl) {
+        await conn.rollback();
+        res.status(400).json({ error: `Invalid ${label} code` });
+        return false;
+      }
+      const chk = await conn.execute(
+        `SELECT CODE FROM MASTER WHERE COMP_CODE = :cc AND CODE = :cd AND ROWNUM = 1`,
+        { cc: comp_code, cd: gl },
+        { outFormat: oracledb.OUT_FORMAT_OBJECT }
+      );
+      if (!chk.rows?.length) {
+        await conn.rollback();
+        res.status(400).json({ error: `Invalid ${label} code` });
+        return false;
+      }
+      return true;
+    };
+    if (sumCgst && !(await glOk(cgst_code, 'CGST'))) return;
+    if (sumSgst && !(await glOk(sgst_code, 'SGST'))) return;
+    if (sumIgst && !(await glOk(igst_code, 'IGST'))) return;
+    if (tcs_amt && !(await glOk(tcs_code, 'TCS'))) return;
+    if (ntds_amt && !(await glOk(ntds_code, 'TDS'))) return;
+    if (!(await glOk(code, 'party'))) return;
+
+    if (mode === 'add') {
+      const dup = await conn.execute(
+        `SELECT COUNT(*) AS CNT FROM PURCHASE
+          WHERE COMP_CODE = :cc AND TRIM(TYPE) = 'EV'
+            AND TRUNC(R_DATE) = TRUNC(TO_DATE(:rd, 'DD-MM-YYYY'))
+            AND TRIM(TO_CHAR(R_NO)) = TRIM(TO_CHAR(:rn))`,
+        { cc: comp_code, rd: r_date, rn: r_no_use },
+        { outFormat: oracledb.OUT_FORMAT_OBJECT }
+      );
+      const cnt = Number(dup.rows?.[0]?.CNT ?? dup.rows?.[0]?.cnt ?? 0);
+      if (cnt > 0) {
+        await conn.rollback();
+        return res.status(409).json({ error: 'This voucher date and number already exists' });
+      }
+    } else {
+      await purchaseBillDeleteSatelliteRows(conn, {
+        comp_code,
+        comp_year,
+        pu_type,
+        r_date,
+        r_no: r_no_use,
+      });
+      await conn.execute(delTdsSql, { comp_code, r_date, r_no: r_no_use }, { autoCommit: false });
+      await conn.execute(delPurSql, { comp_code, r_date, r_no: r_no_use }, { autoCommit: false });
+    }
+
+    const insertSql = `
+      INSERT INTO PURCHASE (
+        COMP_CODE, COMP_YEAR, TYPE, R_DATE, R_NO, BILL_DATE, BILL_NO, CODE, TRN_NO, ITEM_CODE, P_CODE,
+        QNTY, WEIGHT, RATE, AMOUNT, FREIGHT, TAXABLE,
+        CGST_PER, SGST_PER, IGST_PER, CGST_AMT, SGST_AMT, IGST_AMT,
+        CGST_CODE, SGST_CODE, IGST_CODE, TCS_PER, TCS_AMT, TCS_CODE,
+        NTDS_PER, NTDS_AMT, NTDS_CODE, NTDS_ON_AMT, NATURE, INPUT_YN,
+        REMARKS, BILL_AMT, PLANT_CODE, USER_NAME, ENT_DATE, ENT_TIME
+      ) VALUES (
+        :comp_code, :comp_year, 'EV', TO_DATE(:r_date, 'DD-MM-YYYY'), :r_no, TO_DATE(:bill_date, 'DD-MM-YYYY'), :bill_no,
+        :code, :trn_no, :item_code, :p_code, :qnty, :weight, :rate, :amount, :freight, :taxable,
+        :cgst_per, :sgst_per, :igst_per, :cgst_amt, :sgst_amt, :igst_amt,
+        :cgst_code, :sgst_code, :igst_code, :tcs_per, :tcs_amt, :tcs_code,
+        :ntds_per, :ntds_amt, :ntds_code, :ntds_on_amt, :nature, :input_yn,
+        :remarks, :bill_amt, :plant_code, :user_name, TRUNC(SYSDATE), TO_CHAR(SYSDATE, 'HH24:MI:SS')
+      )`;
+    const bindRows = lines.map((r, i) => {
+      const first = i === 0;
+      return {
+        comp_code,
+        comp_year,
+        r_date,
+        r_no: r_no_use,
+        bill_date,
+        bill_no,
+        code,
+        trn_no: i + 1,
+        item_code: r.item_code,
+        p_code: r.p_code,
+        qnty: r.weight,
+        weight: r.weight,
+        rate: r.rate,
+        amount: r.amount,
+        freight: r.freight,
+        taxable: r.taxable,
+        cgst_per: r.cgst_per,
+        sgst_per: r.sgst_per,
+        igst_per: r.igst_per,
+        cgst_amt: r.cgst_amt,
+        sgst_amt: r.sgst_amt,
+        igst_amt: r.igst_amt,
+        cgst_code: first ? cgst_code : null,
+        sgst_code: first ? sgst_code : null,
+        igst_code: first ? igst_code : null,
+        tcs_per: first ? tcs_per : 0,
+        tcs_amt: first ? tcs_amt : 0,
+        tcs_code: first ? tcs_code : null,
+        ntds_per: first ? ntds_per : 0,
+        ntds_amt: first ? ntds_amt : 0,
+        ntds_code: first ? ntds_code : null,
+        ntds_on_amt: first ? sumAmt : 0,
+        nature: first ? nature : '',
+        input_yn: first ? input_yn : '',
+        remarks,
+        bill_amt: first ? bill_amt : 0,
+        plant_code: plant,
+        user_name,
+      };
+    });
+    await conn.executeMany(insertSql, bindRows, { autoCommit: false });
+
+    let partyName = '';
+    const pr = await conn.execute(
+      `SELECT NAME FROM MASTER WHERE COMP_CODE = :cc AND CODE = :cd AND ROWNUM = 1`,
+      { cc: comp_code, cd: code },
+      { outFormat: oracledb.OUT_FORMAT_OBJECT }
+    );
+    partyName = String(pr.rows?.[0]?.NAME ?? pr.rows?.[0]?.name ?? '').trim();
+    const headDet = `B.NO.:${bill_no} DT.:${bill_date}${Number(sumWgt).toFixed(3)}`.slice(0, 250);
+
+    const ledSql = `
+      INSERT INTO LEDGER (
+        COMP_CODE, COMP_YEAR, VR_TYPE, VR_DATE, VR_NO, TRN_NO, CODE,
+        DR_AMT, CR_AMT, DC_CODE, DETAIL, ITEM_CODE, WEIGHT, RATE, USER_NAME, ENT_DATE, ENT_TIME
+      ) VALUES (
+        :comp_code, :comp_year, 'EV', TO_DATE(:r_date, 'DD-MM-YYYY'), :r_no, :trn_no, :lcode,
+        :dr_amt, :cr_amt, :dc_code, :detail, :item_code, :weight, :rate, :user_name,
+        TRUNC(SYSDATE), TO_CHAR(SYSDATE, 'HH24:MI:SS')
+      )`;
+    for (let i = 0; i < lines.length; i += 1) {
+      const r = lines[i];
+      const det = `${headDet} @ ${r.rate.toFixed(2)} ${partyName}`.slice(0, 250);
+      await conn.execute(
+        ledSql,
+        {
+          comp_code,
+          comp_year,
+          r_date,
+          r_no: r_no_use,
+          trn_no: i + 1,
+          lcode: r.p_code,
+          dr_amt: rnd(r.amount + r.freight),
+          cr_amt: 0,
+          dc_code: code,
+          detail: det,
+          item_code: r.item_code,
+          weight: r.weight,
+          rate: r.rate,
+          user_name,
+        },
+        { autoCommit: false }
+      );
+    }
+
+    const postGl = async (trn_no, lcode, dr_amt, cr_amt, detail, extraSql, extraBinds) => {
+      const sql = extraSql || ledSql;
+      await conn.execute(
+        sql,
+        {
+          comp_code,
+          comp_year,
+          r_date,
+          r_no: r_no_use,
+          trn_no,
+          lcode,
+          dr_amt: rnd(dr_amt),
+          cr_amt: rnd(cr_amt),
+          dc_code: extraBinds?.dc_code ?? code,
+          detail: String(detail || headDet).slice(0, 250),
+          item_code: null,
+          weight: extraBinds?.weight ?? 0,
+          rate: extraBinds?.rate ?? 0,
+          user_name,
+          ...(extraBinds || {}),
+        },
+        { autoCommit: false }
+      );
+    };
+
+    await postGl(101, code, 0, bill_amt, headDet, null, { dc_code: lines[0].p_code, weight: sumWgt });
+
+    if (sumCgst) await postGl(401, cgst_code, sumCgst, 0, partyName);
+    if (sumSgst) await postGl(402, sgst_code, sumSgst, 0, partyName);
+    if (sumIgst) await postGl(403, igst_code, sumIgst, 0, partyName);
+
+    let nextTrn = 404;
+    if (tcs_amt) {
+      const tcsOn = rnd(bill_amt - tcs_amt);
+      const tcsDet = `TCS ON AMOUNT ${tcsOn.toFixed(2)} @ ${tcs_per.toFixed(4)}%`.slice(0, 250);
+      const tcsSql = `
+        INSERT INTO LEDGER (
+          COMP_CODE, COMP_YEAR, VR_TYPE, VR_DATE, VR_NO, TRN_NO, CODE,
+          DR_AMT, CR_AMT, DC_CODE, DETAIL, TCS_ON_AMT, TCS_PER, TCS_AMT, INV_NO, INV_DATE,
+          USER_NAME, ENT_DATE, ENT_TIME
+        ) VALUES (
+          :comp_code, :comp_year, 'EV', TO_DATE(:r_date, 'DD-MM-YYYY'), :r_no, :trn_no, :lcode,
+          :dr_amt, :cr_amt, :dc_code, :detail, :tcs_on_amt, :tcs_per, :tcs_amt, :inv_no,
+          TO_DATE(:inv_date, 'DD-MM-YYYY'), :user_name, TRUNC(SYSDATE), TO_CHAR(SYSDATE, 'HH24:MI:SS')
+        )`;
+      await conn.execute(
+        tcsSql,
+        {
+          comp_code,
+          comp_year,
+          r_date,
+          r_no: r_no_use,
+          trn_no: nextTrn,
+          lcode: tcs_code,
+          dr_amt: tcs_amt,
+          cr_amt: 0,
+          dc_code: code,
+          detail: tcsDet,
+          tcs_on_amt: tcsOn,
+          tcs_per,
+          tcs_amt,
+          inv_no: bill_no,
+          inv_date: bill_date,
+          user_name,
+        },
+        { autoCommit: false }
+      );
+      nextTrn += 1;
+    }
+
+    if (ntds_amt) {
+      const tdsOn = rnd(bill_amt - ntds_amt);
+      const tdsDet = `TDS ON AMOUNT ${tdsOn.toFixed(2)} @ ${ntds_per.toFixed(4)}%`.slice(0, 250);
+      const tdsSql = `
+        INSERT INTO LEDGER (
+          COMP_CODE, COMP_YEAR, VR_TYPE, VR_DATE, VR_NO, TRN_NO, CODE,
+          DR_AMT, CR_AMT, DC_CODE, DETAIL, TDS_ON_AMT, TDS_PER, TDS_AMT, INV_NO, INV_DATE,
+          USER_NAME, ENT_DATE, ENT_TIME
+        ) VALUES (
+          :comp_code, :comp_year, 'EV', TO_DATE(:r_date, 'DD-MM-YYYY'), :r_no, :trn_no, :lcode,
+          :dr_amt, :cr_amt, :dc_code, :detail, :tds_on_amt, :tds_per, :tds_amt, :inv_no,
+          TO_DATE(:inv_date, 'DD-MM-YYYY'), :user_name, TRUNC(SYSDATE), TO_CHAR(SYSDATE, 'HH24:MI:SS')
+        )`;
+      const tdsBinds = (trn_no, lcode, dr_amt, cr_amt, dc_code, detail) => ({
+        comp_code,
+        comp_year,
+        r_date,
+        r_no: r_no_use,
+        trn_no,
+        lcode,
+        dr_amt,
+        cr_amt,
+        dc_code,
+        detail,
+        tds_on_amt: tdsOn,
+        tds_per: ntds_per,
+        tds_amt: ntds_amt,
+        inv_no: bill_no,
+        inv_date: bill_date,
+        user_name,
+      });
+      await conn.execute(
+        tdsSql,
+        tdsBinds(nextTrn, code, ntds_amt, 0, ntds_code, tdsDet),
+        { autoCommit: false }
+      );
+      nextTrn += 1;
+      await conn.execute(
+        tdsSql,
+        tdsBinds(nextTrn, ntds_code, 0, ntds_amt, code, `${tdsDet} ${partyName}`.slice(0, 250)),
+        { autoCommit: false }
+      );
+      const sdt = rowValueCI(compdet, 'comp_s_dt');
+      const edt = rowValueCI(compdet, 'comp_e_dt');
+      await conn.execute(
+        `INSERT INTO TDS (
+           COMP_CODE, COMP_YEAR, VR_TYPE, VR_DATE, VR_NO, CODE, AMOUNT, TDS_PER, TDS_AMT,
+           TOT_TDS, NATURE, T_CODE, TC_CODE, S_DATE, E_DATE, USER_NAME, ENT_DATE
+         ) VALUES (
+           :comp_code, :comp_year, 'EV', TO_DATE(:r_date, 'DD-MM-YYYY'), :r_no, :code,
+           :amount, :tds_per, :tds_amt, :tds_amt, :nature, :code, :tc_code,
+           :s_date, :e_date, :user_name, TRUNC(SYSDATE)
+         )`,
+        {
+          comp_code,
+          comp_year,
+          r_date,
+          r_no: r_no_use,
+          code,
+          amount: sumAmt,
+          tds_per: ntds_per,
+          tds_amt: ntds_amt,
+          nature,
+          tc_code: ntds_code,
+          s_date: sdt || null,
+          e_date: edt || null,
+          user_name,
+        },
+        { autoCommit: false }
+      );
+    }
+
+    await conn.commit();
+    res.json({
+      ok: true,
+      mode,
+      r_no: r_no_use,
+      bill_amt,
+      tcs_amt,
+      ntds_amt,
+      net_payable: rnd(bill_amt - ntds_amt),
+      lines: lines.length,
+    });
+  } catch (err) {
+    if (conn) {
+      try {
+        await conn.rollback();
+      } catch (_) {}
+    }
+    console.error('❌ purchase-other-save error:', err.message);
     res.status(500).json({ error: err.message });
   } finally {
     if (conn) {

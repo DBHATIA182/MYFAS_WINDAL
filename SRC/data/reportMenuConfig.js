@@ -105,6 +105,7 @@ export const REPORT_MENU = [
       { id: 'purchase-order-entry', title: 'Purchase Order', shortTitle: 'Purchase Order', description: 'PO entry' },
       { id: 'grn-entry', title: 'Goods Receipt Note', shortTitle: 'GRN', description: 'GRN entry' },
       { id: 'purchase-bill-entry', title: 'Purchase Bill', shortTitle: 'Purchase Bill', description: 'Purchase bill entry' },
+      { id: 'purchase-other-entry', title: 'Purchase Bill Others Items', shortTitle: 'Other Items', description: 'Misc. purchase / expenses voucher' },
       { id: 'debit-note-entry', title: 'Debit Note', shortTitle: 'Debit Note', description: 'Debit note against purchase bill' },
       { id: 'purchase-list', title: 'Purchase List', shortTitle: 'Purchase List', description: 'List & filters' },
       { id: 'pending-purchase-order', title: 'Pending Purchase Order', shortTitle: 'Pending PO', description: 'Open PO qty vs GRN/bill' },

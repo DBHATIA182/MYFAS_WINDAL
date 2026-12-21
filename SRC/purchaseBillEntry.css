@@ -1682,11 +1682,37 @@
   display: none;
 }
 
+.slide-25-purchase-bill .sale-entry-screen-header__bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.slide-25-purchase-bill .sale-entry-screen-header__title {
+  white-space: nowrap;
+}
+
+.slide-25-purchase-bill .sale-entry-screen-header__actions,
 .slide-25-purchase-bill .sale-entry-screen-header__btns {
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 0.3rem;
+  min-width: 0;
+}
+
+.slide-25-purchase-bill .sale-entry-screen-header__actions {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.slide-25-purchase-bill .sale-entry-screen-header .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 @media (max-width: 800px) {
@@ -2746,4 +2772,362 @@
 
 .slide-25-purchase-bill .pb-lines-table--fox .pb-col--pct {
   min-width: 4.1rem;
+}
+
+.pb-other-table input.form-input {
+  min-width: 0;
+  width: 100%;
+}
+
+.slide.slide-25-purchase-bill .pb-lines-wrap .pb-lines-table.pb-other-table,
+.app--desktop .slide-25-purchase-bill .pb-lines-table.pb-other-table {
+  width: max-content !important;
+  min-width: 96rem !important;
+  max-width: none !important;
+  table-layout: auto !important;
+}
+
+.slide-25-purchase-bill .pb-other-table th:nth-child(3),
+.slide-25-purchase-bill .pb-other-table td:nth-child(3) {
+  min-width: 12rem;
+}
+
+.slide-25-purchase-bill .pb-other-table th:nth-child(5),
+.slide-25-purchase-bill .pb-other-table td:nth-child(5) {
+  min-width: 14rem;
+  width: 14rem;
+}
+
+.slide-25-purchase-bill .pb-other-table td.pb-ev-headname {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #0f172a;
+  font-weight: 600;
+}
+
+.app--desktop .slide-25-purchase-bill.sale-entry-desktop.pb-other-entry,
+.app--desktop .app-main:has(> .slide-25-purchase-bill.pb-other-entry) > .slide-25-purchase-bill.pb-other-entry {
+  overflow-y: auto !important;
+}
+
+.pb-ev-head__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.45rem 0.7rem;
+  margin-bottom: 0.45rem;
+}
+
+.pb-ev-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+  position: relative;
+}
+
+.pb-ev-field > span {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.pb-ev-field .form-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.pb-ev-field--vrdate,
+.pb-ev-field--billdate {
+  width: 11.5rem;
+  flex: 0 0 11.5rem;
+}
+
+.pb-ev-field--vrno {
+  width: 5.25rem;
+  flex: 0 0 5.25rem;
+}
+
+.pb-ev-field--billno {
+  width: 8rem;
+  flex: 0 0 8rem;
+}
+
+.pb-ev-field--yn,
+.pb-ev-field--lc {
+  width: 5.5rem;
+  flex: 0 0 5.5rem;
+}
+
+.pb-ev-field--party {
+  width: 12rem;
+  flex: 0 0 12rem;
+}
+
+.pb-ev-field--name {
+  flex: 1 1 16rem;
+}
+
+.pb-ev-field--plant {
+  width: 18rem;
+  flex: 0 0 18rem;
+}
+
+.pb-ev-party-hits {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 30;
+  width: min(28rem, 80vw);
+  max-height: 14rem;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+}
+
+.pb-ev-party-hits button {
+  display: flex;
+  gap: 0.6rem;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid #e2e8f0;
+  background: #fff;
+  padding: 0.4rem 0.55rem;
+  cursor: pointer;
+}
+
+.pb-ev-party-hits button:hover {
+  background: #eff6ff;
+}
+
+.pb-ev-item {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.pb-ev-item .form-input {
+  width: 5.5rem;
+  min-width: 5.5rem;
+}
+
+.pb-ev-item .btn {
+  padding: 0.2rem 0.35rem;
+  min-height: 1.8rem;
+}
+
+.pb-ev-col-sno { width: 2.6rem; }
+.pb-ev-col-code { width: 8.2rem; }
+.pb-ev-col-iname { width: 12rem; }
+.pb-ev-col-pur { width: 5rem; }
+.pb-ev-col-pname { width: 14rem; }
+.pb-ev-col-num { width: 5.2rem; }
+.pb-ev-col-amt { width: 6.4rem; }
+.pb-ev-col-tax { width: 4.4rem; }
+
+.pb-ev-foot {
+  margin-left: auto;
+  width: min(36rem, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.pb-ev-foot__row {
+  display: grid;
+  grid-template-columns: 10.5rem 6.5rem 7.5rem 6.5rem;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.pb-ev-foot__row span {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1e3a5f;
+}
+
+.pb-ev-foot__row strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-ev-foot__row--pay strong {
+  font-size: 1.05rem;
+  color: #1d4ed8;
+}
+
+.pb-ev-foot__wide {
+  display: grid;
+  grid-template-columns: 10.5rem 1fr;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.pb-ev-foot__wide span {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1e3a5f;
+}
+
+.pb-ev-help {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 8vh 1rem 1rem;
+}
+
+.pb-ev-help__panel {
+  width: min(36rem, 100%);
+  background: #fff;
+  border-radius: 12px;
+  padding: 0.7rem;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.25);
+}
+
+.pb-ev-help__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.45rem;
+}
+
+.pb-ev-help__list {
+  max-height: 50vh;
+  overflow: auto;
+  margin-top: 0.45rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.pb-ev-help__list button {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr auto;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-bottom: 1px solid #e2e8f0;
+  background: #fff;
+  padding: 0.45rem 0.55rem;
+  cursor: pointer;
+}
+
+.pb-ev-help__list button:hover {
+  background: #eff6ff;
+}
+
+.pb-ev-nature {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.pb-ev-nature .form-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.pb-ev-help__list--nature button {
+  grid-template-columns: 1fr;
+}
+
+.slide-25-purchase-bill.pb-layout--mobile .pb-ev-nature .btn {
+  min-width: 4.4rem;
+  min-height: 2.55rem;
+  font-weight: 700;
+}
+
+.slide-25-purchase-bill.pb-layout--mobile .pb-ev-help {
+  padding: 4vh 0.6rem 0.6rem;
+  align-items: stretch;
+}
+
+.slide-25-purchase-bill.pb-layout--mobile .pb-ev-help__panel {
+  width: 100%;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.slide-25-purchase-bill.pb-layout--mobile .pb-ev-help__list {
+  max-height: none;
+  flex: 1 1 auto;
+}
+
+.slide-25-purchase-bill.pb-layout--mobile .pb-ev-help__list--nature button {
+  min-height: 2.75rem;
+  font-size: 1rem;
+  padding: 0.7rem 0.75rem;
+}
+
+.pb-other-table td {
+  white-space: nowrap;
+}
+
+/* Phone: the flow shell locks every slide to the viewport. Let purchase bill, debit note, and other items scroll. */
+.app--fas-flow .app-main:has(> .slide-25-purchase-bill.pb-layout--mobile),
+.app--mobile .app-main:has(> .slide-25-purchase-bill.pb-layout--mobile),
+.app-main:has(> .slide-25-purchase-bill.pb-layout--mobile),
+.app--mobile .app-main:has(> .slide-25-purchase-bill.pb-other-entry),
+.app--fas-flow.app--mobile .app-main:has(> .slide-25-purchase-bill.pb-other-entry) {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+}
+
+.app--fas-flow .app-main:has(> .slide-25-purchase-bill.pb-layout--mobile) > .slide.slide-25-purchase-bill,
+.app--mobile .app-main:has(> .slide-25-purchase-bill.pb-layout--mobile) > .slide.slide-25-purchase-bill,
+.app-main:has(> .slide-25-purchase-bill.pb-layout--mobile) > .slide.slide-25-purchase-bill,
+.app--mobile .app-main:has(> .slide-25-purchase-bill.pb-other-entry) > .slide.slide-25-purchase-bill,
+.app--fas-flow.app--mobile .app-main:has(> .slide-25-purchase-bill.pb-other-entry) > .slide.slide-25-purchase-bill {
+  flex: 0 0 auto !important;
+  height: auto !important;
+  max-height: none !important;
+  min-height: min-content !important;
+  overflow: visible !important;
+  touch-action: pan-y;
+}
+
+.slide-25-purchase-bill.pb-layout--mobile .pb-mobile-shell,
+.slide-25-purchase-bill.pb-layout--mobile .pb-mobile-body {
+  display: block;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  flex: none;
+}
+
+.slide-25-purchase-bill.pb-layout--mobile .pb-lines-section,
+.slide-25-purchase-bill.pb-layout--mobile .pb-lines-desktop {
+  overflow: visible;
+  max-height: none;
+  flex: none;
+}
+
+.slide-25-purchase-bill.pb-layout--mobile .pb-lines-wrap,
+.slide-25-purchase-bill.pb-layout--mobile .pb-lines-wrap.table-responsive--sale-list {
+  max-height: none !important;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+}
+
+.slide-25-purchase-bill.pb-layout--mobile .pb-lines-table input.form-input,
+.slide-25-purchase-bill.pb-layout--mobile .pb-lines-table select.form-input {
+  touch-action: pan-x pan-y;
 }

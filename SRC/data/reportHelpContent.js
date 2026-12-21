@@ -492,6 +492,19 @@ export const REPORT_HELP = {
     ],
   },
 
+  'purchase-other-entry': {
+    title: 'Purchase Bill Others Items',
+    summary: 'Misc. purchase bill (PURCHASE type EV), from the expenses voucher.',
+    sections: [
+      section('Use', [
+        'Vr date and Vr no, then party, plant, bill date, and bill no.',
+        'Lines: item, purchase (expense) code, qty, rate, freight, and GST. Amount is qty × rate. Tax is on amount + freight.',
+        'A local party uses CGST and SGST. A central party uses IGST.',
+        'Save posts PURCHASE and LEDGER: expense and GST debit, party credit for the bill, TDS debit on the party and credit on the TDS code. TCS debits the TCS code. List is the checklist.',
+      ]),
+    ],
+  },
+
   'debit-note-entry': {
     title: 'Debit Note',
     summary: 'Debit note entry (PURCHASE type DN), same form as purchase bill.',
@@ -773,6 +786,7 @@ const PDF_ORDER = [
   'sales-order-entry',
   'purchase-order-entry',
   'purchase-bill-entry',
+  'purchase-other-entry',
   'debit-note-entry',
   'dispatch-challan-entry',
   'production-entry',

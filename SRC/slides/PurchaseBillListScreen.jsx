@@ -187,7 +187,8 @@ export default function PurchaseBillListScreen({ apiBase, formData, lookups, onC
       endDate: toDisplayDate(eDate),
       partyLabel,
       itemLabel,
-      typeLabel: PU_TYPE === 'DN' ? 'Debit note (DN)' : 'Purchase bill (PU)',
+      typeLabel:
+        PU_TYPE === 'DN' ? 'Debit note (DN)' : PU_TYPE === 'EV' ? 'Purchase other items (EV)' : 'Purchase bill (PU)',
     }),
     [PU_TYPE, compName, sDate, eDate, partyLabel, itemLabel]
   );
@@ -259,7 +260,9 @@ export default function PurchaseBillListScreen({ apiBase, formData, lookups, onC
     setPlantCode('');
   };
 
-  const shareText = `${compName}\n${PU_TYPE === 'DN' ? 'Debit note list' : 'Purchase bill list'}\n${toDisplayDate(sDate)} to ${toDisplayDate(eDate)}\n${partyLabel}\n${itemLabel}`;
+  const listTitle =
+    PU_TYPE === 'DN' ? 'Debit note list' : PU_TYPE === 'EV' ? 'Purchase other items list' : 'Purchase bill list';
+  const shareText = `${compName}\n${listTitle}\n${toDisplayDate(sDate)} to ${toDisplayDate(eDate)}\n${partyLabel}\n${itemLabel}`;
 
   const hasRows = reportRows.length > 0;
   const listActionButtons = (
@@ -304,7 +307,7 @@ export default function PurchaseBillListScreen({ apiBase, formData, lookups, onC
   return (
     <div className="slide slide-25-purchase-bill-list dc-list-screen">
       <header className="dc-list-screen__head">
-        <h2 className="sale-bill-page__title">{PU_TYPE === 'DN' ? 'Debit note list' : 'Purchase bill list'}</h2>
+        <h2 className="sale-bill-page__title">{listTitle}</h2>
       </header>
 
       <DcActionBar position="top" label="List actions">

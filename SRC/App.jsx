@@ -43,6 +43,7 @@ import Slide22DispatchChallan from './slides/Slide22DispatchChallan';
 import Slide23SalesOrder from './slides/Slide23SalesOrder';
 import Slide24PurchaseOrder from './slides/Slide24PurchaseOrder';
 import Slide25PurchaseBill from './slides/Slide25PurchaseBill';
+import Slide50PurchaseOther from './slides/Slide50PurchaseOther';
 import Slide29Grn from './slides/Slide29Grn';
 import Slide26AccountMaster from './slides/Slide26AccountMaster';
 import Slide27ItemMaster from './slides/Slide27ItemMaster';
@@ -625,6 +626,7 @@ function App() {
     else if (reportType === 'grn-entry') setCurrentSlide(29);
     else if (reportType === 'purchase-bill-entry') setCurrentSlide(25);
     else if (reportType === 'debit-note-entry') setCurrentSlide(49);
+    else if (reportType === 'purchase-other-entry') setCurrentSlide(50);
     else if (reportType === 'account-master') setCurrentSlide(26);
     else if (reportType === 'item-master') setCurrentSlide(27);
     else if (reportType === 'user-master') setCurrentSlide(42);
@@ -826,6 +828,12 @@ function App() {
           reportType: 'debit-note-entry',
           slideNo: 49,
           title: 'Debit Note',
+        },
+        {
+          phrases: ['purchase other items', 'purchase bill others', 'expenses voucher', 'misc purchase'],
+          reportType: 'purchase-other-entry',
+          slideNo: 50,
+          title: 'Purchase other items',
         },
         {
           phrases: ['open account master', 'account master', 'a c master', 'ac master', 'open a c master'],
@@ -1357,6 +1365,7 @@ function App() {
             apiBase={API_BASE}
             formData={formData}
             userName={loginUserName}
+            viewMode={viewMode}
             onPrev={() => setCurrentSlide(3)}
             onReset={handleReset}
           />
@@ -1458,7 +1467,18 @@ function App() {
             apiBase={API_BASE}
             formData={formData}
             userName={loginUserName}
+            viewMode={viewMode}
             debitNote
+            onPrev={() => setCurrentSlide(3)}
+            onReset={handleReset}
+          />
+        )}
+        {currentSlide === 50 && (
+          <Slide50PurchaseOther
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
+            viewMode={viewMode}
             onPrev={() => setCurrentSlide(3)}
             onReset={handleReset}
           />

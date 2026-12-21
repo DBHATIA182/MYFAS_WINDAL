@@ -732,7 +732,13 @@ function emptyLine(defaultPlant = '', defaultStkDate = '') {
   };
 }
 
-export default function Slide25PurchaseBill({ apiBase, formData, userName, onPrev, onReset, debitNote = false }) {
+function purchaseCompactMobile(viewMode) {
+  if (viewMode === 'mobile') return true;
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia('(max-width: 768px)').matches;
+}
+
+export default function Slide25PurchaseBill({ apiBase, formData, userName, viewMode, onPrev, debitNote = false }) {
   const PU_TYPE = debitNote ? 'DN' : 'PU';
   const docTitle = debitNote ? 'Debit Note' : 'Purchase bill';
   const docNoun = debitNote ? 'debit note' : 'purchase bill';
@@ -794,10 +800,7 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
   });
   const [lineNumEdit, setLineNumEdit] = useState(null);
   const [expNumEdit, setExpNumEdit] = useState(null);
-  const [isCompactMobile, setIsCompactMobile] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    return window.matchMedia('(max-width: 768px)').matches;
-  });
+  const [isCompactMobile, setIsCompactMobile] = useState(() => purchaseCompactMobile(viewMode));
   const [showLineDetails, setShowLineDetails] = useState(() => {
     if (typeof window === 'undefined') return false;
     return !window.matchMedia('(max-width: 768px)').matches;
@@ -1634,13 +1637,14 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
     if (typeof window === 'undefined') return undefined;
     const mq = window.matchMedia('(max-width: 768px)');
     const onChange = () => {
-      const narrow = mq.matches;
+      const narrow = purchaseCompactMobile(viewMode);
       setIsCompactMobile(narrow);
       if (narrow) setShowLineDetails(false);
     };
+    onChange();
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
-  }, []);
+  }, [viewMode]);
 
   useEffect(() => {
     if (loading || listScreenOpen || !perm?.canOpen || didFocusRDateRef.current) return;
@@ -2091,18 +2095,6 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
     );
   }
 
-  const showPbNav = !!can.canOpen;
-  const pbNavButtons = (
-    <>
-      <button type="button" className="btn btn-secondary btn-sm" disabled={fieldsDisabled} onClick={() => stepRNo(-1)}>
-        ← Prev
-      </button>
-      <button type="button" className="btn btn-secondary btn-sm" disabled={fieldsDisabled} onClick={() => stepRNo(1)}>
-        Next →
-      </button>
-    </>
-  );
-
   if (listScreenOpen) {
     return (
       <PurchaseBillListScreen
@@ -2149,7 +2141,6 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
             helpReportId={debitNote ? 'debit-note-entry' : 'purchase-bill-entry'}
           />
         }
-        nav={showPbNav ? pbNavButtons : null}
         extra={
           <p className="pb-header-payable">
             Net payable <strong>{fmtRs(netPayable)}</strong>
@@ -2159,9 +2150,6 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
       >
         <button type="button" className="btn btn-secondary" onClick={onPrev}>
           ← Back
-        </button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onReset} title="Home">
-          Home
         </button>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setListScreenOpen(true)}>
           List

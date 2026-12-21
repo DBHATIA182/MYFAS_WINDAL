@@ -11967,7 +11967,8 @@ body.force-desktop-view .app--desktop {
 }
 
 /* —— Purchase bill entry (all viewports) —— */
-.app--mobile .app-main:has(.slide-25-purchase-bill.pb-layout--mobile) {
+.app--mobile .app-main:has(.slide-25-purchase-bill.pb-layout--mobile),
+.app--mobile .app-main:has(> .slide-25-purchase-bill.pb-other-entry) {
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
@@ -11975,7 +11976,7 @@ body.force-desktop-view .app--desktop {
   justify-content: flex-start;
 }
 
-.app--mobile .app-main:has(> .slide-25-purchase-bill.sale-entry-desktop) {
+.app--mobile .app-main:has(> .slide-25-purchase-bill.sale-entry-desktop):not(:has(> .slide-25-purchase-bill.pb-other-entry)) {
   overflow: hidden !important;
   align-items: stretch;
   justify-content: flex-start;
