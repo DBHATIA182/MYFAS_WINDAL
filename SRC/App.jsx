@@ -586,15 +586,24 @@ function App() {
       setCurrentSlide(5);
       return;
     }
-    setFormData((prev) => ({ ...prev, ...data }));
+    setFormData((prev) => ({
+      ...prev,
+      ...data,
+      saleListPtype:
+        reportType === 'sale-return-checklist' || reportType === 'sale-return-printing'
+          ? '4'
+          : reportType === 'sale-list' || reportType === 'sale-bill-printing'
+            ? ''
+            : prev.saleListPtype,
+    }));
     if (reportType === 'complete-ledger') setCurrentSlide(40);
     else if (reportType === 'bill-ledger' || reportType === 'customer-ledger' || reportType === 'supplier-ledger') setCurrentSlide(6);
     else if (reportType === 'broker-os') setCurrentSlide(7);
-    else if (reportType === 'sale-list') setCurrentSlide(8);
+    else if (reportType === 'sale-list' || reportType === 'sale-return-checklist') setCurrentSlide(8);
     else if (reportType === 'stock-sum' || reportType === 'stock-register') setCurrentSlide(9);
     else if (reportType === 'purchase-list') setCurrentSlide(11);
     else if (reportType === 'ageing') setCurrentSlide(12);
-    else if (reportType === 'sale-bill-printing') setCurrentSlide(13);
+    else if (reportType === 'sale-bill-printing' || reportType === 'sale-return-printing') setCurrentSlide(13);
     else if (reportType === 'voucher-list') setCurrentSlide(14);
     else if (reportType === 'gstr1') setCurrentSlide(15);
     else if (reportType === 'hsn-sales') setCurrentSlide(16);
@@ -609,11 +618,13 @@ function App() {
     else if (reportType === 'pl-profit-loss') setCurrentSlide(19);
     else if (reportType === 'balance-sheet') setCurrentSlide(20);
     else if (reportType === 'sale-bill-entry') setCurrentSlide(21);
+    else if (reportType === 'sale-return-entry') setCurrentSlide(48);
     else if (reportType === 'dispatch-challan-entry') setCurrentSlide(22);
     else if (reportType === 'sales-order-entry') setCurrentSlide(23);
     else if (reportType === 'purchase-order-entry') setCurrentSlide(24);
     else if (reportType === 'grn-entry') setCurrentSlide(29);
     else if (reportType === 'purchase-bill-entry') setCurrentSlide(25);
+    else if (reportType === 'debit-note-entry') setCurrentSlide(49);
     else if (reportType === 'account-master') setCurrentSlide(26);
     else if (reportType === 'item-master') setCurrentSlide(27);
     else if (reportType === 'user-master') setCurrentSlide(42);
@@ -776,6 +787,24 @@ function App() {
           title: 'Dispatch challan entry',
         },
         { phrases: ['open sale bill printing', 'sale bill printing', 'open sale bill'], reportType: 'sale-bill-printing', slideNo: 13, title: 'Sale Bill Printing' },
+        {
+          phrases: ['open sale return', 'sale return', 'goods return', 'goods return note', 'credit note'],
+          reportType: 'sale-return-entry',
+          slideNo: 48,
+          title: 'Sale return',
+        },
+        {
+          phrases: ['sale return checklist', 'goods return checklist', 'goods return list'],
+          reportType: 'sale-return-checklist',
+          slideNo: 8,
+          title: 'Goods return checklist',
+        },
+        {
+          phrases: ['sale return printing', 'goods return printing', 'credit note printing'],
+          reportType: 'sale-return-printing',
+          slideNo: 13,
+          title: 'Goods return printing',
+        },
         { phrases: ['open stock summary', 'stock summary', 'open stock sum', 'stock sum'], reportType: 'stock-sum', slideNo: 9, title: 'Stock Summary' },
         { phrases: ['open stock register', 'stock register'], reportType: 'stock-register', slideNo: 9, title: 'Stock Register' },
         { phrases: ['open ageing report', 'ageing report', 'aging report', 'open aging report'], reportType: 'ageing', slideNo: 12, title: 'Ageing Report' },
@@ -791,6 +820,12 @@ function App() {
           reportType: 'purchase-bill-entry',
           slideNo: 25,
           title: 'Purchase Bill',
+        },
+        {
+          phrases: ['open debit note', 'debit note', 'debit note entry', 'purchase return'],
+          reportType: 'debit-note-entry',
+          slideNo: 49,
+          title: 'Debit Note',
         },
         {
           phrases: ['open account master', 'account master', 'a c master', 'ac master', 'open a c master'],
@@ -1403,6 +1438,27 @@ function App() {
             apiBase={API_BASE}
             formData={formData}
             userName={loginUserName}
+            onPrev={() => setCurrentSlide(3)}
+            onReset={handleReset}
+          />
+        )}
+        {currentSlide === 48 && (
+          <Slide21SaleBill
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
+            viewMode={viewMode}
+            saleReturn
+            onPrev={() => setCurrentSlide(3)}
+            onReset={handleReset}
+          />
+        )}
+        {currentSlide === 49 && (
+          <Slide25PurchaseBill
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
+            debitNote
             onPrev={() => setCurrentSlide(3)}
             onReset={handleReset}
           />

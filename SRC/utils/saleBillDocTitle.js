@@ -22,6 +22,7 @@ export function saleBillDocTitleFromVfpType(typeNum, options = {}) {
     case 9:
       return 'TAX INVOICE';
     case 4:
+      return 'GOODS RETURN NOTE';
     case 8:
       return 'CREDIT NOTE';
     case 5:
@@ -37,6 +38,24 @@ export function saleBillDocTitleFromVfpType(typeNum, options = {}) {
 export function saleBillOracleTypeIsCreditNote(typeNum) {
   const n = Number(typeNum);
   return n === 4 || n === 8;
+}
+
+/** Original sale bill on a goods return / credit note. VFP stores it in RB_NO, RB_TYPE, RB_DATE. */
+export function saleBillOriginalInvoiceRef(row) {
+  const pick = (...keys) => {
+    for (const k of keys) {
+      const v = row?.[k];
+      if (v == null) continue;
+      const s = String(v).trim();
+      if (s && s !== '0') return v;
+    }
+    return '';
+  };
+  return {
+    no: pick('RB_NO', 'rb_no', 'SB_NO', 'sb_no'),
+    type: pick('RB_TYPE', 'rb_type', 'SB_TYPE', 'sb_type'),
+    date: pick('RB_DATE', 'rb_date', 'SB_DATE', 'sb_date'),
+  };
 }
 
 /** SALE.CAL: 1 = rate on weight, 2 = rate per unit (qty × rate). */

@@ -5,6 +5,7 @@ import { rupeesToWords } from '../utils/rupeesInWords';
 import {
   saleBillDocTitleFromVfpType,
   saleBillOracleTypeIsCreditNote,
+  saleBillOriginalInvoiceRef,
   saleBillStatusUnitLabel,
   saleBillRateHeaderLabel,
   saleBillRateCalCaption,
@@ -1021,14 +1022,14 @@ export default function SaleBillPrintModal({
                 {isCreditNoteSale ? (
                   <div className="sale-bill-print-inv-row sale-bill-print-inv-cn-ref">
                     <span>
-                      <strong>Invoice no.</strong> {rowFieldAny(first, ['sb_no', 'SB_NO']) || '—'}
+                      <strong>Invoice no.</strong> {saleBillOriginalInvoiceRef(first).no || '—'}
                     </span>
                     <span>
-                      <strong>Type</strong> {rowFieldAny(first, ['sb_type', 'SB_TYPE']) || '—'}
+                      <strong>Type</strong> {saleBillOriginalInvoiceRef(first).type || '—'}
                     </span>
                     <span>
                       <strong>Invoice date</strong>{' '}
-                      {formatLedgerDateDisplay(first.SB_DATE ?? first.sb_date) || '—'}
+                      {formatLedgerDateDisplay(saleBillOriginalInvoiceRef(first).date) || '—'}
                     </span>
                   </div>
                 ) : null}

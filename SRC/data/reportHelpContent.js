@@ -56,7 +56,7 @@ export const CLIENT_GUIDE_INTRO_SECTIONS = [
     '← Back and 🏠 Home — navigation.',
   ]),
   section('Data entry modules (summary)', [
-    'Sales Order → Dispatch Challan → Sale Bill (sales workflow).',
+    'Sales Order → Dispatch Challan → Sale Bill → Sale Return (sales workflow).',
     'Purchase Order → GRN → Purchase Bill (purchase workflow).',
     'Cash / Bank / Journal Entry — CV, BV, JV vouchers.',
     'Production Entry — milling and production lines (posts stock TYPE PR).',
@@ -486,7 +486,21 @@ export const REPORT_HELP = {
         'F2 permissions: Access Denied / You Can Not Add / Edit / Delete from DAL.USERS F2 positions 1–4.',
         'R date & R no (voucher), bill no (supplier invoice), party (search by code, name, or city), broker 11.20, plant.',
         'Lines: qty, B/K/H status, gross/dane/net weight, GST, market fee, labour, freight, TDS.',
-        'Save posts PURCHASE, STOCK (receipt), LEDGER, and BILLS. Print from toolbar.',
+        'Toolbar is in the title bar: Back, Home, List, Print, Posting, Prev, Next, Save.',
+        'Save posts PURCHASE, STOCK (receipt), LEDGER, and BILLS. Posting shows those rows after save.',
+      ]),
+    ],
+  },
+
+  'debit-note-entry': {
+    title: 'Debit Note',
+    summary: 'Debit note entry (PURCHASE type DN), same form as purchase bill.',
+    sections: [
+      section('Use', [
+        'Select the supplier before the bill date. The party purchase bills then open.',
+        'Choose a bill. Bill date, bill no, broker, plant, and every line are copied from that purchase bill.',
+        'Save posts debit note no, party debit, purchase credit, stock as negative receipt, and bills debit against the original purchase R date and R no.',
+        'Print opens the debit note. Posting shows LEDGER, STOCK, and BILLS rows.',
       ]),
     ],
   },
@@ -535,6 +549,43 @@ export const REPORT_HELP = {
       section('Use', [
         'Add/edit/delete per permissions.',
         'Manual bill no on add; print after save from entry or list.',
+        'Posting shows LEDGER, STOCK, and BILLS rows for the saved bill.',
+      ]),
+    ],
+  },
+
+  'sale-return-entry': {
+    title: 'Sale Return',
+    summary: 'Goods return note (SALE.TYPE 4, voucher W). Same entry as sale bill, with the original bill.',
+    sections: [
+      section('Use', [
+        'Select the party. The screen then asks for original bill date, bill no, and B type.',
+        'Pick a retail or tax sale bill for that party, or type the three fields and Use bill.',
+        'Save posts credit note no, party credit, sales debit, stock as negative issue, and bills credit against the original bill.',
+        'Print opens the goods return note.',
+        'Posting shows LEDGER, STOCK, and BILLS rows for the saved goods return.',
+      ]),
+    ],
+  },
+
+  'sale-return-checklist': {
+    title: 'Sale Return Checklist',
+    summary: 'Goods return list filtered to SALE.TYPE 4.',
+    sections: [
+      section('Use', [
+        'Set dates and filters, then run the list.',
+        'Export Pdf, Excel, or WhatsApp. Click a row to print the goods return note.',
+      ]),
+    ],
+  },
+
+  'sale-return-printing': {
+    title: 'Sale Return Printing',
+    summary: 'Print goods return notes / credit notes (SALE.TYPE 4).',
+    sections: [
+      section('Use', [
+        'The type filter starts on goods return.',
+        'Click a row to preview, then Print, PDF, or WhatsApp.',
       ]),
     ],
   },
@@ -722,9 +773,13 @@ const PDF_ORDER = [
   'sales-order-entry',
   'purchase-order-entry',
   'purchase-bill-entry',
+  'debit-note-entry',
   'dispatch-challan-entry',
   'production-entry',
   'sale-bill-entry',
+  'sale-return-entry',
+  'sale-return-checklist',
+  'sale-return-printing',
   'purchase-list',
   'voucher-list',
   'trading-ac',

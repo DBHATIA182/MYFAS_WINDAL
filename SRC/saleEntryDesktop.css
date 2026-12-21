@@ -740,16 +740,22 @@
 
 .app--desktop .slide-25-purchase-bill .pb-lines-section {
   flex: 1 1 auto;
-  min-height: 6rem;
+  min-height: 12rem;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
   padding: 0.3rem 0.4rem;
+}
+
+.app--desktop .slide-25-purchase-bill .pb-lines-section .pb-section-title,
+.app--desktop .slide-25-purchase-bill .pb-lines-hint,
+.app--desktop .slide-25-purchase-bill .dc-lines-scroll-top {
+  flex-shrink: 0;
 }
 
 .app--desktop .slide-25-purchase-bill .pb-lines-wrap {
   flex: 1 1 auto;
-  min-height: 0;
+  min-height: 8.75rem;
   overflow-x: auto;
   overflow-y: auto;
 }

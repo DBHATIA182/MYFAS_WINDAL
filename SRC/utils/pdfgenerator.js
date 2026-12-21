@@ -15,7 +15,7 @@ import {
 import { buildBrokerOsDisplayRows, brokerOsBCodeOf, brokerOsCrFirstFromSchedule } from './brokerOsDisplay';
 import { buildSaleListDisplayRows, saleListMeas, isSaleListCn, saleListBrokerName } from './saleListDisplay';
 import { rupeesToWords } from './rupeesInWords';
-import { saleBillStatusUnitLabel, saleBillRateHeaderLabel, saleBillRateCalCaption, saleBillLineCal, saleBillWeightHeaderLabel } from './saleBillDocTitle';
+import { saleBillStatusUnitLabel, saleBillRateHeaderLabel, saleBillRateCalCaption, saleBillLineCal, saleBillWeightHeaderLabel, saleBillOriginalInvoiceRef } from './saleBillDocTitle';
 import { showSaleBillLessBrokerage } from './saleBillBroker';
 import {
   rowFieldCI,
@@ -2132,11 +2132,12 @@ function buildSaleBillReportHtml(data, metadata) {
   const igstLabel = taxLabel('IGST', saleBillTaxPercentForHeader(lines, f, 'igst_per'));
   const taxSumPdf = Math.abs(Number(t.sumC || 0)) + Math.abs(Number(t.sumS || 0)) + Math.abs(Number(t.sumI || 0));
   const docUpper = String(docTitle || '').toUpperCase();
-  const isCreditNotePdf = docUpper === 'CREDIT NOTE';
+  const isCreditNotePdf = docUpper === 'CREDIT NOTE' || docUpper.includes('GOODS RETURN');
+  const origInv = saleBillOriginalInvoiceRef(f);
   const cnBillNoEsc = escHtml(rowFieldCI(f, 'bill_no') || '—');
-  const sbNoEsc = escHtml(rowFieldAny(f, ['sb_no', 'SB_NO']) || '—');
-  const sbTypeEsc = escHtml(rowFieldAny(f, ['sb_type', 'SB_TYPE']) || '—');
-  const sbDateEsc = escHtml(formatLedgerDateDisplay(f.SB_DATE ?? f.sb_date) || '—');
+  const sbNoEsc = escHtml(origInv.no || '—');
+  const sbTypeEsc = escHtml(origInv.type || '—');
+  const sbDateEsc = escHtml(formatLedgerDateDisplay(origInv.date) || '—');
   const isBillOfSupplyNoTax =
     taxSumPdf < 0.0001 && (docUpper === 'BILL OF SUPPLY' || docUpper === 'CREDIT NOTE');
   /** Line-level discount column only when CGST+SGST+IGST ≠ 0; else discount only in summary after total amount. */

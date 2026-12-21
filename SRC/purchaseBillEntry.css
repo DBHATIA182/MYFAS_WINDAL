@@ -156,8 +156,31 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding-bottom: 3.75rem !important;
-  scroll-padding-bottom: 3.75rem;
+  padding-bottom: 0.5rem !important;
+  scroll-padding-bottom: 0.5rem;
+}
+
+.slide-25-purchase-bill .sale-entry-screen-header {
+  flex-shrink: 0;
+}
+
+.slide-25-purchase-bill .pb-header-payable {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  margin: 0.28rem 0 0;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.78rem;
+  color: #1e3a8a;
+}
+
+.slide-25-purchase-bill .pb-header-payable strong {
+  font-size: 0.95rem;
+}
+
+.slide-25-purchase-bill .pb-header-payable span {
+  color: #64748b;
+  font-size: 0.72rem;
 }
 
 .slide-25-purchase-bill.sale-entry-desktop .pb-desktop-footer-bar {
@@ -207,8 +230,8 @@
    to avoid leaking desktop-specific padding/scroll rules onto the mobile layout */
 .slide-25-purchase-bill.pb-layout--mobile .pb-mobile-body {
   gap: var(--pb-gap);
-  padding-bottom: max(8rem, calc(7rem + env(safe-area-inset-bottom, 0px)));
-  scroll-padding-bottom: 12rem;
+  padding-bottom: 1rem;
+  scroll-padding-bottom: 1rem;
 }
 
 
@@ -975,10 +998,16 @@
 }
 
 .slide-25-purchase-bill .pb-lines-table thead th {
-  font-size: 0.7rem;
-  padding: 0.45rem 0.35rem;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  min-height: 2rem;
+  padding: 0.48rem 0.4rem;
   border-right: 1px solid rgba(255, 255, 255, 0.12);
   white-space: nowrap;
+  overflow: visible;
+  vertical-align: middle;
+  color: #f8fafc;
+  background: #1e3a5f;
 }
 
 .slide-25-purchase-bill .pb-lines-table thead th:last-child {
@@ -1653,9 +1682,11 @@
   display: none;
 }
 
-.slide-25-purchase-bill .sale-entry-screen-header__btns .btn-primary,
-.slide-25-purchase-bill .sale-entry-screen-header__btns .btn-danger {
-  display: none;
+.slide-25-purchase-bill .sale-entry-screen-header__btns {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
 }
 
 @media (max-width: 800px) {
@@ -2664,4 +2695,55 @@
   .slide-25-purchase-bill .pb-lines-table {
     min-width: 82rem;
   }
+}
+
+/* Keep purchase line headers fully visible above the entry row. */
+.slide-25-purchase-bill .pb-lines-desktop {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.slide-25-purchase-bill .pb-lines-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: auto;
+  min-height: 2.05rem;
+  line-height: 1.25;
+  padding: 0.5rem 0.42rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: visible;
+  vertical-align: middle;
+  color: #f8fafc !important;
+  background: #1e3a5f !important;
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.28);
+}
+
+.slide-25-purchase-bill .pb-lines-table--fox .pb-col--sono {
+  min-width: 5rem;
+  max-width: none;
+}
+
+.slide-25-purchase-bill .pb-lines-table--fox .pb-col--item {
+  min-width: 4.75rem;
+}
+
+.slide-25-purchase-bill .pb-lines-table--fox .pb-col--dane {
+  min-width: 4.25rem;
+  max-width: none;
+}
+
+.slide-25-purchase-bill .pb-lines-table--fox .pb-col--cal {
+  min-width: 3.1rem;
+}
+
+.slide-25-purchase-bill .pb-lines-table--fox .pb-col--pct {
+  min-width: 4.1rem;
 }

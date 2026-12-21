@@ -7,7 +7,6 @@ import { DcActionBar } from '../components/DispatchChallanActionBar';
 import { filterCodeNameCityRows, filterItemCodeNameRows } from '../utils/masterSearchFilter';
 
 const reqOpts = { withCredentials: true, timeout: 120000 };
-const PU_TYPE = 'PU';
 const LIST_COL_COUNT = 24;
 
 function highlightMatch(text, q) {
@@ -82,7 +81,8 @@ function openBillFromRow(r, onOpenBill) {
   });
 }
 
-export default function PurchaseBillListScreen({ apiBase, formData, lookups, onClose, onOpenBill }) {
+export default function PurchaseBillListScreen({ apiBase, formData, lookups, onClose, onOpenBill, docType = 'PU' }) {
+  const PU_TYPE = String(docType || 'PU').trim().toUpperCase() || 'PU';
   const compCode = formData.comp_code ?? formData.COMP_CODE;
   const compUid = formData.comp_uid ?? formData.COMP_UID;
   const compName = formData.comp_name ?? formData.COMP_NAME ?? '';
@@ -187,9 +187,9 @@ export default function PurchaseBillListScreen({ apiBase, formData, lookups, onC
       endDate: toDisplayDate(eDate),
       partyLabel,
       itemLabel,
-      typeLabel: 'Purchase bill (PU)',
+      typeLabel: PU_TYPE === 'DN' ? 'Debit note (DN)' : 'Purchase bill (PU)',
     }),
-    [compName, sDate, eDate, partyLabel, itemLabel]
+    [PU_TYPE, compName, sDate, eDate, partyLabel, itemLabel]
   );
 
   const excelRows = useMemo(
@@ -259,7 +259,7 @@ export default function PurchaseBillListScreen({ apiBase, formData, lookups, onC
     setPlantCode('');
   };
 
-  const shareText = `${compName}\nPurchase bill list\n${toDisplayDate(sDate)} to ${toDisplayDate(eDate)}\n${partyLabel}\n${itemLabel}`;
+  const shareText = `${compName}\n${PU_TYPE === 'DN' ? 'Debit note list' : 'Purchase bill list'}\n${toDisplayDate(sDate)} to ${toDisplayDate(eDate)}\n${partyLabel}\n${itemLabel}`;
 
   const hasRows = reportRows.length > 0;
   const listActionButtons = (
@@ -304,7 +304,7 @@ export default function PurchaseBillListScreen({ apiBase, formData, lookups, onC
   return (
     <div className="slide slide-25-purchase-bill-list dc-list-screen">
       <header className="dc-list-screen__head">
-        <h2 className="sale-bill-page__title">Purchase bill list</h2>
+        <h2 className="sale-bill-page__title">{PU_TYPE === 'DN' ? 'Debit note list' : 'Purchase bill list'}</h2>
       </header>
 
       <DcActionBar position="top" label="List actions">

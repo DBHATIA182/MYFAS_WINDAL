@@ -21,7 +21,10 @@ const SALE_LIST_NUMTYPE_TO_PRINT = {
   1: 'SL',
   2: 'CH',
   3: 'SL',
+  4: 'CN',
+  5: 'CN',
   6: 'SE',
+  7: 'SL',
   8: 'CN',
   9: 'RC',
 };
@@ -97,7 +100,7 @@ export default function Slide8({ apiBase, formData, onPrev, onReset, viewMode = 
   const [bTypes, setBTypes] = useState([]);
   const [lookupError, setLookupError] = useState('');
 
-  const [salePtype, setSalePtype] = useState('');
+  const [salePtype, setSalePtype] = useState(() => String(formData?.saleListPtype ?? '').trim());
   const [billNoStart, setBillNoStart] = useState('');
   const [billNoEnd, setBillNoEnd] = useState('');
   const [selectedPlant, setSelectedPlant] = useState('');
@@ -128,10 +131,19 @@ export default function Slide8({ apiBase, formData, onPrev, onReset, viewMode = 
   const lookupRequestSeqRef = useRef(0);
   const saleChartDrillRanRef = useRef(null);
 
+  const saleListIsReturn = String(formData?.saleListPtype ?? salePtype ?? '').trim() === '4';
+  const saleListTitle = saleListIsReturn ? 'Goods return checklist' : 'Sale bill list';
+  const saleListHelpId = saleListIsReturn ? 'sale-return-checklist' : 'sale-list';
+
   const compCode = formData.comp_code ?? formData.COMP_CODE;
   const compUid = formData.comp_uid ?? formData.COMP_UID;
   const compName = formData.comp_name ?? formData.COMP_NAME ?? '';
   const compYear = formData.comp_year ?? formData.COMP_YEAR ?? '';
+
+  useEffect(() => {
+    if (formData?.saleListPtype == null) return;
+    setSalePtype(String(formData.saleListPtype).trim());
+  }, [formData?.saleListPtype]);
 
   useEffect(() => {
     const sRaw = formData.comp_s_dt ?? formData.COMP_S_DT;
@@ -472,9 +484,9 @@ export default function Slide8({ apiBase, formData, onPrev, onReset, viewMode = 
           companyName={compName}
         />
         <div className="list-report-screen__chrome">
-          <SessionInfoLine formData={formData} helpReportId="sale-list" />
+          <SessionInfoLine formData={formData} helpReportId={saleListHelpId} />
           <div className="report-toolbar">
-            <h2>Sale bill list</h2>
+            <h2>{saleListTitle}</h2>
             <div className="toolbar-actions">
               <button
                 type="button"
@@ -582,11 +594,11 @@ export default function Slide8({ apiBase, formData, onPrev, onReset, viewMode = 
       }
       header={
         <FasReportHeader
-          title="Sale bill list"
+          title={saleListTitle}
           onBack={onPrev}
           rightSlot={
             isDesktopView ? (
-              <ReportHelpButton reportId="sale-list" />
+              <ReportHelpButton reportId={saleListHelpId} />
             ) : (
               <button
                 type="button"
@@ -607,7 +619,7 @@ export default function Slide8({ apiBase, formData, onPrev, onReset, viewMode = 
         onKeyDown={handleFormKeyDown}
         className="fas-tb-form-shell fas-slb-form-shell"
       >
-        <TrialBalanceSessionCard compact formData={formData} helpReportId="sale-list" />
+        <TrialBalanceSessionCard compact formData={formData} helpReportId={saleListHelpId} />
 
         {lookupError ? (
           <div className="form-api-error fas-slb-form__lookup-error" role="alert">

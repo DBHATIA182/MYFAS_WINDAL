@@ -4,6 +4,7 @@ import axios from 'axios';
 import { toInputDateString, toOracleDate, toDisplayDate } from '../utils/dateFormat';
 import PurchaseBillPrintModal from '../components/PurchaseBillPrintModal';
 import PurchaseBillListScreen from './PurchaseBillListScreen';
+import SaleBillPostingModal from '../components/SaleBillPostingModal';
 import SaleEntryTopBar from '../components/SaleEntryTopBar';
 import SaleEntryScreenHeader from '../components/SaleEntryScreenHeader';
 import MasterPartyCreateModal, { PartyAddButton } from '../components/MasterPartyCreateModal';
@@ -19,7 +20,6 @@ import {
 } from '../utils/masterSearchFilter';
 
 const reqOpts = { withCredentials: true, timeout: 120000 };
-const PU_TYPE = 'PU';
 const PB_STATUS_VALID = new Set(['B', 'K', 'H']);
 
 function normalizeItemCode(raw) {
@@ -732,7 +732,10 @@ function emptyLine(defaultPlant = '', defaultStkDate = '') {
   };
 }
 
-export default function Slide25PurchaseBill({ apiBase, formData, userName, onPrev, onReset }) {
+export default function Slide25PurchaseBill({ apiBase, formData, userName, onPrev, onReset, debitNote = false }) {
+  const PU_TYPE = debitNote ? 'DN' : 'PU';
+  const docTitle = debitNote ? 'Debit Note' : 'Purchase bill';
+  const docNoun = debitNote ? 'debit note' : 'purchase bill';
   const rNoRef = useRef('');
   const slotGenRef = useRef(0);
   const rDateInputRef = useRef(null);
@@ -768,6 +771,13 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
   const [plantCode, setPlantCode] = useState('');
   const [lines, setLines] = useState([emptyLine()]);
   const [postedNew, setPostedNew] = useState(false);
+  const [postingOpen, setPostingOpen] = useState(false);
+  const [puRNo, setPuRNo] = useState('');
+  const [puRDateYmd, setPuRDateYmd] = useState('');
+  const [origPromptOpen, setOrigPromptOpen] = useState(false);
+  const [origPromptErr, setOrigPromptErr] = useState('');
+  const [origSourceRows, setOrigSourceRows] = useState([]);
+  const [origSourceLoading, setOrigSourceLoading] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [printParams, setPrintParams] = useState(null);
   const [listScreenOpen, setListScreenOpen] = useState(false);
@@ -1487,6 +1497,13 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
       const bd = h0.BILL_DATE ?? h0.bill_date;
       setBillDateYmd(toInputDateString(bd) || toInputDateString(h0.R_DATE ?? h0.r_date) || '');
       setSupplierBillNo(String(h0.BILL_NO ?? h0.bill_no ?? '').trim());
+      const savedPuRNo = h0.PU_R_NO ?? h0.pu_r_no;
+      if (savedPuRNo != null && String(savedPuRNo).trim() !== '' && Number(savedPuRNo) !== 0) {
+        setPuRNo(String(savedPuRNo).trim());
+      } else {
+        setPuRNo('');
+      }
+      setPuRDateYmd(toInputDateString(h0.PU_R_DATE ?? h0.pu_r_date) || '');
       setMfeePer(Number(h0.MFEE_PER ?? h0.mfee_per ?? 0) || 0);
       setMfeeAmt(Number(h0.MFEE_AMT ?? h0.mfee_amt ?? 0) || 0);
       setMfeeCode(String(h0.MFEE_CODE ?? h0.mfee_code ?? '').trim());
@@ -1552,26 +1569,18 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
     setLoading(true);
     setErr('');
     try {
-      const [pRes, cRes, lRes, mpRes] = await Promise.all([
+      const [pRes, cRes, mpRes] = await Promise.all([
         axios.get(`${apiBase}/api/purchase-bill-user-permissions`, { params: permParams, ...reqOpts }),
         axios.get(`${apiBase}/api/purchase-bill-form-context`, {
           params: { comp_code: compCode, comp_uid: compUid, ...(compYearLogin ? { comp_year: compYearLogin } : {}) },
           ...reqOpts,
         }),
-        axios.get(`${apiBase}/api/purchase-bill-lookups`, { params: { comp_code: compCode, comp_uid: compUid }, ...reqOpts }),
         axios.get(`${apiBase}/api/master-party-user-permissions`, { params: permParams, ...reqOpts }),
       ]);
       setPerm(pRes.data);
       setMasterPartyPerm(mpRes.data);
       setCtx(cRes.data);
       const defaultPc = String(cRes.data?.G_PLANT_CODE ?? '').trim();
-      setLookups({
-        parties: lRes.data?.parties || [],
-        brokers: lRes.data?.brokers || [],
-        items: lRes.data?.items || [],
-        plants: lRes.data?.plants || [],
-        expenseCodes: lRes.data?.expenseCodes || [],
-      });
       if (defaultPc) {
         setPlantCode(defaultPc);
         setLines([emptyLine(defaultPc, rDateYmd)]);
@@ -1581,6 +1590,22 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
       setErr(e?.response?.data?.error || e.message || 'Load failed');
     } finally {
       setLoading(false);
+    }
+
+    try {
+      const lRes = await axios.get(`${apiBase}/api/purchase-bill-lookups`, {
+        params: { comp_code: compCode, comp_uid: compUid },
+        ...reqOpts,
+      });
+      setLookups({
+        parties: lRes.data?.parties || [],
+        brokers: lRes.data?.brokers || [],
+        items: lRes.data?.items || [],
+        plants: lRes.data?.plants || [],
+        expenseCodes: lRes.data?.expenseCodes || [],
+      });
+    } catch (e) {
+      setErr((prev) => prev || e?.response?.data?.error || e.message || 'Could not load party, item, and plant lists');
     }
   }, [apiBase, compCode, compUid, compYearLogin, permParams]);
 
@@ -1596,7 +1621,7 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
     });
     const next = data?.next_r_no;
     if (next != null && next !== '') setRNo(String(next));
-  }, [apiBase, compCode, compUid]);
+  }, [apiBase, compCode, compUid, PU_TYPE]);
 
   useEffect(() => {
     if (loading || mode !== 'new' || postedNew) return;
@@ -1650,7 +1675,7 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
           setMode('new');
           setPostedNew(false);
           setLines([emptyLine(defaultPlantCode || String(plantCode ?? '').trim(), dateYmd || rDateYmd)]);
-          showNotice('No purchase bill at this slot — ready for new entry.');
+          showNotice(`No ${docNoun} at this slot — ready for new entry.`);
           return;
         }
         const rd = rows[0].R_DATE ?? rows[0].r_date;
@@ -1664,7 +1689,7 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
         setErr(e?.response?.data?.error || e.message || 'Load failed');
       }
     },
-    [apiBase, compCode, compUid, applyRowsFromApi, can.canEdit, can.canDelete, rDateYmd, showNotice, defaultPlantCode, plantCode]
+    [apiBase, compCode, compUid, PU_TYPE, applyRowsFromApi, can.canEdit, can.canDelete, rDateYmd, showNotice, defaultPlantCode, plantCode]
   );
 
   const openBillFromList = useCallback(
@@ -1695,6 +1720,9 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
     setBkCode('');
     setBrokerSearch('');
     setSupplierBillNo('');
+    setPuRNo('');
+    setPuRDateYmd('');
+    setOrigPromptOpen(false);
     const docYmd = defaultDocDateInFinYear(fyMinYmd, fyMaxYmd) || rDateYmd;
     setBillDateYmd(docYmd);
     const pc = defaultPlantCode || String(plantCode ?? '').trim();
@@ -1753,6 +1781,11 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
     }
     if (!code) {
       showNotice('Select party.');
+      return;
+    }
+    if (debitNote && saveMode !== 'delete' && (!String(puRNo ?? '').trim() || !puRDateYmd)) {
+      showNotice('Select the original purchase R date and R no.');
+      setOrigPromptOpen(true);
       return;
     }
     if (saveMode !== 'delete' && !effectivePlantCode) {
@@ -1822,6 +1855,8 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
           plant_code: normalizePlantCode(effectivePlantCode),
           bill_date: toOracleDate(billDateYmd) || rDateOracle,
           bill_no: supplierBillNo,
+          pu_r_no: debitNote ? String(puRNo ?? '').trim() : undefined,
+          pu_r_date: debitNote ? toOracleDate(puRDateYmd) || undefined : undefined,
           mfee_per: Number(mfeePer) || 0,
           mfee_amt: clampCharge(mfeeAmt),
           mfee_code: mfeeCode ? Number(mfeeCode) : undefined,
@@ -1874,14 +1909,22 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
       };
       const { data } = await axios.post(`${apiBase}/api/purchase-bill-save`, payload, reqOpts);
       if (saveMode === 'delete') {
-        setMsg('Purchase bill deleted.');
+        setMsg(debitNote ? 'Debit note deleted.' : 'Purchase bill deleted.');
         setMode('new');
         clearForNew();
       } else {
         setRNo(String(data?.r_no ?? rNo));
         setPostedNew(saveMode === 'add');
         setMode('edit');
-        setMsg(saveMode === 'add' ? 'Purchase bill saved.' : 'Purchase bill updated.');
+        setMsg(
+          saveMode === 'add'
+            ? debitNote
+              ? 'Debit note saved.'
+              : 'Purchase bill saved.'
+            : debitNote
+              ? 'Debit note updated.'
+              : 'Purchase bill updated.'
+        );
       }
     } catch (e) {
       showError(e?.response?.data?.error || e.message || 'Save failed');
@@ -1898,7 +1941,7 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
       type: PU_TYPE,
       oracleDt: rDateOracle,
       rNo: rn,
-      label: `Purchase bill — PU / ${rn} / ${toDisplayDate(rDateYmd)}`,
+      label: `${docTitle} — ${PU_TYPE} / ${rn} / ${toDisplayDate(rDateYmd)}`,
     });
     setPrintOpen(true);
   };
@@ -1911,14 +1954,83 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
     focusPbLineSoNo(0);
   }, []);
 
-  const applyPartyPick = useCallback((pc) => {
-    setCode(String(pc ?? '').trim());
-    setPartyFinderOpen(false);
-    setPartyBrowseOpen(false);
-    setPartySearch('');
-    setPartyHi(0);
-    focusAfterPartyPick();
-  }, []);
+  const loadPartyPurchases = useCallback(
+    async (partyCode) => {
+      if (!debitNote || !compCode || !compUid || !partyCode) return;
+      setOrigSourceLoading(true);
+      setOrigPromptErr('');
+      try {
+        const { data } = await axios.get(`${apiBase}/api/purchase-bill-party-purchases`, {
+          params: { comp_code: compCode, comp_uid: compUid, code: partyCode },
+          ...reqOpts,
+        });
+        setOrigSourceRows(Array.isArray(data) ? data : []);
+      } catch (e) {
+        setOrigSourceRows([]);
+        setOrigPromptErr(e?.response?.data?.error || e.message || 'Could not load purchase bills.');
+      } finally {
+        setOrigSourceLoading(false);
+      }
+    },
+    [apiBase, compCode, compUid, debitNote]
+  );
+
+  const applyOriginalPurchase = useCallback(
+    async (rNoPick, rDatePick) => {
+      const rn = String(rNoPick ?? '').trim();
+      const ymd = String(rDatePick ?? '').trim();
+      const slotOracle = toOracleDate(ymd);
+      if (!rn || !slotOracle) {
+        setOrigPromptErr('Enter the original purchase R date and R no.');
+        return;
+      }
+      try {
+        const { data } = await axios.get(`${apiBase}/api/purchase-bill-raw`, {
+          params: { comp_code: compCode, comp_uid: compUid, type: 'PU', r_date: slotOracle, r_no: rn },
+          ...reqOpts,
+        });
+        const rows = Array.isArray(data) ? data : [];
+        if (!rows.length) {
+          setOrigPromptErr('No purchase bill at that R date and R no.');
+          return;
+        }
+        const party = String(rows[0].CODE ?? rows[0].code ?? '').trim();
+        if (code && party && party !== String(code).trim()) {
+          setOrigPromptErr('That purchase bill belongs to another party.');
+          return;
+        }
+        applyRowsFromApi(rows);
+        setPuRNo(rn);
+        setPuRDateYmd(ymd);
+        setCode(String(code || party).trim());
+        setOrigPromptOpen(false);
+        setOrigPromptErr('');
+        focusPbLineSoNo(0);
+      } catch (e) {
+        setOrigPromptErr(e?.response?.data?.error || e.message || 'Could not load the purchase bill.');
+      }
+    },
+    [apiBase, applyRowsFromApi, code, compCode, compUid]
+  );
+
+  const applyPartyPick = useCallback(
+    (pc) => {
+      const partyCode = String(pc ?? '').trim();
+      setCode(partyCode);
+      setPartyFinderOpen(false);
+      setPartyBrowseOpen(false);
+      setPartySearch('');
+      setPartyHi(0);
+      if (debitNote && mode === 'new') {
+        setOrigPromptErr('');
+        setOrigPromptOpen(true);
+        void loadPartyPurchases(partyCode);
+        return;
+      }
+      focusAfterPartyPick();
+    },
+    [debitNote, focusAfterPartyPick, loadPartyPurchases, mode]
+  );
 
   const tryOpenMasterParty = useCallback(
     (schedule) => {
@@ -1958,7 +2070,7 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
     return (
       <div className="slide slide-25-purchase-bill slide-25-purchase-bill--loading">
         <div className="sale-bill-loading-card">
-          <h2 className="sale-bill-page__title">Purchase bill</h2>
+          <h2 className="sale-bill-page__title">{docTitle}</h2>
           <p className="sale-bill-loading-card__text">Loading…</p>
         </div>
       </div>
@@ -1997,6 +2109,7 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
         apiBase={apiBase}
         formData={formData}
         lookups={lookups}
+        docType={PU_TYPE}
         onClose={() => setListScreenOpen(false)}
         onOpenBill={(row) => void openBillFromList(row)}
       />
@@ -2012,42 +2125,75 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
       }}
       role="presentation"
     >
-      {isCompactMobile ? (
-        <SaleEntryScreenHeader
-          title="Purchase bill"
-          topBar={
-            <SaleEntryTopBar
-              formData={formData}
-              ctx={ctx}
-              userName={userName}
-              can={can}
-              helpReportId="purchase-bill-entry"
-            />
-          }
-          nav={showPbNav ? pbNavButtons : null}
+      <SaleBillPostingModal
+        open={postingOpen}
+        apiBase={apiBase}
+        compCode={compCode}
+        compUid={compUid}
+        billDateYmd={rDateYmd}
+        billNo={rNo}
+        vrType={PU_TYPE}
+        title={docTitle}
+        apiPath="/api/purchase-bill-posting"
+        purchasePosting
+        onClose={() => setPostingOpen(false)}
+      />
+      <SaleEntryScreenHeader
+        title={docTitle}
+        topBar={
+          <SaleEntryTopBar
+            formData={formData}
+            ctx={ctx}
+            userName={userName}
+            can={can}
+            helpReportId={debitNote ? 'debit-note-entry' : 'purchase-bill-entry'}
+          />
+        }
+        nav={showPbNav ? pbNavButtons : null}
+        extra={
+          <p className="pb-header-payable">
+            Net payable <strong>{fmtRs(netPayable)}</strong>
+            <span>Net amount {fmtRs(billAmt)}</span>
+          </p>
+        }
+      >
+        <button type="button" className="btn btn-secondary" onClick={onPrev}>
+          ← Back
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onReset} title="Home">
+          Home
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setListScreenOpen(true)}>
+          List
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={openPrint}>
+          Print
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={() => setPostingOpen(true)}
+          disabled={!String(rNo ?? '').trim() || !rDateYmd || (mode === 'new' && !postedNew)}
+          title="Show ledger, stock, and bills posting"
         >
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
+          Posting
+        </button>
+        {mode === 'delete' && can.canDelete ? (
+          <button type="button" className="btn btn-primary" onClick={() => void handleSave('delete')}>
+            Delete
           </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onReset} title="Home">
-            Home
+        ) : null}
+        {mode === 'new' && can.canAdd ? (
+          <button type="button" className="btn btn-primary" onClick={() => void handleSave('add')}>
+            {debitNote ? 'Save debit note' : 'Save bill'}
           </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setListScreenOpen(true)}>
-            List
+        ) : null}
+        {mode === 'edit' && can.canEdit ? (
+          <button type="button" className="btn btn-primary" onClick={() => void handleSave('edit')}>
+            Update
           </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={openPrint}>
-            Print
-          </button>
-        </SaleEntryScreenHeader>
-      ) : (
-        <SaleEntryTopBar
-          formData={formData}
-          ctx={ctx}
-          userName={userName}
-          can={can}
-          helpReportId="purchase-bill-entry"
-        />
-      )}
+        ) : null}
+      </SaleEntryScreenHeader>
 
       <div className={isCompactMobile ? 'pb-mobile-shell' : 'pb-entry-card'}>
       <div className={isCompactMobile ? 'pb-mobile-body' : 'sale-entry-desktop__body'}>
@@ -2088,6 +2234,7 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
                     />
                   </div>
                 </label>
+                {!debitNote ? (
                 <label className="dc-header-field dc-header-field--billdt">
                   <span className="dc-header-k">Bill dt</span>
                   <div className="pb-date-input-wrap pb-bill-date-wrap">
@@ -2102,6 +2249,7 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
                     />
                   </div>
                 </label>
+                ) : null}
               </div>
             ) : (
               <label className="dc-header-field dc-header-field--rdate">
@@ -2148,7 +2296,7 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
                 </button>
               </div>
             </label>
-            {!isCompactMobile ? (
+            {!isCompactMobile && !debitNote ? (
               <label className="dc-header-field dc-header-field--billdt">
                 <span className="dc-header-k">Bill dt</span>
                 <input
@@ -2162,6 +2310,8 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
                 />
               </label>
             ) : null}
+            {!debitNote ? (
+            <>
             <label className="dc-header-field dc-header-field--bno">
               <span className="dc-header-k">Bill no</span>
               <input
@@ -2196,6 +2346,8 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
                 })}
               </select>
             </label>
+            </>
+            ) : null}
           </div>
         </section>
 
@@ -2636,6 +2788,75 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
             />
           ) : null}
         </section>
+
+        {debitNote ? (
+          <section className="sale-bill-section sale-bill-section--card pb-header-compact">
+            <h3 className="sale-bill-section__title">Bill from purchase</h3>
+            <p className="sale-bill-section__hint">
+              Select the party first. The purchase bills for that party open next. Choosing a bill fills bill date, bill no, and the lines.
+            </p>
+            <div className="dc-header-row dc-header-row--top pb-header-compact__row1">
+              <label className="dc-header-field dc-header-field--billdt">
+                <span className="dc-header-k">Bill dt</span>
+                <input
+                  type="date"
+                  className="form-input dc-header-control pb-bill-date-input"
+                  value={billDateYmd}
+                  disabled={fieldsDisabled}
+                  min={fyMinYmd || undefined}
+                  max={fyMaxYmd || undefined}
+                  onChange={(e) => setBillDateYmd(e.target.value)}
+                />
+              </label>
+              <label className="dc-header-field dc-header-field--bno">
+                <span className="dc-header-k">Bill no</span>
+                <input
+                  className="form-input dc-header-control pb-bill-no-input"
+                  inputMode="numeric"
+                  maxLength={16}
+                  value={supplierBillNo}
+                  disabled={fieldsDisabled}
+                  placeholder="16 digits"
+                  onChange={(e) => setSupplierBillNo(parseBillNo16(e.target.value))}
+                />
+              </label>
+              <label className="dc-header-field dc-header-field--plant">
+                <span className="dc-header-k">
+                  Plant <span className="pb-required">*</span>
+                </span>
+                <select
+                  className="form-input dc-header-control pb-plant-select"
+                  value={effectivePlantCode}
+                  required
+                  disabled={fieldsDisabled}
+                  onChange={(e) => setPlantCode(normalizePlantCode(e.target.value))}
+                >
+                  {!effectivePlantCode ? <option value="">Select plant</option> : null}
+                  {plantOptions.map((pl) => {
+                    const pc = String(pl.PLANT_CODE ?? pl.plant_code ?? '');
+                    return (
+                      <option key={`dn-${pc}`} value={pc}>
+                        {pc} — {pl.PLANT_NAME ?? pl.plant_name}
+                      </option>
+                    );
+                  })}
+                </select>
+              </label>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={fieldsDisabled || !code}
+                onClick={() => {
+                  setOrigPromptErr('');
+                  setOrigPromptOpen(true);
+                  if (code) void loadPartyPurchases(code);
+                }}
+              >
+                Party bills
+              </button>
+            </div>
+          </section>
+        ) : null}
 
         <section className="sale-bill-section sale-bill-section--card dc-lines-section sale-entry-desktop__lines pb-lines-section">
           <h3 className="pb-section-title">Line items</h3>
@@ -3556,125 +3777,7 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
 
       </div>
 
-      {isCompactMobile ? (
-      <footer className="pb-sticky-footer" role="contentinfo">
-        <div className="pb-sticky-footer__hero">
-          <button
-            type="button"
-            className="pb-sticky-footer__breakdown-btn"
-            onClick={() => setShowFooterBreakdown((v) => !v)}
-            aria-expanded={showFooterBreakdown}
-          >
-            {showFooterBreakdown ? '▲' : '▼'} Details
-          </button>
-          <div className="pb-sticky-footer__hero-text">
-            <span className="pb-sticky-footer__hero-k">Net payable</span>
-            <span className="pb-sticky-footer__hero-v">{fmtRs(netPayable)}</span>
-            <span className="pb-sticky-footer__hero-sub">Net amount {fmtRs(billAmt)}</span>
-          </div>
-          {showFooterBreakdown ? (
-            <div className="pb-sticky-footer__breakdown" role="region" aria-label="Amount breakdown">
-              <span>Lines {fmtRs(lineTotals.amount)}</span>
-              <span>− Dis {fmtRs(lineTotals.dis)}</span>
-              <span>+ Tax {fmtRs(lineTotals.cg + lineTotals.sg + lineTotals.ig)}</span>
-              <span>− TDS {fmtRs(ntdsAmt)}</span>
-            </div>
-          ) : null}
-        </div>
-        <div className="pb-sticky-footer__actions">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            Back
-          </button>
-          {mode === 'delete' && can.canDelete ? (
-            <button type="button" className="btn btn-danger" onClick={() => void handleSave('delete')}>
-              Delete
-            </button>
-          ) : null}
-          {mode === 'new' && can.canAdd ? (
-            <button type="button" className="btn btn-primary" onClick={() => void handleSave('add')}>
-              Save bill
-            </button>
-          ) : null}
-          {mode === 'edit' && can.canEdit ? (
-            <button type="button" className="btn btn-primary" onClick={() => void handleSave('edit')}>
-              Update
-            </button>
-          ) : null}
-        </div>
-      </footer>
-      ) : null}
-
       </div>
-
-      {!isCompactMobile
-        ? createPortal(
-            <footer className="pb-desktop-footer-bar pb-desktop-footer-bar--portal" role="contentinfo">
-              <div className="pb-desktop-footer-payable">
-                <span className="pb-desktop-footer-payable__label">Net payable</span>
-                <span className="pb-desktop-footer-payable__value">{fmtRs(netPayable)}</span>
-                <span className="pb-desktop-footer-payable__sub">Net amount {fmtRs(billAmt)}</span>
-              </div>
-              <div className="pb-desktop-footer-actions">
-                <div className="pb-desktop-footer-group">
-                  <button type="button" className="pb-desktop-action-btn pb-desktop-action-btn--nav" onClick={onPrev}>
-                    ← Back
-                  </button>
-                  <button type="button" className="pb-desktop-action-btn pb-desktop-action-btn--nav" onClick={onReset}>
-                    Home
-                  </button>
-                  <button
-                    type="button"
-                    className="pb-desktop-action-btn pb-desktop-action-btn--nav"
-                    onClick={() => setListScreenOpen(true)}
-                  >
-                    List
-                  </button>
-                  <button type="button" className="pb-desktop-action-btn pb-desktop-action-btn--nav" onClick={openPrint}>
-                    Print
-                  </button>
-                </div>
-                {showPbNav ? (
-                  <div className="pb-desktop-footer-group pb-desktop-footer-group--rno">
-                    <button
-                      type="button"
-                      className="pb-desktop-action-btn pb-desktop-action-btn--nav"
-                      disabled={fieldsDisabled}
-                      onClick={() => stepRNo(-1)}
-                    >
-                      ← Prev
-                    </button>
-                    <button
-                      type="button"
-                      className="pb-desktop-action-btn pb-desktop-action-btn--nav"
-                      disabled={fieldsDisabled}
-                      onClick={() => stepRNo(1)}
-                    >
-                      Next →
-                    </button>
-                  </div>
-                ) : null}
-                <div className="pb-desktop-footer-group pb-desktop-footer-group--crud">
-                  {mode === 'delete' && can.canDelete ? (
-                    <button type="button" className="pb-desktop-action-btn pb-desktop-action-btn--delete" onClick={() => void handleSave('delete')}>
-                      Delete
-                    </button>
-                  ) : null}
-                  {mode === 'new' && can.canAdd ? (
-                    <button type="button" className="pb-desktop-action-btn pb-desktop-action-btn--save" onClick={() => void handleSave('add')}>
-                      Save bill
-                    </button>
-                  ) : null}
-                  {mode === 'edit' && can.canEdit ? (
-                    <button type="button" className="pb-desktop-action-btn pb-desktop-action-btn--save" onClick={() => void handleSave('edit')}>
-                      Update
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            </footer>,
-            document.body
-          )
-        : null}
 
       <MasterPartyCreateModal
         open={masterPartyOpen}
@@ -3721,6 +3824,82 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, onPre
         billParams={printParams}
         companyName={formData.comp_name ?? formData.COMP_NAME ?? ''}
       />
+
+      {debitNote && origPromptOpen
+        ? createPortal(
+            <div className="sale-bill-save-toast-overlay" role="presentation">
+              <div
+                className="sale-bill-save-toast-card sale-return-bill-card"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="pb-orig-bill-title"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h3 id="pb-orig-bill-title" className="sale-return-bill-card__title">
+                  Party purchase bills
+                </h3>
+                <p className="sale-return-bill-card__hint">
+                  Select a purchase bill. Bill date, bill no, broker, plant, and all lines are copied into this debit note.
+                </p>
+                {origPromptErr ? <p className="sale-return-bill-card__err">{origPromptErr}</p> : null}
+                <div className="pb-dn-bill-list" role="listbox" aria-label="Purchase bills for this party">
+                  {origSourceLoading ? <p>Loading purchase bills…</p> : null}
+                  {!origSourceLoading && origSourceRows.length === 0 ? (
+                    <p>No purchase bill found for this party.</p>
+                  ) : null}
+                  {origSourceRows.length > 0 ? (
+                    <table className="pb-dn-bill-table">
+                      <thead>
+                        <tr>
+                          <th>R date</th>
+                          <th>R no</th>
+                          <th>Bill no</th>
+                          <th>Bill date</th>
+                          <th>Item</th>
+                          <th>St</th>
+                          <th className="num">Qty</th>
+                          <th className="num">Weight</th>
+                          <th className="num">Rate</th>
+                          <th>Plant</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {origSourceRows.map((b, idx) => {
+                          const rn = String(b.R_NO ?? b.r_no ?? '').trim();
+                          const rd = String(b.R_DATE ?? b.r_date ?? '').trim();
+                          const ymd = toInputDateString(rd) || '';
+                          return (
+                            <tr
+                              key={`${rn}-${rd}-${idx}`}
+                              onClick={() => void applyOriginalPurchase(rn, ymd)}
+                            >
+                              <td>{rd}</td>
+                              <td>{rn}</td>
+                              <td>{String(b.BILL_NO ?? b.bill_no ?? '').trim() || '—'}</td>
+                              <td>{String(b.BILL_DATE ?? b.bill_date ?? '').trim() || '—'}</td>
+                              <td>{String(b.ITEM_CODE ?? b.item_code ?? '').trim()}</td>
+                              <td>{String(b.STATUS ?? b.status ?? '').trim()}</td>
+                              <td className="num">{String(b.QNTY ?? b.qnty ?? '')}</td>
+                              <td className="num">{String(b.WEIGHT ?? b.weight ?? '')}</td>
+                              <td className="num">{String(b.RATE ?? b.rate ?? '')}</td>
+                              <td>{String(b.PLANT_CODE ?? b.plant_code ?? '').trim()}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  ) : null}
+                </div>
+                <div className="sale-return-bill-card__actions">
+                  <button type="button" className="btn btn-secondary" onClick={() => setOrigPromptOpen(false)}>
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
 
       {msg || err
         ? createPortal(

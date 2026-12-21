@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { toInputDateString, toOracleDate, toDisplayDate, normalizeHtmlDateValue } from '../utils/dateFormat';
 import SaleBillPrintModal from '../components/SaleBillPrintModal';
+import SaleBillPostingModal from '../components/SaleBillPostingModal';
 import SaleEntryTopBar from '../components/SaleEntryTopBar';
 import SaleEntryScreenHeader from '../components/SaleEntryScreenHeader';
 import MasterPartyCreateModal, { PartyAddButton } from '../components/MasterPartyCreateModal';
@@ -16,8 +17,8 @@ const SALE_LIST_NUMTYPE_TO_PRINT = {
   1: 'SL',
   2: 'CH',
   3: 'SL',
-  4: 'SL',
-  5: 'SL',
+  4: 'CN',
+  5: 'CN',
   6: 'SE',
   7: 'SL',
   8: 'CN',
@@ -498,7 +499,7 @@ function selectAllOnFocus(e) {
   });
 }
 
-export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, onReset, viewMode = 'desktop' }) {
+export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, onReset, viewMode = 'desktop', saleReturn = false }) {
   const isMobileView = viewMode === 'mobile';
   const lastPostedBillRef = useRef(null);
   /** Bumps when a new bill-slot fetch starts; stale responses must not overwrite UI (Prev vs late Next). */
@@ -528,8 +529,17 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
   const [err, setErr] = useState('');
 
   const [invoiceKind, setInvoiceKind] = useState('retail');
-  const typeNum = invoiceKind === 'tax' ? 3 : 1;
-  const vrType = invoiceKind === 'tax' ? 'Y' : 'S';
+  const typeNum = saleReturn ? 4 : invoiceKind === 'tax' ? 3 : 1;
+  const vrType = saleReturn ? 'W' : invoiceKind === 'tax' ? 'Y' : 'S';
+  const docTitle = saleReturn ? 'Goods Return Note' : 'Sale bill';
+  const billNoLabel = saleReturn ? 'C.N.No' : 'Bill no';
+  const [rbNo, setRbNo] = useState('');
+  const [rbDateYmd, setRbDateYmd] = useState('');
+  const [rbType, setRbType] = useState('N');
+  const [returnPromptOpen, setReturnPromptOpen] = useState(false);
+  const [returnSourceRows, setReturnSourceRows] = useState([]);
+  const [returnSourceLoading, setReturnSourceLoading] = useState(false);
+  const [returnPromptErr, setReturnPromptErr] = useState('');
 
   const [bType, setBType] = useState('N');
   const [billDateYmd, setBillDateYmd] = useState(() => toInputDateString(new Date()));
@@ -538,6 +548,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
   const [saleInvNo, setSaleInvNo] = useState('');
   /** After first successful Save new bill, further saves use edit until Next bill clears the form. */
   const [postedNewBill, setPostedNewBill] = useState(false);
+  const [postingOpen, setPostingOpen] = useState(false);
 
   useEffect(() => {
     billNoRef.current = String(billNo ?? '').trim();
@@ -919,6 +930,12 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
       setBilledFinderOpen(false);
       setShippedFinderOpen(false);
       setBrokerHi(0);
+      if (saleReturn && modeRef.current === 'new') {
+        setReturnPromptErr('');
+        setReturnPromptOpen(true);
+        void loadReturnSourceBills(v);
+        return;
+      }
       if (!String(bCode ?? '').trim()) {
         setBrokerSearch('');
         setBrokerFinderOpen(true);
@@ -926,8 +943,44 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         scheduleFocusBroker();
       }
     },
-    [parties, ctx, bCode, scheduleFocusBroker]
+    [parties, ctx, bCode, scheduleFocusBroker, saleReturn]
   );
+
+  const loadReturnSourceBills = useCallback(
+    async (partyCode) => {
+      if (!saleReturn || !compCode || !compUid || !partyCode) return;
+      setReturnSourceLoading(true);
+      setReturnPromptErr('');
+      try {
+        const { data } = await axios.get(`${apiBase}/api/sale-return-source-bills`, {
+          params: { comp_code: compCode, comp_uid: compUid, code: partyCode },
+          ...reqOpts,
+        });
+        setReturnSourceRows(Array.isArray(data) ? data : []);
+      } catch (e) {
+        setReturnSourceRows([]);
+        setReturnPromptErr(e?.response?.data?.error || e.message || 'Could not load sale bills for this party.');
+      } finally {
+        setReturnSourceLoading(false);
+      }
+    },
+    [apiBase, compCode, compUid, saleReturn]
+  );
+
+  const returnBillChoices = useMemo(() => {
+    const seen = new Set();
+    const out = [];
+    for (const r of returnSourceRows) {
+      const bn = String(r.BILL_NO ?? r.bill_no ?? '').trim();
+      const ymd = toInputDateString(r.BILL_DATE ?? r.bill_date);
+      const bt = String(r.B_TYPE ?? r.b_type ?? 'N').trim().slice(0, 1) || 'N';
+      const key = `${bn}|${ymd}|${bt}`;
+      if (!bn || seen.has(key)) continue;
+      seen.add(key);
+      out.push({ bill_no: bn, bill_date: ymd, b_type: bt, type: r.TYPE ?? r.type });
+    }
+    return out;
+  }, [returnSourceRows]);
 
   const tryOpenNewParty = useCallback(
     (target, schedule, lockSchedule = true) => {
@@ -977,7 +1030,11 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         setBilledFinderOpen(false);
         setShippedFinderOpen(false);
         setBrokerHi(0);
-        if (!String(bCode ?? '').trim()) {
+        if (saleReturn && modeRef.current === 'new') {
+          setReturnPromptErr('');
+          setReturnPromptOpen(true);
+          void loadReturnSourceBills(pc);
+        } else if (!String(bCode ?? '').trim()) {
           setBrokerSearch('');
           setBrokerFinderOpen(true);
           pendingBrokerFocusRef.current = true;
@@ -990,7 +1047,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         setShippedSearch('');
       }
     },
-    [masterPartyModal, code, ctx, bCode, scheduleFocusBroker]
+    [masterPartyModal, code, ctx, bCode, scheduleFocusBroker, saleReturn, loadReturnSourceBills]
   );
 
   const applyItemToLine = (idx, itemCode) => {
@@ -1418,6 +1475,12 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
     setPickListDateYmd('');
     setPickListBillNo('');
     setBillDateYmd(toInputDateString(new Date()));
+    setRbNo('');
+    setRbDateYmd('');
+    setRbType('N');
+    setReturnPromptOpen(false);
+    setReturnSourceRows([]);
+    setReturnPromptErr('');
   }, [ctx?.G_PLANT_CODE, ctx?.G_ROFF_CODE, ctx?.g_roff_code]);
 
   const applySaleBillRowsFromApi = useCallback(
@@ -1465,6 +1528,16 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
       setTpt(String(first.TPT ?? first.tpt ?? ''));
       setGrNo(String(first.GR_NO ?? first.gr_no ?? ''));
       setSaleInvNo(String(first.SALE_INV_NO ?? first.sale_inv_no ?? ''));
+      if (saleReturn) {
+        const savedRbNo = first.RB_NO ?? first.rb_no;
+        if (savedRbNo != null && String(savedRbNo).trim() !== '' && Number(savedRbNo) !== 0) {
+          setRbNo(String(savedRbNo).trim());
+        }
+        const savedRbDate = toInputDateString(first.RB_DATE ?? first.rb_date);
+        if (savedRbDate) setRbDateYmd(savedRbDate);
+        const savedRbType = String(first.RB_TYPE ?? first.rb_type ?? '').trim();
+        if (savedRbType) setRbType(savedRbType.slice(0, 1).toUpperCase());
+      }
       setLines(
         rows.map((r, i) => {
           const ic = String(r.ITEM_CODE ?? r.item_code ?? '').trim();
@@ -1506,8 +1579,58 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         })
       );
     },
-    [scheduleFocusBroker, lookups.items, parties]
+    [scheduleFocusBroker, lookups.items, parties, saleReturn]
   );
+
+  const confirmReturnSourceBill = useCallback(async () => {
+    const partyCode = String(code ?? '').trim();
+    const bn = String(rbNo ?? '').trim();
+    const bt = String(rbType ?? '').trim().slice(0, 1).toUpperCase();
+    if (!partyCode) {
+      setReturnPromptErr('Select billed-to party.');
+      return;
+    }
+    if (!bn) {
+      setReturnPromptErr('Enter the original bill no.');
+      return;
+    }
+    if (!rbDateYmd) {
+      setReturnPromptErr('Enter the original bill date.');
+      return;
+    }
+    if (!bt) {
+      setReturnPromptErr('Invalid B.Type for Return Bill NO.');
+      return;
+    }
+    setReturnSourceLoading(true);
+    setReturnPromptErr('');
+    try {
+      const { data } = await axios.get(`${apiBase}/api/sale-return-source-bills`, {
+        params: {
+          comp_code: compCode,
+          comp_uid: compUid,
+          code: partyCode,
+          bill_no: bn,
+          bill_date: toOracleDate(rbDateYmd),
+          b_type: bt,
+        },
+        ...reqOpts,
+      });
+      const rows = Array.isArray(data) ? data : [];
+      if (!rows.length) {
+        setReturnPromptErr('Original sale bill not found for this party, bill date, bill no, and B.Type.');
+        return;
+      }
+      setRbNo(bn);
+      setRbType(bt);
+      applySaleBillRowsFromApi(rows);
+      setReturnPromptOpen(false);
+    } catch (e) {
+      setReturnPromptErr(e?.response?.data?.error || e.message || 'Could not load the original sale bill.');
+    } finally {
+      setReturnSourceLoading(false);
+    }
+  }, [apiBase, applySaleBillRowsFromApi, code, compCode, compUid, rbDateYmd, rbNo, rbType]);
 
   const tryLoadSaleBillByBillNoRelaxed = useCallback(
     async (bn) => {
@@ -1640,7 +1763,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
       bType: bt,
       oracleDt: od,
       compYear,
-      label: `Sale bill — ${tn} / ${bn} / ${od}`,
+      label: `${docTitle} — ${tn} / ${bn} / ${od}`,
     });
     setPrintOpen(true);
   };
@@ -1659,6 +1782,20 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
     if (!String(bCode ?? '').trim()) {
       showSaleBillNotice('Broker (B code) is required. Select broker from schedule 11.2.');
       return;
+    }
+    if (saleReturn && saveMode !== 'delete') {
+      if (!String(rbNo ?? '').trim()) {
+        showSaleBillNotice('Enter the original bill no.');
+        return;
+      }
+      if (!rbDateYmd) {
+        showSaleBillNotice('Enter the original bill date.');
+        return;
+      }
+      if (!String(rbType ?? '').trim()) {
+        showSaleBillNotice('Invalid B.Type for Return Bill NO.');
+        return;
+      }
     }
     if (fyMinYmd && fyMaxYmd && billDateYmd && (billDateYmd < fyMinYmd || billDateYmd > fyMaxYmd)) {
       showSaleBillNotice(
@@ -1696,6 +1833,13 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         b_type: bType,
         bill_date: billDateOracle,
         bill_no: String(billNo ?? '').trim() || undefined,
+        ...(saleReturn
+          ? {
+              rb_no: String(rbNo ?? '').trim(),
+              rb_date: toOracleDate(rbDateYmd),
+              rb_type: String(rbType ?? 'N').trim().slice(0, 1).toUpperCase() || 'N',
+            }
+          : {}),
         header,
         lines: lines.map((L, i) => ({
           trn_no: i + 1,
@@ -1795,7 +1939,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
     return (
       <div className="slide slide-21-sale-bill slide-21-sale-bill--loading">
         <div className="sale-bill-loading-card">
-          <h2 className="sale-bill-page__title">Sale bill</h2>
+          <h2 className="sale-bill-page__title">{docTitle}</h2>
           <p className="sale-bill-loading-card__text">Loading permissions and lookups…</p>
           <button type="button" className="btn btn-secondary" onClick={onPrev}>
             ← Back
@@ -1822,6 +1966,18 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
       onKeyDown={handleEnterAsTab}
       role="presentation"
     >
+      <SaleBillPostingModal
+        open={postingOpen}
+        apiBase={apiBase}
+        compCode={compCode}
+        compUid={compUid}
+        billDateYmd={billDateYmd}
+        billNo={billNo}
+        bType={bType}
+        vrType={vrType}
+        title={docTitle}
+        onClose={() => setPostingOpen(false)}
+      />
       <SaleBillPrintModal
         open={printOpen}
         onClose={() => {
@@ -1835,7 +1991,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         companyName={formData.comp_name ?? formData.COMP_NAME ?? ''}
       />
       <SaleEntryScreenHeader
-        title="Sale bill"
+        title={docTitle}
         topBar={
           <SaleEntryTopBar
             formData={formData}
@@ -1843,7 +1999,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
             userName={userName}
             can={can}
             showPermissions={!isMobileView}
-            helpReportId="sale-bill-entry"
+            helpReportId={saleReturn ? 'sale-return-entry' : 'sale-bill-entry'}
           />
         }
         extra={
@@ -1854,7 +2010,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
           ) : null
         }
       >
-      <footer className="sale-bill-footer slide-21-sale-bill-ignore-enter" role="toolbar" aria-label="Sale bill actions">
+      <footer className="sale-bill-footer slide-21-sale-bill-ignore-enter" role="toolbar" aria-label={saleReturn ? 'Goods return actions' : 'Sale bill actions'}>
         <div className="sale-bill-footer-inner">
         <SaleBillFooterButton className="btn btn-secondary" icon="←" onClick={onPrev} aria-label="Back" title="Back">
           ← Back
@@ -1864,6 +2020,16 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         </SaleBillFooterButton>
         <SaleBillFooterButton className="btn btn-secondary" icon="⎙" onClick={openPrintBill} aria-label="Print bill" title="Print bill">
           Print bill
+        </SaleBillFooterButton>
+        <SaleBillFooterButton
+          className="btn btn-secondary"
+          icon="📒"
+          onClick={() => setPostingOpen(true)}
+          disabled={!String(billNo ?? '').trim() || !billDateYmd || (mode === 'new' && !postedNewBill)}
+          aria-label="Posting"
+          title="Show ledger, stock, and bills posting"
+        >
+          Posting
         </SaleBillFooterButton>
         {showBillSlotNav ? (
           <SaleBillFooterButton
@@ -1961,6 +2127,12 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
               </option>
             </select>
           </label>
+          {saleReturn ? (
+            <label className="sale-bill-field">
+              <span className="sale-bill-field__label">Type</span>
+              <input value="Goods return (TYPE 4, VR W)" readOnly disabled />
+            </label>
+          ) : (
           <label className="sale-bill-field">
             <span className="sale-bill-field__label">Invoice</span>
             <select
@@ -1972,6 +2144,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
               <option value="tax">Tax (TYPE 3, VR Y)</option>
             </select>
           </label>
+          )}
           <label className="sale-bill-field sale-bill-field--narrow">
             <span className="sale-bill-field__label">B type</span>
             <input
@@ -2014,7 +2187,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
           </label>
           <div className="sale-bill-toolbar__refs">
             <label className="sale-bill-ref-pill sale-bill-ref-pill--input">
-              <span className="sale-bill-ref-pill__k">Bill no</span>
+              <span className="sale-bill-ref-pill__k">{billNoLabel}</span>
               <input
                 className="form-input sale-bill-bill-no-input"
                 value={billNo}
@@ -2026,6 +2199,47 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
               Sale inv <strong>{saleInvNo || '—'}</strong>
             </span>
           </div>
+          {saleReturn ? (
+            <>
+              <label className="sale-bill-field">
+                <span className="sale-bill-field__label">Orig. bill date</span>
+                <input
+                  type="date"
+                  value={rbDateYmd}
+                  onChange={(e) => setRbDateYmd(normalizeHtmlDateValue(e.target.value))}
+                  disabled={!canEditSaleBillFields}
+                />
+              </label>
+              <label className="sale-bill-field sale-bill-field--narrow">
+                <span className="sale-bill-field__label">Orig. bill no</span>
+                <input
+                  value={rbNo}
+                  onChange={(e) => setRbNo(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                  disabled={!canEditSaleBillFields}
+                />
+              </label>
+              <label className="sale-bill-field sale-bill-field--narrow">
+                <span className="sale-bill-field__label">Orig. B type</span>
+                <input
+                  value={rbType}
+                  onChange={(e) => setRbType((e.target.value || 'N').slice(-1).toUpperCase())}
+                  disabled={!canEditSaleBillFields}
+                />
+              </label>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={!canEditSaleBillFields || !code}
+                onClick={() => {
+                  setReturnPromptErr('');
+                  setReturnPromptOpen(true);
+                  if (code) void loadReturnSourceBills(code);
+                }}
+              >
+                Original bill
+              </button>
+            </>
+          ) : null}
           </div>
         </div>
       </section>
@@ -3241,6 +3455,89 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         ) : null,
         document.body
       )}
+      {saleReturn && returnPromptOpen
+        ? createPortal(
+            <div className="sale-bill-save-toast-overlay" role="presentation">
+              <div
+                className="sale-bill-save-toast-card sale-return-bill-card"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="sale-return-bill-title"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <h3 id="sale-return-bill-title" className="sale-return-bill-card__title">
+                  Original sale bill
+                </h3>
+                <p className="sale-return-bill-card__hint">
+                  After the party, enter bill date, bill no, and B type. Or pick a bill from the list.
+                </p>
+                <div className="sale-return-bill-card__fields">
+                  <label>
+                    Bill date
+                    <input
+                      type="date"
+                      value={rbDateYmd}
+                      onChange={(e) => setRbDateYmd(normalizeHtmlDateValue(e.target.value))}
+                    />
+                  </label>
+                  <label>
+                    Bill no
+                    <input
+                      value={rbNo}
+                      onChange={(e) => setRbNo(e.target.value.replace(/\D/g, '').slice(0, 8))}
+                    />
+                  </label>
+                  <label>
+                    B type
+                    <input
+                      value={rbType}
+                      onChange={(e) => setRbType((e.target.value || 'N').slice(-1).toUpperCase())}
+                    />
+                  </label>
+                </div>
+                {returnPromptErr ? <p className="sale-return-bill-card__err">{returnPromptErr}</p> : null}
+                <div className="sale-return-bill-card__list" role="listbox" aria-label="Sale bills for this party">
+                  {returnSourceLoading ? <p>Loading sale bills…</p> : null}
+                  {!returnSourceLoading && returnBillChoices.length === 0 ? (
+                    <p>No retail or tax sale bill found for this party.</p>
+                  ) : null}
+                  {returnBillChoices.map((b) => (
+                    <button
+                      key={`${b.bill_no}-${b.bill_date}-${b.b_type}`}
+                      type="button"
+                      className="sale-return-bill-card__row"
+                      onClick={() => {
+                        setRbNo(b.bill_no);
+                        setRbDateYmd(b.bill_date);
+                        setRbType(b.b_type);
+                        setReturnPromptErr('');
+                      }}
+                    >
+                      <span>{b.bill_no}</span>
+                      <span>{toDisplayDate(b.bill_date)}</span>
+                      <span>{b.b_type}</span>
+                      <span>TYPE {b.type}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="sale-return-bill-card__actions">
+                  <button type="button" className="btn btn-secondary" onClick={() => setReturnPromptOpen(false)}>
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={returnSourceLoading}
+                    onClick={() => void confirmReturnSourceBill()}
+                  >
+                    Use bill
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
       <MasterPartyCreateModal
         open={!!masterPartyModal}
         onClose={() => setMasterPartyModal(null)}

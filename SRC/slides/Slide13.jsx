@@ -20,8 +20,8 @@ const SALE_LIST_NUMTYPE_TO_PRINT = {
   1: 'SL',
   2: 'CH',
   3: 'SL',
-  4: 'SL',
-  5: 'SL',
+  4: 'CN',
+  5: 'CN',
   6: 'SE',
   7: 'SL',
   8: 'CN',
@@ -106,7 +106,7 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
   const [endDate, setEndDate] = useState('');
   const [billNoStart, setBillNoStart] = useState('');
   const [billNoEnd, setBillNoEnd] = useState('');
-  const [salePtype, setSalePtype] = useState('');
+  const [salePtype, setSalePtype] = useState(() => String(formData?.saleListPtype ?? '').trim());
   const [pageType, setPageType] = useState('1');
   const [copyNo, setCopyNo] = useState('0');
   const [bType, setBType] = useState('');
@@ -138,10 +138,19 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
   const [bulkActionLabel, setBulkActionLabel] = useState('');
   const selectAllRef = useRef(null);
 
+  const salePrintIsReturn = String(formData?.saleListPtype ?? salePtype ?? '').trim() === '4';
+  const salePrintTitle = salePrintIsReturn ? 'Goods return printing' : 'Sale Bill Printing';
+  const salePrintHelpId = salePrintIsReturn ? 'sale-return-printing' : 'sale-bill-printing';
+
   const compCode = formData.comp_code ?? formData.COMP_CODE;
   const compUid = formData.comp_uid ?? formData.COMP_UID;
   const compName = formData.comp_name ?? formData.COMP_NAME ?? '';
   const compYear = formData.comp_year ?? formData.COMP_YEAR ?? '';
+
+  useEffect(() => {
+    if (formData?.saleListPtype == null) return;
+    setSalePtype(String(formData.saleListPtype).trim());
+  }, [formData?.saleListPtype]);
 
   useEffect(() => {
     const sRaw = formData.comp_s_dt ?? formData.COMP_S_DT;
@@ -444,9 +453,9 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
               : null
           }
         />
-        <SessionInfoLine formData={formData} helpReportId="sale-bill-printing" />
+        <SessionInfoLine formData={formData} helpReportId={salePrintHelpId} />
         <div className="report-toolbar">
-          <h2>Sale Bill Printing</h2>
+          <h2>{salePrintTitle}</h2>
           <div className="toolbar-actions">
             
             <button type="button" className="btn btn-toolbar-back" onClick={() => setShowReport(false)}>
@@ -616,11 +625,11 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
       }
       header={
         <FasReportHeader
-          title="Sale Bill Printing"
+          title={salePrintTitle}
           onBack={onPrev}
           rightSlot={
             isDesktopView ? (
-              <ReportHelpButton reportId="sale-bill-printing" />
+              <ReportHelpButton reportId={salePrintHelpId} />
             ) : (
               <button
                 type="button"
@@ -641,7 +650,7 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
         onKeyDown={handleFormKeyDown}
         className="fas-tb-form-shell fas-sbp-form-shell"
       >
-        <TrialBalanceSessionCard compact formData={formData} helpReportId="sale-bill-printing" />
+        <TrialBalanceSessionCard compact formData={formData} helpReportId={salePrintHelpId} />
 
         {lookupError ? (
           <div className="form-api-error fas-sbp-form__lookup-error" role="alert">

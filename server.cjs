@@ -8263,6 +8263,134 @@ app.put('/api/sale-cond-master', async (req, res) => {
   }
 });
 
+app.get('/api/sale-return-source-bills', async (req, res) => {
+  try {
+    const comp_code = String(req.query.comp_code ?? '').trim();
+    const comp_uid = req.query.comp_uid;
+    const code = String(req.query.code ?? '').trim();
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !code) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and code are required' });
+    }
+    const binds = { comp_code, code };
+    let sql = `
+      SELECT A.*
+        FROM SALE A
+       WHERE A.COMP_CODE = :comp_code
+         AND TRIM(TO_CHAR(A.CODE)) = TRIM(TO_CHAR(:code))
+         AND TRIM(TO_CHAR(A.TYPE)) IN ('1', '3')`;
+    const bill_no = String(req.query.bill_no ?? '').trim();
+    const bill_date = String(req.query.bill_date ?? '').trim();
+    const b_type = String(req.query.b_type ?? '').trim();
+    if (bill_no) {
+      sql += ` AND TRIM(TO_CHAR(A.BILL_NO)) = TRIM(TO_CHAR(:bill_no))`;
+      binds.bill_no = bill_no;
+    }
+    if (bill_date) {
+      sql += ` AND TRUNC(A.BILL_DATE) = TRUNC(TO_DATE(:bill_date, 'DD-MM-YYYY'))`;
+      binds.bill_date = bill_date;
+    }
+    if (b_type) {
+      sql += ` AND NVL(TRIM(A.B_TYPE), ' ') = NVL(TRIM(:b_type), ' ')`;
+      binds.b_type = b_type;
+    }
+    sql += ` ORDER BY A.BILL_DATE, A.BILL_NO, A.TRN_NO`;
+    const rows = await runQuery(sql, binds, comp_uid);
+    res.json(rows || []);
+  } catch (err) {
+    console.error('❌ sale-return-source-bills error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/sale-bill-posting', async (req, res) => {
+  try {
+    const comp_code = String(req.query.comp_code ?? '').trim();
+    const comp_uid = req.query.comp_uid;
+    const bill_date = String(req.query.bill_date ?? '').trim();
+    const bill_no = String(req.query.bill_no ?? '').trim();
+    const b_type = String(req.query.b_type ?? 'N').trim() || 'N';
+    const vr_type = String(req.query.vr_type ?? '').trim().toUpperCase();
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !bill_date || !bill_no || !vr_type) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, bill_date, bill_no, and vr_type are required' });
+    }
+    const binds = { comp_code, bill_date, bill_no, b_type, vr_type };
+    const dateMatch = `TRUNC(A.VR_DATE) = TRUNC(TO_DATE(:bill_date, 'DD-MM-YYYY'))`;
+    const ledgerSql = `
+      SELECT A.TRN_NO, A.CODE, M.NAME AS AC_NAME, A.DR_AMT, A.CR_AMT, A.DETAIL, A.DC_CODE,
+             A.TYPE, TO_CHAR(A.VR_DATE, 'DD-MM-YYYY') AS VR_DATE, A.VR_NO, A.VR_TYPE
+        FROM LEDGER A
+        LEFT JOIN MASTER M ON A.COMP_CODE = M.COMP_CODE AND A.CODE = M.CODE
+       WHERE A.COMP_CODE = :comp_code
+         AND TRIM(A.VR_TYPE) = TRIM(:vr_type)
+         AND TRIM(TO_CHAR(A.VR_NO)) = TRIM(TO_CHAR(:bill_no))
+         AND NVL(TRIM(A.TYPE), ' ') = NVL(TRIM(:b_type), ' ')
+         AND ${dateMatch}
+       ORDER BY NVL(A.TRN_NO, 0), A.CODE`;
+    const stockSql = `
+      SELECT A.TYPE, TO_CHAR(A.VR_DATE, 'DD-MM-YYYY') AS VR_DATE, A.VR_NO, A.B_TYPE, A.CODE,
+             A.ITEM_CODE, I.ITEM_NAME, A.STATUS, A.R_QNTY, A.I_QNTY, A.R_WEIGHT, A.I_WEIGHT,
+             A.RATE, A.PLANT_CODE
+        FROM STOCK A
+        LEFT JOIN ITEMMAST I ON A.COMP_CODE = I.COMP_CODE AND A.ITEM_CODE = I.ITEM_CODE
+       WHERE A.COMP_CODE = :comp_code
+         AND TRIM(A.TYPE) = TRIM(:vr_type)
+         AND TRIM(TO_CHAR(A.VR_NO)) = TRIM(TO_CHAR(:bill_no))
+         AND NVL(TRIM(A.B_TYPE), ' ') = NVL(TRIM(:b_type), ' ')
+         AND ${dateMatch}
+       ORDER BY A.ITEM_CODE`;
+    const billsSql = `
+      SELECT A.CODE, M.NAME AS AC_NAME, TO_CHAR(A.BILL_DATE, 'DD-MM-YYYY') AS BILL_DATE, A.BILL_NO,
+             A.B_TYPE, A.TYPE, A.DR_AMT, A.CR_AMT, A.DETAIL, A.DAYS, A.B_CODE,
+             TO_CHAR(A.V_DATE, 'DD-MM-YYYY') AS V_DATE, A.VR_TYPE, A.VR_NO,
+             TO_CHAR(A.VR_DATE, 'DD-MM-YYYY') AS VR_DATE
+        FROM BILLS A
+        LEFT JOIN MASTER M ON A.COMP_CODE = M.COMP_CODE AND A.CODE = M.CODE
+       WHERE A.COMP_CODE = :comp_code
+         AND TRIM(A.VR_TYPE) = TRIM(:vr_type)
+         AND TRIM(TO_CHAR(A.VR_NO)) = TRIM(TO_CHAR(:bill_no))
+         AND NVL(TRIM(A.TYPE), ' ') = NVL(TRIM(:b_type), ' ')
+         AND ${dateMatch}
+       ORDER BY A.CODE, A.BILL_NO`;
+
+    const safeRows = async (sql) => {
+      try {
+        return (await runQuery(sql, binds, comp_uid)) || [];
+      } catch (err) {
+        const msg = String(err?.message || '');
+        if (/ORA-00904|ORA-00942/i.test(msg)) return [];
+        throw err;
+      }
+    };
+
+    const ledger = await safeRows(ledgerSql);
+    const stock = await safeRows(stockSql);
+    const bills = await safeRows(billsSql);
+    const sum = (rows, key) =>
+      Math.round(rows.reduce((s, r) => s + (Number(r[key] ?? r[key.toLowerCase()] ?? 0) || 0), 0) * 100) / 100;
+
+    res.json({
+      ok: true,
+      vr_type,
+      bill_date,
+      bill_no,
+      b_type,
+      counts: { ledger: ledger.length, stock: stock.length, bills: bills.length },
+      totals: {
+        ledger_dr: sum(ledger, 'DR_AMT'),
+        ledger_cr: sum(ledger, 'CR_AMT'),
+        bills_dr: sum(bills, 'DR_AMT'),
+        bills_cr: sum(bills, 'CR_AMT'),
+      },
+      ledger,
+      stock,
+      bills,
+    });
+  } catch (err) {
+    console.error('❌ sale-bill-posting error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/sale-bill-lookups', async (req, res) => {
   try {
     const { comp_code, comp_uid } = req.query;
@@ -12505,6 +12633,10 @@ async function saleBillPostSatelliteRows(conn, ctx) {
     cgst_code = null,
     sgst_code = null,
     igst_code = null,
+    isReturn = false,
+    rb_no = null,
+    rb_date = null,
+    rb_type = null,
   } = ctx;
   const cy = Number(comp_year) || 0;
   const bn = String(bill_no).trim();
@@ -12533,7 +12665,11 @@ async function saleBillPostSatelliteRows(conn, ctx) {
     } catch (_) {}
   }
 
-  const mdetail = `Bill No.${sale_inv_no} Dated ${bill_date}${brokerName ? ` Broker ${brokerName}` : ''}`;
+  const mdetail = isReturn
+    ? `C.N.NO.:${bn} ${bt}${brokerName ? ` Broker ${brokerName}` : ''}`
+    : `Bill No.${sale_inv_no} Dated ${bill_date}${brokerName ? ` Broker ${brokerName}` : ''}`;
+  const saleDr = (amt) => (isReturn ? Number(amt) || 0 : 0);
+  const saleCr = (amt) => (isReturn ? 0 : Number(amt) || 0);
 
   let trn = 1;
   const ledSql = `
@@ -12561,8 +12697,8 @@ async function saleBillPostSatelliteRows(conn, ctx) {
         b_type: bt,
         trn_no: trn,
         lcode: sc,
-        dr_amt: 0,
-        cr_amt: taxable,
+        dr_amt: saleDr(taxable),
+        cr_amt: saleCr(taxable),
         dc_code: code,
         detail,
         days: Number(r.days ?? days) || 0,
@@ -12591,8 +12727,8 @@ async function saleBillPostSatelliteRows(conn, ctx) {
       b_type: bt,
       trn_no: trn,
       lcode: code,
-      dr_amt: partyBillDr,
-      cr_amt: 0,
+      dr_amt: isReturn ? 0 : partyBillDr,
+      cr_amt: isReturn ? partyBillDr : 0,
       dc_code: partyDc,
       detail: mdetail,
       days: Number(days) || 0,
@@ -12616,8 +12752,8 @@ async function saleBillPostSatelliteRows(conn, ctx) {
         b_type: bt,
         trn_no: trn,
         lcode: tdsLc,
-        dr_amt: tdsA,
-        cr_amt: 0,
+        dr_amt: isReturn ? 0 : tdsA,
+        cr_amt: isReturn ? tdsA : 0,
         dc_code: code,
         detail: `${mdetail} — ${tdsTag}`.slice(0, 250),
         days: Number(days) || 0,
@@ -12638,8 +12774,8 @@ async function saleBillPostSatelliteRows(conn, ctx) {
         b_type: bt,
         trn_no: trn,
         lcode: code,
-        dr_amt: 0,
-        cr_amt: tdsA,
+        dr_amt: isReturn ? tdsA : 0,
+        cr_amt: isReturn ? 0 : tdsA,
         dc_code: partyDc,
         detail: `${mdetail} — ${tdsTag}`.slice(0, 250),
         days: Number(days) || 0,
@@ -12667,8 +12803,8 @@ async function saleBillPostSatelliteRows(conn, ctx) {
         b_type: bt,
         trn_no: trn,
         lcode: lc,
-        dr_amt: 0,
-        cr_amt: a,
+        dr_amt: saleDr(a),
+        cr_amt: saleCr(a),
         dc_code: code,
         detail: det,
         days: Number(days) || 0,
@@ -12723,8 +12859,8 @@ async function saleBillPostSatelliteRows(conn, ctx) {
           b_type: bt,
           code,
           item_code: ic,
-          i_qnty: Number(r.qnty) || 0,
-          i_wgt: Number(r.weight) || 0,
+          i_qnty: (Number(r.qnty) || 0) * (isReturn ? -1 : 1),
+          i_wgt: (Number(r.weight) || 0) * (isReturn ? -1 : 1),
           rate: Number(r.rate) || 0,
           status: String(r.status || 'B').trim().slice(0, 1) || 'B',
           plant_code: String(r.plant_code || '').trim() || ' ',
@@ -12752,8 +12888,8 @@ async function saleBillPostSatelliteRows(conn, ctx) {
             b_type: bt,
             code,
             item_code: ic,
-            i_qnty: Number(r.qnty) || 0,
-            i_wgt: Number(r.weight) || 0,
+            i_qnty: (Number(r.qnty) || 0) * (isReturn ? -1 : 1),
+            i_wgt: (Number(r.weight) || 0) * (isReturn ? -1 : 1),
             rate: Number(r.rate) || 0,
             status: String(r.status || 'B').trim().slice(0, 1) || 'B',
             plant_code: String(r.plant_code || '').trim() || ' ',
@@ -12764,61 +12900,70 @@ async function saleBillPostSatelliteRows(conn, ctx) {
     }
   }
 
-  const billSql = `
+  const billRefDate = isReturn && rb_date ? String(rb_date).trim() : bill_date;
+  const billRefNo = isReturn && rb_no != null && String(rb_no).trim() !== '' ? String(rb_no).trim() : bn;
+  const billRefType = isReturn && rb_type != null && String(rb_type).trim() !== '' ? String(rb_type).trim() : bt;
+  const billDr = isReturn ? 0 : partyBillDr;
+  const billCr = isReturn ? partyBillDr : 0;
+  const billBinds = {
+    comp_code,
+    comp_year: cy,
+    vr_type: vt,
+    bill_date,
+    bill_no: bn,
+    b_type: bt,
+    code,
+    bill_ref_date: billRefDate,
+    bill_ref_no: billRefNo,
+    bill_ref_type: billRefType,
+    dr_amt: billDr,
+    cr_amt: billCr,
+    days: Number(days) || 0,
+    bk_code: b_code != null ? b_code : null,
+    detail: partyName || mdetail,
+    b_no: isReturn ? bn : billRefNo,
+  };
+  const billSqlFull = `
+    INSERT INTO BILLS (
+      COMP_CODE, COMP_YEAR, VR_TYPE, VR_DATE, VR_NO, TYPE, CODE, BILL_DATE, BILL_NO, B_TYPE,
+      DR_AMT, CR_AMT, V_DATE, DAYS, B_CODE, DETAIL, INT_TYPE, B_NO
+    ) VALUES (
+      :comp_code, :comp_year, :vr_type, TO_DATE(:bill_date, 'DD-MM-YYYY'), :bill_no, :b_type, :code,
+      TO_DATE(:bill_ref_date, 'DD-MM-YYYY'), :bill_ref_no, :bill_ref_type, :dr_amt, :cr_amt,
+      TO_DATE(:bill_date, 'DD-MM-YYYY'), :days, :bk_code, :detail, ' ', :b_no
+    )`;
+  const billSqlNoBno = `
     INSERT INTO BILLS (
       COMP_CODE, COMP_YEAR, VR_TYPE, VR_DATE, VR_NO, TYPE, CODE, BILL_DATE, BILL_NO, B_TYPE,
       DR_AMT, CR_AMT, V_DATE, DAYS, B_CODE, DETAIL, INT_TYPE
     ) VALUES (
       :comp_code, :comp_year, :vr_type, TO_DATE(:bill_date, 'DD-MM-YYYY'), :bill_no, :b_type, :code,
-      TO_DATE(:bill_date, 'DD-MM-YYYY'), :bill_no, :b_type, :dr_amt, 0,
+      TO_DATE(:bill_ref_date, 'DD-MM-YYYY'), :bill_ref_no, :bill_ref_type, :dr_amt, :cr_amt,
       TO_DATE(:bill_date, 'DD-MM-YYYY'), :days, :bk_code, :detail, ' '
     )`;
+  const billSqlPlain = `
+    INSERT INTO BILLS (
+      COMP_CODE, COMP_YEAR, VR_TYPE, VR_DATE, VR_NO, TYPE, CODE, BILL_DATE, BILL_NO, B_TYPE,
+      DR_AMT, CR_AMT, V_DATE, DAYS, B_CODE, DETAIL
+    ) VALUES (
+      :comp_code, :comp_year, :vr_type, TO_DATE(:bill_date, 'DD-MM-YYYY'), :bill_no, :b_type, :code,
+      TO_DATE(:bill_ref_date, 'DD-MM-YYYY'), :bill_ref_no, :bill_ref_type, :dr_amt, :cr_amt,
+      TO_DATE(:bill_date, 'DD-MM-YYYY'), :days, :bk_code, :detail
+    )`;
+  const { b_no, ...billBindsNoBno } = billBinds;
   try {
-    await conn.execute(
-      billSql,
-      {
-        comp_code,
-        comp_year: cy,
-        vr_type: vt,
-        bill_date,
-        bill_no: bn,
-        b_type: bt,
-        code,
-        dr_amt: partyBillDr,
-        days: Number(days) || 0,
-        bk_code: b_code != null ? b_code : null,
-        detail: partyName || mdetail,
-      },
-      { autoCommit: false }
-    );
+    await conn.execute(billSqlFull, billBinds, { autoCommit: false });
   } catch (e) {
     const m = String(e?.message || '');
-    if (m.includes('INT_TYPE') || m.includes('ORA-00904')) {
-      await conn.execute(
-        `INSERT INTO BILLS (
-          COMP_CODE, COMP_YEAR, VR_TYPE, VR_DATE, VR_NO, TYPE, CODE, BILL_DATE, BILL_NO, B_TYPE,
-          DR_AMT, CR_AMT, V_DATE, DAYS, B_CODE, DETAIL
-        ) VALUES (
-          :comp_code, :comp_year, :vr_type, TO_DATE(:bill_date, 'DD-MM-YYYY'), :bill_no, :b_type, :code,
-          TO_DATE(:bill_date, 'DD-MM-YYYY'), :bill_no, :b_type, :dr_amt, 0,
-          TO_DATE(:bill_date, 'DD-MM-YYYY'), :days, :bk_code, :detail
-        )`,
-        {
-          comp_code,
-          comp_year: cy,
-          vr_type: vt,
-          bill_date,
-          bill_no: bn,
-          b_type: bt,
-          code,
-          dr_amt: partyBillDr,
-          days: Number(days) || 0,
-          bk_code: b_code != null ? b_code : null,
-          detail: partyName || mdetail,
-        },
-        { autoCommit: false }
-      );
-    } else throw e;
+    if (!(m.includes('INT_TYPE') || m.includes('B_NO') || m.includes('ORA-00904'))) throw e;
+    try {
+      await conn.execute(billSqlNoBno, billBindsNoBno, { autoCommit: false });
+    } catch (e2) {
+      const m2 = String(e2?.message || '');
+      if (m2.includes('INT_TYPE') || m2.includes('ORA-00904')) {
+        await conn.execute(billSqlPlain, billBindsNoBno, { autoCommit: false });
+      } else throw e2;
+    }
   }
 }
 
@@ -12850,6 +12995,19 @@ app.post('/api/sale-bill-save', async (req, res) => {
     }
     if (!vr_type) {
       return res.status(400).json({ error: 'vr_type required (e.g. S or Y)' });
+    }
+    const saleTypeNum = Number(type);
+    const isReturn = saleTypeNum === 4 || saleTypeNum === 5 || saleTypeNum === 8 || vr_type === 'W';
+    const rb_no = String(body.rb_no ?? body.RB_NO ?? header.rb_no ?? header.RB_NO ?? '').trim();
+    const rb_date = String(body.rb_date ?? body.RB_DATE ?? header.rb_date ?? header.RB_DATE ?? '').trim();
+    const rb_type = String(body.rb_type ?? body.RB_TYPE ?? header.rb_type ?? header.RB_TYPE ?? '')
+      .trim()
+      .toUpperCase()
+      .slice(0, 1);
+    if (isReturn && mode !== 'delete') {
+      if (!rb_no) return res.status(400).json({ error: 'Return bill no is required.' });
+      if (!rb_date) return res.status(400).json({ error: 'Return bill date is required.' });
+      if (!rb_type) return res.status(400).json({ error: 'Invalid B.Type for Return Bill NO.' });
     }
 
     const { f1 } = await fetchSaleBillUserF1String(user_name, comp_uid);
@@ -12977,6 +13135,27 @@ app.post('/api/sale-bill-save', async (req, res) => {
     const code = parseMasterCodeForSql(header.code);
     const delv = parseMasterCodeForSql(header.delv_code ?? header.code);
     const bcode = parseMasterCodeForSql(header.b_code);
+    if (isReturn && mode !== 'delete' && code !== undefined) {
+      const srcRows = await conn.execute(
+        `SELECT COUNT(*) AS CNT
+           FROM SALE A
+          WHERE A.COMP_CODE = :comp_code
+            AND TRIM(TO_CHAR(A.CODE)) = TRIM(TO_CHAR(:code))
+            AND TRIM(TO_CHAR(A.TYPE)) IN ('1', '3')
+            AND TRIM(TO_CHAR(A.BILL_NO)) = TRIM(TO_CHAR(:rb_no))
+            AND TRUNC(A.BILL_DATE) = TRUNC(TO_DATE(:rb_date, 'DD-MM-YYYY'))
+            AND NVL(TRIM(A.B_TYPE), ' ') = NVL(TRIM(:rb_type), ' ')`,
+        { comp_code, code, rb_no, rb_date, rb_type },
+        { outFormat: oracledb.OUT_FORMAT_OBJECT }
+      );
+      const srcCnt = Number(srcRows.rows?.[0]?.CNT ?? srcRows.rows?.[0]?.cnt) || 0;
+      if (srcCnt <= 0) {
+        try {
+          await conn.rollback();
+        } catch (_) {}
+        return res.status(400).json({ error: 'Original sale bill not found for this party, bill date, bill no, and B.Type.' });
+      }
+    }
     if (code === undefined) {
       try {
         await conn.rollback();
@@ -13259,6 +13438,36 @@ app.post('/api/sale-bill-save', async (req, res) => {
       }
     }
 
+    if (isReturn && mode !== 'delete') {
+      try {
+        await conn.execute(
+          `UPDATE SALE
+              SET RB_NO = :rb_no,
+                  RB_DATE = TO_DATE(:rb_date, 'DD-MM-YYYY'),
+                  RB_TYPE = :rb_type
+            WHERE COMP_CODE = :comp_code
+              AND TRIM(TO_CHAR(TYPE)) = TRIM(TO_CHAR(:type))
+              AND NVL(TRIM(B_TYPE), ' ') = NVL(TRIM(:b_type), ' ')
+              AND TRIM(TO_CHAR(BILL_NO)) = TRIM(TO_CHAR(:bill_no))
+              AND TRUNC(BILL_DATE) = TRUNC(TO_DATE(:bill_date, 'DD-MM-YYYY'))`,
+          {
+            rb_no,
+            rb_date,
+            rb_type,
+            comp_code,
+            type: String(type).trim(),
+            b_type,
+            bill_no: String(bill_no_use).trim(),
+            bill_date,
+          },
+          { autoCommit: false }
+        );
+      } catch (rbErr) {
+        const rbMsg = String(rbErr?.message || '');
+        if (!/ORA-00904|invalid identifier/i.test(rbMsg)) throw rbErr;
+      }
+    }
+
     await saleBillPostSatelliteRows(conn, {
       comp_code,
       comp_year,
@@ -13266,6 +13475,10 @@ app.post('/api/sale-bill-save', async (req, res) => {
       bill_date,
       bill_no: bill_no_use,
       b_type,
+      isReturn,
+      rb_no,
+      rb_date,
+      rb_type,
       code,
       b_code: bcode,
       days,
@@ -13297,7 +13510,9 @@ app.post('/api/sale-bill-save', async (req, res) => {
       bill_no: bill_no_use,
       sale_inv_no,
       lines: bindRows.length,
-      note: 'SALE saved; LEDGER (sales Cr + party Dr + CGST/SGST/IGST Cr on COMPDET codes + TDS + charges), STOCK, and BILLS posted for this bill.',
+      note: isReturn
+        ? 'Goods return saved; LEDGER (sales Dr + party Cr), STOCK (negative issue), and BILLS credit against the original bill posted.'
+        : 'SALE saved; LEDGER (sales Cr + party Dr + CGST/SGST/IGST Cr on COMPDET codes + TDS + charges), STOCK, and BILLS posted for this bill.',
     });
   } catch (err) {
     if (conn) {
@@ -15619,11 +15834,14 @@ async function purchaseBillPostSatelliteRows(conn, ctx) {
   } = ctx;
   const cy = Number(comp_year) || 0;
   const typ = String(pu_type || 'PU').trim();
+  const isDn = typ === 'DN';
   const rn = String(r_no).trim();
   const bn = String(bill_no || '').trim();
   const un = String(user_name || '').trim();
   const partyCode = Number(code) || 0;
   const firstPcode = bindRows.length ? Number(bindRows[0].p_code) || partyCode : partyCode;
+  const puRNo = String(ctx.pu_r_no ?? header?.pu_r_no ?? '').trim();
+  const puRDate = String(ctx.pu_r_date ?? header?.pu_r_date ?? '').trim();
 
   let partyName = '';
   try {
@@ -15669,8 +15887,8 @@ async function purchaseBillPostSatelliteRows(conn, ctx) {
         r_no: rn,
         trn_no: trn,
         lcode: pc,
-        dr_amt: drAmt,
-        cr_amt: 0,
+        dr_amt: isDn ? 0 : drAmt,
+        cr_amt: isDn ? drAmt : 0,
         dc_code: partyCode,
         detail: det,
         bill_date,
@@ -15693,8 +15911,8 @@ async function purchaseBillPostSatelliteRows(conn, ctx) {
       r_no: rn,
       trn_no: trn,
       lcode: partyCode,
-      dr_amt: 0,
-      cr_amt: Number(bill_amt) || 0,
+      dr_amt: isDn ? Number(bill_amt) || 0 : 0,
+      cr_amt: isDn ? 0 : Number(bill_amt) || 0,
       dc_code: firstPcode,
       detail: mdetail,
       bill_date,
@@ -15719,8 +15937,8 @@ async function purchaseBillPostSatelliteRows(conn, ctx) {
         r_no: rn,
         trn_no: trn,
         lcode: lc,
-        dr_amt: a,
-        cr_amt: 0,
+        dr_amt: isDn ? 0 : a,
+        cr_amt: isDn ? a : 0,
         dc_code: partyCode,
         detail: mdetail,
         bill_date,
@@ -15763,8 +15981,8 @@ async function purchaseBillPostSatelliteRows(conn, ctx) {
         r_no: rn,
         trn_no: trn,
         lcode: lessLc,
-        dr_amt: 0,
-        cr_amt: lessAmt,
+        dr_amt: isDn ? lessAmt : 0,
+        cr_amt: isDn ? 0 : lessAmt,
         dc_code: partyCode,
         detail: mdetail,
         bill_date,
@@ -15791,8 +16009,8 @@ async function purchaseBillPostSatelliteRows(conn, ctx) {
         r_no: rn,
         trn_no: trn,
         lcode: partyCode,
-        dr_amt: ntdsAmt,
-        cr_amt: 0,
+        dr_amt: isDn ? 0 : ntdsAmt,
+        cr_amt: isDn ? ntdsAmt : 0,
         dc_code: ntdsGl,
         detail: tdsDet,
         bill_date,
@@ -15812,8 +16030,8 @@ async function purchaseBillPostSatelliteRows(conn, ctx) {
         r_no: rn,
         trn_no: trn,
         lcode: ntdsGl,
-        dr_amt: 0,
-        cr_amt: ntdsAmt,
+        dr_amt: isDn ? ntdsAmt : 0,
+        cr_amt: isDn ? 0 : ntdsAmt,
         dc_code: partyCode,
         detail: tdsDet,
         bill_date,
@@ -15858,16 +16076,16 @@ async function purchaseBillPostSatelliteRows(conn, ctx) {
           r_no: rn,
           code: partyCode,
           item_code: ic,
-          r_qnty: q,
+          r_qnty: isDn ? -q : q,
           rate: Number(r.rate) || 0,
-          amount: taxable,
-          r_weight: Number(r.weight) || 0,
+          amount: isDn ? -taxable : taxable,
+          r_weight: isDn ? -(Number(r.weight) || 0) : Number(r.weight) || 0,
           status: st,
           stk_date: r_date,
           plant_code: String(r.plant_code || header?.plant_code || '').trim() || ' ',
-          r_bags: rBags,
-          r_katta: rKatta,
-          r_hkatta: rHkatta,
+          r_bags: isDn ? -rBags : rBags,
+          r_katta: isDn ? -rKatta : rKatta,
+          r_hkatta: isDn ? -rHkatta : rHkatta,
           user_name: un,
         },
         { autoCommit: false }
@@ -15879,13 +16097,17 @@ async function purchaseBillPostSatelliteRows(conn, ctx) {
   }
 
   const xdetail = `Bill No${bn} ${bill_date}`;
+  const billsKeyDate = isDn && puRDate ? puRDate : r_date;
+  const billsKeyNo = isDn && puRNo ? puRNo : bn;
+  const billsDr = isDn ? Number(bill_amt) || 0 : 0;
+  const billsCr = isDn ? 0 : Number(bill_amt) || 0;
   const billSql = `
     INSERT INTO BILLS (
       COMP_CODE, COMP_YEAR, VR_TYPE, VR_DATE, VR_NO, CODE, BILL_DATE, BILL_NO,
       DR_AMT, CR_AMT, V_DATE, B_NO, DETAIL, DAYS, TDS_YN
     ) VALUES (
       :comp_code, :comp_year, :pu_type, TO_DATE(:r_date, 'DD-MM-YYYY'), :r_no, :code,
-      TO_DATE(:r_date, 'DD-MM-YYYY'), :bill_no, 0, :cr_amt, TO_DATE(:bill_date, 'DD-MM-YYYY'),
+      TO_DATE(:bills_key_date, 'DD-MM-YYYY'), :bills_key_no, :dr_amt, :cr_amt, TO_DATE(:bill_date, 'DD-MM-YYYY'),
       :bill_no, :detail, 0, ' '
     )`;
   try {
@@ -15898,8 +16120,11 @@ async function purchaseBillPostSatelliteRows(conn, ctx) {
         r_date,
         r_no: rn,
         code: partyCode,
+        bills_key_date: billsKeyDate,
+        bills_key_no: billsKeyNo,
         bill_no: bn,
-        cr_amt: Number(bill_amt) || 0,
+        dr_amt: billsDr,
+        cr_amt: billsCr,
         bill_date,
         detail: xdetail,
       },
@@ -15914,7 +16139,7 @@ async function purchaseBillPostSatelliteRows(conn, ctx) {
           DR_AMT, CR_AMT, V_DATE, B_NO, DETAIL, DAYS
         ) VALUES (
           :comp_code, :comp_year, :pu_type, TO_DATE(:r_date, 'DD-MM-YYYY'), :r_no, :code,
-          TO_DATE(:r_date, 'DD-MM-YYYY'), :bill_no, 0, :cr_amt, TO_DATE(:bill_date, 'DD-MM-YYYY'),
+          TO_DATE(:bills_key_date, 'DD-MM-YYYY'), :bills_key_no, :dr_amt, :cr_amt, TO_DATE(:bill_date, 'DD-MM-YYYY'),
           :bill_no, :detail, 0
         )`,
         {
@@ -15924,8 +16149,11 @@ async function purchaseBillPostSatelliteRows(conn, ctx) {
           r_date,
           r_no: rn,
           code: partyCode,
+          bills_key_date: billsKeyDate,
+          bills_key_no: billsKeyNo,
           bill_no: bn,
-          cr_amt: Number(bill_amt) || 0,
+          dr_amt: billsDr,
+          cr_amt: billsCr,
           bill_date,
           detail: xdetail,
         },
@@ -15946,7 +16174,10 @@ async function purchaseBillPostSatelliteRows(conn, ctx) {
           r_date,
           r_no: rn,
           code: partyCode,
+          bills_key_date: billsKeyDate,
+          bills_key_no: billsKeyNo,
           bill_no: bn,
+          dr_amt: 0,
           cr_amt: 0,
           bill_date,
           detail: tdsDetail,
@@ -16432,6 +16663,130 @@ app.get('/api/purchase-bill-raw', async (req, res) => {
   }
 });
 
+/** Purchase bills of one supplier, for debit note original-bill pick. */
+app.get('/api/purchase-bill-party-purchases', async (req, res) => {
+  try {
+    const comp_code = String(req.query.comp_code ?? '').trim();
+    const comp_uid = req.query.comp_uid;
+    const code = String(req.query.code ?? '').trim();
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !code) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, and code are required' });
+    }
+    const sql = `
+      SELECT TO_CHAR(A.R_DATE, 'DD-MM-YYYY') AS R_DATE,
+             A.R_NO,
+             TO_CHAR(A.BILL_DATE, 'DD-MM-YYYY') AS BILL_DATE,
+             A.BILL_NO,
+             A.ITEM_CODE,
+             A.STATUS,
+             A.QNTY,
+             A.WEIGHT,
+             A.RATE,
+             A.BK_CODE,
+             A.PLANT_CODE,
+             A.SO_NO,
+             A.TRN_NO
+        FROM PURCHASE A
+       WHERE A.COMP_CODE = :comp_code
+         AND TRIM(A.TYPE) = 'PU'
+         AND TRIM(TO_CHAR(A.CODE)) = TRIM(:code)
+       ORDER BY A.R_DATE DESC, A.R_NO DESC, NVL(A.TRN_NO, 0)`;
+    const rows = await runQuery(sql, { comp_code, code }, comp_uid);
+    res.json(rows || []);
+  } catch (err) {
+    console.error('❌ purchase-bill-party-purchases error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/** Ledger, stock, and bills posting for a purchase bill (PU) or debit note (DN). */
+app.get('/api/purchase-bill-posting', async (req, res) => {
+  try {
+    const comp_code = String(req.query.comp_code ?? '').trim();
+    const comp_uid = req.query.comp_uid;
+    const r_date = String(req.query.r_date ?? req.query.bill_date ?? '').trim();
+    const r_no = String(req.query.r_no ?? req.query.bill_no ?? '').trim();
+    const vr_type = String(req.query.vr_type ?? req.query.type ?? 'PU').trim().toUpperCase() || 'PU';
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '' || !r_date || !r_no) {
+      return res.status(400).json({ error: 'comp_code, comp_uid, r_date, and r_no are required' });
+    }
+    if (vr_type !== 'PU' && vr_type !== 'DN') {
+      return res.status(400).json({ error: 'vr_type must be PU or DN' });
+    }
+    const binds = { comp_code, r_date, r_no, vr_type };
+    const dateMatch = `TRUNC(A.VR_DATE) = TRUNC(TO_DATE(:r_date, 'DD-MM-YYYY'))`;
+    const ledgerSql = `
+      SELECT A.TRN_NO, A.CODE, M.NAME AS AC_NAME, A.DR_AMT, A.CR_AMT, A.DETAIL, A.DC_CODE,
+             TO_CHAR(A.VR_DATE, 'DD-MM-YYYY') AS VR_DATE, A.VR_NO, A.VR_TYPE
+        FROM LEDGER A
+        LEFT JOIN MASTER M ON A.COMP_CODE = M.COMP_CODE AND A.CODE = M.CODE
+       WHERE A.COMP_CODE = :comp_code
+         AND TRIM(A.VR_TYPE) = TRIM(:vr_type)
+         AND TRIM(TO_CHAR(A.VR_NO)) = TRIM(TO_CHAR(:r_no))
+         AND ${dateMatch}
+       ORDER BY NVL(A.TRN_NO, 0), A.CODE`;
+    const stockSql = `
+      SELECT A.TYPE, TO_CHAR(A.VR_DATE, 'DD-MM-YYYY') AS VR_DATE, A.VR_NO, A.CODE,
+             A.ITEM_CODE, I.ITEM_NAME, A.STATUS, A.R_QNTY, A.I_QNTY, A.R_WEIGHT, A.I_WEIGHT,
+             A.RATE, A.PLANT_CODE
+        FROM STOCK A
+        LEFT JOIN ITEMMAST I ON A.COMP_CODE = I.COMP_CODE AND A.ITEM_CODE = I.ITEM_CODE
+       WHERE A.COMP_CODE = :comp_code
+         AND TRIM(A.TYPE) = TRIM(:vr_type)
+         AND TRIM(TO_CHAR(A.VR_NO)) = TRIM(TO_CHAR(:r_no))
+         AND ${dateMatch}
+       ORDER BY A.ITEM_CODE`;
+    const billsSql = `
+      SELECT A.CODE, M.NAME AS AC_NAME, TO_CHAR(A.BILL_DATE, 'DD-MM-YYYY') AS BILL_DATE, A.BILL_NO,
+             A.DR_AMT, A.CR_AMT, A.DETAIL, A.DAYS,
+             TO_CHAR(A.V_DATE, 'DD-MM-YYYY') AS V_DATE, A.VR_TYPE, A.VR_NO,
+             TO_CHAR(A.VR_DATE, 'DD-MM-YYYY') AS VR_DATE
+        FROM BILLS A
+        LEFT JOIN MASTER M ON A.COMP_CODE = M.COMP_CODE AND A.CODE = M.CODE
+       WHERE A.COMP_CODE = :comp_code
+         AND TRIM(A.VR_TYPE) = TRIM(:vr_type)
+         AND TRIM(TO_CHAR(A.VR_NO)) = TRIM(TO_CHAR(:r_no))
+         AND ${dateMatch}
+       ORDER BY A.CODE, A.BILL_NO`;
+
+    const safeRows = async (sql) => {
+      try {
+        return (await runQuery(sql, binds, comp_uid)) || [];
+      } catch (err) {
+        const msg = String(err?.message || '');
+        if (/ORA-00904|ORA-00942/i.test(msg)) return [];
+        throw err;
+      }
+    };
+
+    const ledger = await safeRows(ledgerSql);
+    const stock = await safeRows(stockSql);
+    const bills = await safeRows(billsSql);
+    const sum = (rows, key) =>
+      Math.round(rows.reduce((s, r) => s + (Number(r[key] ?? r[key.toLowerCase()] ?? 0) || 0), 0) * 100) / 100;
+
+    res.json({
+      ok: true,
+      vr_type,
+      bill_date: r_date,
+      bill_no: r_no,
+      counts: { ledger: ledger.length, stock: stock.length, bills: bills.length },
+      totals: {
+        ledger_dr: sum(ledger, 'DR_AMT'),
+        ledger_cr: sum(ledger, 'CR_AMT'),
+        bills_dr: sum(bills, 'DR_AMT'),
+        bills_cr: sum(bills, 'CR_AMT'),
+      },
+      ledger,
+      stock,
+      bills,
+    });
+  } catch (err) {
+    console.error('❌ purchase-bill-posting error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.post('/api/purchase-bill-save', async (req, res) => {
   let conn;
   try {
@@ -16440,13 +16795,16 @@ app.post('/api/purchase-bill-save', async (req, res) => {
     const comp_uid = String(body.comp_uid || '').trim();
     const user_name = String(body.user_name || '').trim().toUpperCase();
     const mode = String(body.mode || '').trim().toLowerCase();
-    const pu_type = String(body.type ?? 'PU').trim() || 'PU';
+    const pu_type = String(body.type ?? 'PU').trim().toUpperCase() || 'PU';
     const r_date = String(body.r_date || '').trim();
     const header = body.header && typeof body.header === 'object' ? body.header : {};
     const linesIn = Array.isArray(body.lines) ? body.lines : [];
 
     if (!comp_code || !comp_uid || !user_name || !['add', 'edit', 'delete'].includes(mode)) {
       return res.status(400).json({ error: 'comp_code, comp_uid, user_name, mode=add|edit|delete required' });
+    }
+    if (pu_type !== 'PU' && pu_type !== 'DN') {
+      return res.status(400).json({ error: 'type must be PU or DN' });
     }
     if (!r_date) {
       return res.status(400).json({ error: 'r_date (DD-MM-YYYY) required' });
@@ -16531,6 +16889,14 @@ app.post('/api/purchase-bill-save', async (req, res) => {
 
     const bill_date = String(header.bill_date || r_date).trim() || r_date;
     const bill_no = String(header.bill_no ?? '').trim();
+    const pu_r_no = String(header.pu_r_no ?? '').trim();
+    const pu_r_date = String(header.pu_r_date ?? '').trim();
+    if (pu_type === 'DN' && (!pu_r_no || !pu_r_date)) {
+      try {
+        await conn.rollback();
+      } catch (_) {}
+      return res.status(400).json({ error: 'Original purchase R date and R no are required for a debit note' });
+    }
     const code = parseMasterCodeForSql(header.code);
     if (code === undefined) {
       try {
@@ -16637,6 +17003,8 @@ app.post('/api/purchase-bill-save', async (req, res) => {
         truck: isFirst ? String(header.truck ?? '').trim() : '',
         gr_no: isFirst ? String(header.gr_no ?? '').trim() : '',
         tpt: isFirst ? String(header.tpt ?? '').trim() : '',
+        pu_r_no: pu_type === 'DN' ? pu_r_no : null,
+        pu_r_date: pu_type === 'DN' ? pu_r_date : null,
         user_name,
       };
     });
@@ -16648,14 +17016,14 @@ app.post('/api/purchase-bill-save', async (req, res) => {
         CGST_PER, SGST_PER, IGST_PER, CGST_AMT, SGST_AMT, IGST_AMT, STK_WEIGHT, STK_DATE,
         MFEE_PER, MFEE_AMT, MFEE_CODE, LABOUR, LAB_CODE, FREIGHT, FGT_CODE, ADDEXP, ADD_CODE,
         LESSEXP, LESS_CODE, NTDS_ON_AMT, NTDS_PER, NTDS_AMT, BILL_AMT, PLANT_CODE, TRUCK, GR_NO, TPT,
-        USER_NAME, ENT_DATE, ENT_TIME
+        PU_R_NO, PU_R_DATE, USER_NAME, ENT_DATE, ENT_TIME
       ) VALUES (
         :comp_code, :comp_year, :type, TO_DATE(:r_date, 'DD-MM-YYYY'), :r_no, TO_DATE(:bill_date, 'DD-MM-YYYY'), :bill_no,
         :code, :bk_code, :trn_no, :so_no, :item_code, :p_code, :status, :qnty, :g_weight, :dane_wgt, :weight, :rate, :cal,
         :amount, :dis_per, :dis_amt, :taxable, :cgst_per, :sgst_per, :igst_per, :cgst_amt, :sgst_amt, :igst_amt,
         :stk_weight, TO_DATE(:stk_date, 'DD-MM-YYYY'), :mfee_per, :mfee_amt, :mfee_code, :labour, :lab_code, :freight,
         :fgt_code, :addexp, :add_code, :lessexp, :less_code, :ntds_on_amt, :ntds_per, :ntds_amt, :bill_amt, :plant_code,
-        :truck, :gr_no, :tpt, :user_name, TRUNC(SYSDATE), TO_CHAR(SYSDATE, 'HH24:MI:SS')
+        :truck, :gr_no, :tpt, :pu_r_no, TO_DATE(:pu_r_date, 'DD-MM-YYYY'), :user_name, TRUNC(SYSDATE), TO_CHAR(SYSDATE, 'HH24:MI:SS')
       )`;
 
     try {
@@ -16682,6 +17050,8 @@ app.post('/api/purchase-bill-save', async (req, res) => {
             g_weight: _g,
             dane_wgt: _d,
             so_no: _s,
+            pu_r_no: _prn,
+            pu_r_date: _prd,
             mfee_per: _mp,
             mfee_code: _mc,
             lab_code: _lc,
@@ -16713,6 +17083,8 @@ app.post('/api/purchase-bill-save', async (req, res) => {
       bill_amt,
       user_name,
       bindRows,
+      pu_r_no,
+      pu_r_date,
       header: {
         ...header,
         labour,
@@ -16723,6 +17095,8 @@ app.post('/api/purchase-bill-save', async (req, res) => {
         ntds_amt,
         ntds_on_amt,
         ntds_per,
+        pu_r_no,
+        pu_r_date,
       },
       compdet,
     });
