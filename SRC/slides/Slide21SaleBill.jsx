@@ -6,7 +6,7 @@ import SaleBillPrintModal from '../components/SaleBillPrintModal';
 import SaleBillPostingModal from '../components/SaleBillPostingModal';
 import SaleEntryTopBar from '../components/SaleEntryTopBar';
 import SaleEntryScreenHeader from '../components/SaleEntryScreenHeader';
-import MasterPartyCreateModal, { PartyAddButton } from '../components/MasterPartyCreateModal';
+import MasterPartyCreateModal, { PartyAddButton, PartyEditButton, fetchMasterAccountRow } from '../components/MasterPartyCreateModal';
 import { clampYmdToFinYear, defaultDocDateInFinYear } from '../utils/saleEntryFinYear';
 import { upsertMasterParty } from '../utils/upsertMasterParty';
 
@@ -998,6 +998,29 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
     [masterPartyPerm]
   );
 
+  const tryOpenEditAccount = useCallback(
+    async (target, accountCode) => {
+      const pc = String(accountCode ?? '').trim();
+      if (!pc) return;
+      const p = masterPartyPerm;
+      if (!p?.canOpen) {
+        alert('Access Denied');
+        return;
+      }
+      if (!p?.canEdit) {
+        alert('You Can Not Edit');
+        return;
+      }
+      try {
+        const editRow = await fetchMasterAccountRow(apiBase, { compCode, compUid, code: pc });
+        setMasterPartyModal({ target, editRow, lockSchedule: false });
+      } catch (e) {
+        alert(e?.response?.data?.error || e.message || 'Could not open account');
+      }
+    },
+    [apiBase, compCode, compUid, masterPartyPerm]
+  );
+
   const handleMasterPartyCreated = useCallback(
     (row) => {
       const target = masterPartyModal?.target;
@@ -1048,6 +1071,31 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
       }
     },
     [masterPartyModal, code, ctx, bCode, scheduleFocusBroker, saleReturn, loadReturnSourceBills]
+  );
+
+  const handleMasterPartyUpdated = useCallback(
+    (row) => {
+      const target = masterPartyModal?.target;
+      setMasterPartyModal(null);
+      const entry = {
+        CODE: row.CODE ?? row.code,
+        NAME: row.NAME ?? row.name,
+        CITY: row.CITY ?? row.city,
+        GST_NO: row.GST_NO ?? row.gst_no,
+        PAN: row.PAN ?? row.pan,
+        SELF_BROK: row.SELF_BROK ?? row.self_brok ?? 'N',
+        L_C: row.L_C ?? row.l_c,
+      };
+      if (target === 'broker') {
+        setBrokers((prev) => upsertMasterParty(prev, entry));
+        return;
+      }
+      setParties((prev) => upsertMasterParty(prev, entry));
+      if (target === 'billed' || String(entry.CODE ?? '') === String(code)) {
+        setPartyGst(String(entry.GST_NO ?? '').trim());
+      }
+    },
+    [masterPartyModal, code]
   );
 
   const applyItemToLine = (idx, itemCode) => {
@@ -2319,11 +2367,19 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
             <div className="sale-bill-field sale-bill-field--block">
               <span className="sale-bill-field__label sale-bill-field__label-row" id="sb-billed-search-lbl">
                 <span>Billed to (schedule 8.1)</span>
-                <PartyAddButton
-                  onClick={() => tryOpenNewParty('billed', 8.1)}
-                  disabled={!canEditSaleBillFields}
-                  title="Add new billed-to party"
-                />
+                <span className="master-party-icon-group">
+                  {code ? (
+                    <PartyEditButton
+                      onClick={() => void tryOpenEditAccount('billed', code)}
+                      title="Edit billed-to account"
+                    />
+                  ) : null}
+                  <PartyAddButton
+                    onClick={() => tryOpenNewParty('billed', 8.1)}
+                    disabled={!canEditSaleBillFields}
+                    title="Add new billed-to party"
+                  />
+                </span>
               </span>
               {code && billedPartyInfo ? (
                 <p className="account-selected-hint sale-bill-search-current" id="sb-billed-current">
@@ -2475,11 +2531,19 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
             <div className="sale-bill-field sale-bill-field--block">
               <span className="sale-bill-field__label sale-bill-field__label-row" id="sb-shipped-search-lbl">
                 <span>Shipped to (DELV_CODE)</span>
-                <PartyAddButton
-                  onClick={() => tryOpenNewParty('shipped', 8.1)}
-                  disabled={!canEditSaleBillFields}
-                  title="Add new shipped-to party"
-                />
+                <span className="master-party-icon-group">
+                  {code ? (
+                    <PartyEditButton
+                      onClick={() => void tryOpenEditAccount('shipped', shippedSameAsBilled ? code : delvCode)}
+                      title="Edit shipped-to account"
+                    />
+                  ) : null}
+                  <PartyAddButton
+                    onClick={() => tryOpenNewParty('shipped', 8.1)}
+                    disabled={!canEditSaleBillFields}
+                    title="Add new shipped-to party"
+                  />
+                </span>
               </span>
               {code ? (
                 <div className="sale-bill-shipped-toolbar">
@@ -2654,14 +2718,25 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
               <span>
                 Broker (schedule 11.2) <span className="sale-bill-field__req">*</span>
               </span>
-              <PartyAddButton
-                onClick={() => {
-                  if (brokerPickLockRef.current) return;
-                  tryOpenNewParty('broker', 11.2);
-                }}
-                disabled={!canEditSaleBillFields || (!!brokerSearch.trim() && !bCode)}
-                title="Add new broker"
-              />
+              <span className="master-party-icon-group">
+                {bCode ? (
+                  <PartyEditButton
+                    onClick={() => {
+                      if (brokerPickLockRef.current) return;
+                      void tryOpenEditAccount('broker', bCode);
+                    }}
+                    title="Edit broker account"
+                  />
+                ) : null}
+                <PartyAddButton
+                  onClick={() => {
+                    if (brokerPickLockRef.current) return;
+                    tryOpenNewParty('broker', 11.2);
+                  }}
+                  disabled={!canEditSaleBillFields || (!!brokerSearch.trim() && !bCode)}
+                  title="Add new broker"
+                />
+              </span>
             </span>
             {bCode && !brokerFinderOpen ? (
               <div className="sale-bill-broker-summary">
@@ -3547,8 +3622,10 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         compYear={Number(compYear) || 0}
         userName={userName}
         defaultSchedule={masterPartyModal?.schedule}
-        lockSchedule={masterPartyModal?.lockSchedule !== false}
+        lockSchedule={masterPartyModal?.editRow ? false : masterPartyModal?.lockSchedule !== false}
+        editRow={masterPartyModal?.editRow || null}
         onCreated={handleMasterPartyCreated}
+        onUpdated={handleMasterPartyUpdated}
       />
     </div>
   );

@@ -5156,6 +5156,36 @@ td.sale-list-total-pad {
   gap: 0.5rem;
 }
 
+.sale-bill-lang-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.12rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #f8fafc;
+}
+
+.sale-bill-lang-tab {
+  border: none;
+  background: transparent;
+  color: #334155;
+  border-radius: 999px;
+  padding: 0.28rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sale-bill-lang-tab.is-active {
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.sale-bill-print-doc--hi {
+  font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", sans-serif;
+}
+
 /* Compact toolbar so PDF / WhatsApp fit on narrow screens */
 .sale-bill-print-modal .sale-bill-modal-head {
   flex-wrap: wrap;
@@ -11388,6 +11418,18 @@ body.force-desktop-view .app--desktop {
   line-height: 1;
   font-weight: 700;
   border-radius: 6px;
+}
+
+.btn-master-party-edit {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.master-party-icon-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
 }
 
 .dc-header-k-with-add {

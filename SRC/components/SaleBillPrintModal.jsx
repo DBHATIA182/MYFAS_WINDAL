@@ -18,6 +18,19 @@ import { showSaleBillLessBrokerage } from '../utils/saleBillBroker';
 import { downloadExcelWorkbook } from '../utils/excelExport';
 import { runWindalSaleBillPrint } from '../utils/windalBrowserPrint';
 import {
+  isSaleBillHindi,
+  rupeesToWordsHindi,
+  saleBillDocTitleLang,
+  saleBillPartyNameLang,
+  saleBillAddressLang,
+  saleBillRateCalLang,
+  saleBillRateHeaderLang,
+  saleBillTaxNameLang,
+  saleBillText,
+  saleBillUnitLang,
+  saleBillWeightHeaderLang,
+} from '../utils/saleBillPrintLang';
+import {
   rowFieldCI,
   rowFieldAny,
   saleBillEinvoiceText,
@@ -175,6 +188,9 @@ export default function SaleBillPrintModal({
   const [err, setErr] = useState('');
   const [mobilePdfPreview, setMobilePdfPreview] = useState(() => window.innerWidth <= 768);
   const [waMenuOpen, setWaMenuOpen] = useState(false);
+  const [printLang, setPrintLang] = useState('en');
+  const hi = isSaleBillHindi(printLang);
+  const L = (english, hindi) => saleBillText(printLang, english, hindi);
   const waMenuRef = useRef(null);
   useEffect(() => {
     const onResize = () => setMobilePdfPreview(window.innerWidth <= 768);
@@ -184,6 +200,10 @@ export default function SaleBillPrintModal({
 
   /** Invalidates stale fetches so StrictMode / reopen never leaves loading stuck forever. */
   const billFetchGenRef = useRef(0);
+
+  useEffect(() => {
+    if (open) setPrintLang('en');
+  }, [open]);
 
   useEffect(() => {
     if (!open || !billParams) return;
@@ -429,18 +449,18 @@ export default function SaleBillPrintModal({
   )
     .trim()
     .toUpperCase();
-  const gWeightHeader = saleBillWeightHeaderLabel(compAmtCal);
+  const gWeightHeader = saleBillWeightHeaderLang(saleBillWeightHeaderLabel(compAmtCal), printLang);
   const dWeightHeader = gWeightHeader;
-  const rateHeader = saleBillRateHeaderLabel(lines, compAmtCal);
+  const rateHeader = saleBillRateHeaderLang(saleBillRateHeaderLabel(lines, compAmtCal), printLang);
   const rateCalMixed = lines.some((row) => saleBillLineCal(row) === 2) && lines.some((row) => saleBillLineCal(row) !== 2);
   /** COMPDET.ITEM_REM = 'Y' on the main DAL hub: print SALE.ITEM_REM under the item name and SALE.ITEM_UNIT in the unit column. */
   const printItemRem = [rowFieldCI(header || {}, 'g_item_rem'), rowFieldCI(header || {}, 'item_rem'), rowFieldCI(first || {}, 'g_item_rem')]
     .some((flag) => String(flag ?? '').trim().toUpperCase() === 'Y');
 
-  const amountInWords = useMemo(
-    () => rupeesToWords(totals.netPayable != null ? totals.netPayable : totals.billAmt || totals.sumAmt || 0),
-    [totals]
-  );
+  const amountInWords = useMemo(() => {
+    const amt = totals.netPayable != null ? totals.netPayable : totals.billAmt || totals.sumAmt || 0;
+    return hi ? rupeesToWordsHindi(amt) : rupeesToWords(amt);
+  }, [totals, hi]);
 
   const qrSourceRow = useMemo(() => {
     if (!lines.length) return null;
@@ -519,6 +539,7 @@ export default function SaleBillPrintModal({
         apiBase,
         printGrossDane: billParams?.printGrossDane,
         printPacking: billParams?.printPacking,
+        lang: printLang,
         invoiceNo: first
           ? isCreditNoteSale
             ? rowFieldCI(first, 'bill_no') || rowFieldCI(first, 'sale_inv_no') || 'bill'
@@ -533,7 +554,7 @@ export default function SaleBillPrintModal({
         dispatchTel,
       };
     },
-    [apiBase, billParams?.printGrossDane, billParams?.printPacking, compDisplayName, first, header, isCreditNoteSale]
+    [apiBase, billParams?.printGrossDane, billParams?.printPacking, compDisplayName, first, header, isCreditNoteSale, printLang]
   );
 
   const whatsAppRecipients = useMemo(() => {
@@ -628,10 +649,10 @@ export default function SaleBillPrintModal({
             : recipient?.role === 'customer'
               ? `Customer ${recipient.label}`
               : recipient?.label || 'Contact';
-        const proceed = window.confirm(`Opening WhatsApp to ${who} (+${digits}). Continue?`);
+        const proceed = window.confirm(`Attach the sale bill PDF in WhatsApp to ${who} (+${digits}). Continue?`);
         if (!proceed) return;
       } else if (!digits && !opts.skipConfirm) {
-        const proceed = window.confirm('No bill phone found. Open WhatsApp without a prefilled number?');
+        const proceed = window.confirm('No bill phone found. Attach the sale bill PDF in WhatsApp?');
         if (!proceed) return;
       }
       const shareText = buildWhatsAppShareText();
@@ -723,26 +744,26 @@ export default function SaleBillPrintModal({
   const email = cleanPrintText(rowFieldAny(h, ['comp_email', 'G_EMAIL', 'g_email', 'email']));
   const website = cleanPrintText(rowFieldAny(h, ['website', 'web_site', 'comp_website', 'site', 'url']));
   const headingLines = [];
-  if (compAdd1) headingLines.push(compAdd1);
-  if (compAdd2) headingLines.push(compAdd2);
-  if (compAdd3) headingLines.push(compAdd3);
+  if (compAdd1) headingLines.push(saleBillAddressLang(compAdd1, printLang));
+  if (compAdd2) headingLines.push(saleBillAddressLang(compAdd2, printLang));
+  if (compAdd3) headingLines.push(saleBillAddressLang(compAdd3, printLang));
   const phoneLine = [tel1, tel2].filter(Boolean).join(' ');
-  if (phoneLine) headingLines.push(`Tel: ${phoneLine}`);
+  if (phoneLine) headingLines.push(`${L('Tel', 'दूरभाष')}: ${phoneLine}`);
   const gstPanLine = [
-    gstNo ? `GST No: ${gstNo}` : '',
-    compPan ? `PAN: ${compPan}` : '',
+    gstNo ? `${L('GST No', 'जीएसटी नं.')}: ${gstNo}` : '',
+    compPan ? `${L('PAN', 'पैन')}: ${compPan}` : '',
   ]
     .filter(Boolean)
     .join('    |    ');
   if (gstPanLine) headingLines.push(gstPanLine);
-  if (companyFssai) headingLines.push(`Fssai No.: ${companyFssai}`);
-  if (compLlpin) headingLines.push(`LLPIN: ${compLlpin}`);
-  if (compUdyam) headingLines.push(`Udyam No.: ${compUdyam}`);
+  if (companyFssai) headingLines.push(`${L('Fssai No.', 'एफएसएसएआई नं.')}: ${companyFssai}`);
+  if (compLlpin) headingLines.push(`${L('LLPIN', 'एलएलपीआईएन')}: ${compLlpin}`);
+  if (compUdyam) headingLines.push(`${L('Udyam No.', 'उद्यम नं.')}: ${compUdyam}`);
   const tailHeadingLines = [];
-  if (email) tailHeadingLines.push(`Email: ${email}`);
-  if (compCin) tailHeadingLines.push(`CIN: ${compCin}`);
-  if (compMsme) tailHeadingLines.push(`MSME No.: ${compMsme}`);
-  if (website) tailHeadingLines.push(`Website: ${website}`);
+  if (email) tailHeadingLines.push(`${L('Email', 'ईमेल')}: ${email}`);
+  if (compCin) tailHeadingLines.push(`${L('CIN', 'सीआईएन')}: ${compCin}`);
+  if (compMsme) tailHeadingLines.push(`${L('MSME No.', 'एमएसएमई नं.')}: ${compMsme}`);
+  if (website) tailHeadingLines.push(`${L('Website', 'वेबसाइट')}: ${website}`);
   const maxHeadingLines = 8;
   const keepFromMain = Math.max(0, maxHeadingLines - tailHeadingLines.length);
   const mainHeadingLines = [...headingLines.slice(0, keepFromMain), ...tailHeadingLines].slice(0, maxHeadingLines);
@@ -791,9 +812,10 @@ export default function SaleBillPrintModal({
     const clean = Number.isInteger(per) ? String(per) : per.toFixed(2).replace(/\.?0+$/, '');
     return `${name} (${clean}%)`;
   };
-  const cgstLabel = formatTaxLabel('CGST', saleBillTaxPercentForHeader(lines, first, 'cgst_per'));
-  const sgstLabel = formatTaxLabel('SGST', saleBillTaxPercentForHeader(lines, first, 'sgst_per'));
-  const igstLabel = formatTaxLabel('IGST', saleBillTaxPercentForHeader(lines, first, 'igst_per'));
+  const cgstLabel = formatTaxLabel(saleBillTaxNameLang('CGST', printLang), saleBillTaxPercentForHeader(lines, first, 'cgst_per'));
+  const sgstLabel = formatTaxLabel(saleBillTaxNameLang('SGST', printLang), saleBillTaxPercentForHeader(lines, first, 'sgst_per'));
+  const igstLabel = formatTaxLabel(saleBillTaxNameLang('IGST', printLang), saleBillTaxPercentForHeader(lines, first, 'igst_per'));
+  const docTitleShow = saleBillDocTitleLang(docTitle, printLang);
 
   return (
     <div
@@ -818,13 +840,33 @@ export default function SaleBillPrintModal({
             ) : null}
           </div>
           <div className="sale-bill-print-actions">
+            <div className="sale-bill-lang-tabs" role="tablist" aria-label="Bill language">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={!hi}
+                className={`sale-bill-lang-tab${!hi ? ' is-active' : ''}`}
+                onClick={() => setPrintLang('en')}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={hi}
+                className={`sale-bill-lang-tab${hi ? ' is-active' : ''}`}
+                onClick={() => setPrintLang('hi')}
+              >
+                Hindi
+              </button>
+            </div>
             {outputActions ? (
               <>
                 <button
                   type="button"
                   className="btn btn-secondary"
                   disabled={outputActions.busy || !outputActions.count}
-                  onClick={() => outputActions.onAction('print')}
+                  onClick={() => outputActions.onAction('print', undefined, printLang)}
                 >
                   Print
                 </button>
@@ -832,7 +874,7 @@ export default function SaleBillPrintModal({
                   type="button"
                   className="btn btn-export"
                   disabled={outputActions.busy || !outputActions.count}
-                  onClick={() => outputActions.onAction('pdf', 'single')}
+                  onClick={() => outputActions.onAction('pdf', 'single', printLang)}
                 >
                   PDF one
                 </button>
@@ -840,7 +882,7 @@ export default function SaleBillPrintModal({
                   type="button"
                   className="btn btn-export"
                   disabled={outputActions.busy || !outputActions.count}
-                  onClick={() => outputActions.onAction('pdf', 'separate')}
+                  onClick={() => outputActions.onAction('pdf', 'separate', printLang)}
                 >
                   PDF separate
                 </button>
@@ -848,7 +890,7 @@ export default function SaleBillPrintModal({
                   type="button"
                   className="btn btn-whatsapp"
                   disabled={outputActions.busy || !outputActions.count}
-                  onClick={() => outputActions.onAction('whatsapp', 'single')}
+                  onClick={() => outputActions.onAction('whatsapp', 'single', printLang)}
                 >
                   WhatsApp one
                 </button>
@@ -856,7 +898,7 @@ export default function SaleBillPrintModal({
                   type="button"
                   className="btn btn-whatsapp"
                   disabled={outputActions.busy || !outputActions.count}
-                  onClick={() => outputActions.onAction('whatsapp', 'separate')}
+                  onClick={() => outputActions.onAction('whatsapp', 'separate', printLang)}
                 >
                   WhatsApp separate
                 </button>
@@ -969,14 +1011,14 @@ export default function SaleBillPrintModal({
             ) : (
             <div
               id="sale-bill-print-area"
-              className={`sale-bill-print-doc${isBillOfSupplyNoTax ? ' sale-bill-print-doc--bill-of-supply' : ''}`}
+              className={`sale-bill-print-doc${isBillOfSupplyNoTax ? ' sale-bill-print-doc--bill-of-supply' : ''}${hi ? ' sale-bill-print-doc--hi' : ''}`}
             >
               <div className="sale-bill-print-doc-banner">
                 <div className={`sale-bill-print-logo${saleLogoSrc ? '' : ' sale-bill-print-logo--empty'}`}>
                   {saleLogoSrc ? <img src={saleLogoSrc} alt="Sale logo" /> : null}
                 </div>
                 <div className="sale-bill-print-banner-text">
-                  <div className="sale-bill-print-doc-title">{docTitle}</div>
+                  <div className="sale-bill-print-doc-title">{docTitleShow}</div>
                   <div className="sale-bill-print-company">
                     {compDisplayName ? (
                       <div className="sale-bill-print-comp-name" style={{ fontSize: `${compNameFontRem}rem` }}>
@@ -1002,19 +1044,19 @@ export default function SaleBillPrintModal({
                   {isCreditNoteSale ? (
                     <>
                       <span>
-                        <strong>Credit Note no.</strong> {rowFieldCI(first, 'bill_no') || '—'}
+                        <strong>{L('Credit Note no.', 'क्रेडिट नोट नं.')}</strong> {rowFieldCI(first, 'bill_no') || '—'}
                       </span>
                       <span>
-                        <strong>Dated</strong> {formatLedgerDateDisplay(first.BILL_DATE ?? first.bill_date)}
+                        <strong>{L('Dated', 'दिनांक')}</strong> {formatLedgerDateDisplay(first.BILL_DATE ?? first.bill_date)}
                       </span>
                     </>
                   ) : (
                     <>
                       <span>
-                        <strong>Invoice no.</strong> {rowFieldCI(first, 'sale_inv_no') || '—'}
+                        <strong>{L('Invoice no.', 'खुदरा बिल नं.')}</strong> {rowFieldCI(first, 'sale_inv_no') || '—'}
                       </span>
                       <span>
-                        <strong>Dated</strong> {formatLedgerDateDisplay(first.BILL_DATE ?? first.bill_date)}
+                        <strong>{L('Dated', 'दिनांक')}</strong> {formatLedgerDateDisplay(first.BILL_DATE ?? first.bill_date)}
                       </span>
                     </>
                   )}
@@ -1022,13 +1064,13 @@ export default function SaleBillPrintModal({
                 {isCreditNoteSale ? (
                   <div className="sale-bill-print-inv-row sale-bill-print-inv-cn-ref">
                     <span>
-                      <strong>Invoice no.</strong> {saleBillOriginalInvoiceRef(first).no || '—'}
+                      <strong>{L('Invoice no.', 'खुदरा बिल नं.')}</strong> {saleBillOriginalInvoiceRef(first).no || '—'}
                     </span>
                     <span>
-                      <strong>Type</strong> {saleBillOriginalInvoiceRef(first).type || '—'}
+                      <strong>{L('Type', 'प्रकार')}</strong> {saleBillOriginalInvoiceRef(first).type || '—'}
                     </span>
                     <span>
-                      <strong>Invoice date</strong>{' '}
+                      <strong>{L('Invoice date', 'खुदरा बिल दिनांक')}</strong>{' '}
                       {formatLedgerDateDisplay(saleBillOriginalInvoiceRef(first).date) || '—'}
                     </span>
                   </div>
@@ -1038,84 +1080,84 @@ export default function SaleBillPrintModal({
               {hasEinvoiceRow ? (
                 <div className="sale-bill-print-irn">
                   {irnNoDisp ? (
-                    <div>IRN: {irnNoDisp}</div>
+                    <div>{L('IRN', 'आईआरएन')}: {irnNoDisp}</div>
                   ) : null}
                   {ackNoDisp ? (
-                    <div>ACK: {ackNoDisp}</div>
+                    <div>{L('ACK', 'पावती')}: {ackNoDisp}</div>
                   ) : null}
                   {ewayNoDisp ? (
-                    <div>E-Way: {ewayNoDisp}</div>
+                    <div>{L('E-Way', 'ई-वे')}: {ewayNoDisp}</div>
                   ) : null}
                 </div>
               ) : null}
 
               <div className={`sale-bill-print-two-col${showDispatchBlock ? ' sale-bill-print-three-col' : ''}`}>
                 <div className="sale-bill-print-col">
-                  <div className="sale-bill-print-col-h">Buyer (billed to)</div>
-                  <div className="sale-bill-party-name">{v(first, 'NAME', 'name')}</div>
-                  <div>{v(first, 'ADD1', 'add1')}</div>
-                  <div>{v(first, 'ADD2', 'add2')}</div>
-                  <div>{v(first, 'ADD3', 'add3')}</div>
-                  <div>{v(first, 'CITY', 'city')}</div>
+                  <div className="sale-bill-print-col-h">{L('Buyer (billed to)', 'क्रेता (बिल प्राप्तकर्ता)')}</div>
+                  <div className="sale-bill-party-name">{saleBillPartyNameLang(v(first, 'NAME', 'name'), printLang)}</div>
+                  <div>{saleBillAddressLang(v(first, 'ADD1', 'add1'), printLang)}</div>
+                  <div>{saleBillAddressLang(v(first, 'ADD2', 'add2'), printLang)}</div>
+                  <div>{saleBillAddressLang(v(first, 'ADD3', 'add3'), printLang)}</div>
+                  <div>{saleBillAddressLang(v(first, 'CITY', 'city'), printLang)}</div>
                   {v(first, 'TIN', 'tin') ? (
-                    <div>TIN: {v(first, 'TIN', 'tin')}</div>
+                    <div>{L('TIN', 'टिन')}: {v(first, 'TIN', 'tin')}</div>
                   ) : null}
                   {v(first, 'TEL_NO_O', 'tel_no_o') ? (
-                    <div>Tel: {v(first, 'TEL_NO_O', 'tel_no_o')}</div>
+                    <div>{L('Tel', 'दूरभाष')}: {v(first, 'TEL_NO_O', 'tel_no_o')}</div>
                   ) : null}
                   {v(first, 'BILL_COND', 'bill_cond') ? (
                     <div className="sale-bill-print-bill-cond">{v(first, 'BILL_COND', 'bill_cond')}</div>
                   ) : null}
-                  <div>GST: {v(first, 'GST_NO', 'gst_no')}</div>
-                  <div>PAN: {v(first, 'PAN', 'pan')}</div>
+                  <div>{L('GST', 'जीएसटी')}: {v(first, 'GST_NO', 'gst_no')}</div>
+                  <div>{L('PAN', 'पैन')}: {v(first, 'PAN', 'pan')}</div>
                 </div>
                 <div className="sale-bill-print-col">
-                  <div className="sale-bill-print-col-h">Shipped to</div>
-                  <div className="sale-bill-party-name">{v(first, 'DELV_NAME', 'delv_name') || '—'}</div>
-                  <div>{v(first, 'DELV_ADD1', 'delv_add1') || '—'}</div>
-                  <div>{v(first, 'DELV_ADD2', 'delv_add2') || '—'}</div>
-                  <div>{v(first, 'DELV_ADD3', 'delv_add3') || ''}</div>
-                  <div>{v(first, 'DELV_CITY', 'delv_city') || '—'}</div>
+                  <div className="sale-bill-print-col-h">{L('Shipped to', 'प्रेषित')}</div>
+                  <div className="sale-bill-party-name">{saleBillPartyNameLang(v(first, 'DELV_NAME', 'delv_name'), printLang) || '—'}</div>
+                  <div>{saleBillAddressLang(v(first, 'DELV_ADD1', 'delv_add1'), printLang) || '—'}</div>
+                  <div>{saleBillAddressLang(v(first, 'DELV_ADD2', 'delv_add2'), printLang) || '—'}</div>
+                  <div>{saleBillAddressLang(v(first, 'DELV_ADD3', 'delv_add3'), printLang) || ''}</div>
+                  <div>{saleBillAddressLang(v(first, 'DELV_CITY', 'delv_city'), printLang) || '—'}</div>
                   {v(first, 'DELV_STATE', 'delv_state') ? (
                     <div>
                       {v(first, 'DELV_STATE_CODE', 'delv_state_code')
                         ? `${v(first, 'DELV_STATE_CODE', 'delv_state_code')} — `
                         : ''}
-                      {v(first, 'DELV_STATE', 'delv_state')}
+                      {saleBillAddressLang(v(first, 'DELV_STATE', 'delv_state'), printLang)}
                     </div>
                   ) : null}
                   {v(first, 'DELV_TEL_NO_O', 'delv_tel_no_o') ? (
-                    <div>Tel: {v(first, 'DELV_TEL_NO_O', 'delv_tel_no_o')}</div>
+                    <div>{L('Tel', 'दूरभाष')}: {v(first, 'DELV_TEL_NO_O', 'delv_tel_no_o')}</div>
                   ) : null}
                   {v(first, 'DELV_FSSAI_NO', 'delv_fssai_no') ? (
-                    <div>FSSAI: {v(first, 'DELV_FSSAI_NO', 'delv_fssai_no')}</div>
+                    <div>{L('FSSAI', 'एफएसएसएआई')}: {v(first, 'DELV_FSSAI_NO', 'delv_fssai_no')}</div>
                   ) : null}
-                  <div>GST: {v(first, 'DELV_GST_NO', 'delv_gst_no') || '—'}</div>
-                  <div>PAN: {v(first, 'DELV_PAN', 'delv_pan') || '—'}</div>
+                  <div>{L('GST', 'जीएसटी')}: {v(first, 'DELV_GST_NO', 'delv_gst_no') || '—'}</div>
+                  <div>{L('PAN', 'पैन')}: {v(first, 'DELV_PAN', 'delv_pan') || '—'}</div>
                 </div>
                 {showDispatchBlock ? (
                   <div className="sale-bill-print-col">
-                    <div className="sale-bill-print-col-h">Dispatch From</div>
-                    {dispatchAdd1 ? <div>{dispatchAdd1}</div> : null}
-                    {dispatchAdd2 ? <div>{dispatchAdd2}</div> : null}
-                    {dispatchGst ? <div>GST No.: {dispatchGst}</div> : null}
-                    {dispatchGodState ? <div>State: {dispatchGodState}</div> : null}
+                    <div className="sale-bill-print-col-h">{L('Dispatch From', 'प्रेषण स्थान')}</div>
+                    {dispatchAdd1 ? <div>{saleBillAddressLang(dispatchAdd1, printLang)}</div> : null}
+                    {dispatchAdd2 ? <div>{saleBillAddressLang(dispatchAdd2, printLang)}</div> : null}
+                    {dispatchGst ? <div>{L('GST No.', 'जीएसटी नं.')}: {dispatchGst}</div> : null}
+                    {dispatchGodState ? <div>{L('State', 'राज्य')}: {saleBillAddressLang(dispatchGodState, printLang)}</div> : null}
                     {dispatchTel1 || dispatchTel2 ? (
                       <div>
-                        Tel: {[dispatchTel1, dispatchTel2].filter(Boolean).join(', ')}
+                        {L('Tel', 'दूरभाष')}: {[dispatchTel1, dispatchTel2].filter(Boolean).join(', ')}
                       </div>
                     ) : null}
-                    {dispatchFssai ? <div>Fssai No.: {dispatchFssai}</div> : null}
+                    {dispatchFssai ? <div>{L('Fssai No.', 'एफएसएसएआई नं.')}: {dispatchFssai}</div> : null}
                   </div>
                 ) : null}
               </div>
 
               <div className="sale-bill-print-broker">
-                <strong>Broker:</strong>{' '}
+                <strong>{L('Broker', 'दलाल')}:</strong>{' '}
                 {[
-                  v(first, 'BK_NAME', 'bk_name'),
+                  saleBillPartyNameLang(v(first, 'BK_NAME', 'bk_name'), printLang),
                   v(first, 'B_CODE', 'b_code') || v(first, 'BK_CODE', 'bk_code'),
-                  v(first, 'B_TEL_NO', 'b_tel_no') ? `Tel ${v(first, 'B_TEL_NO', 'b_tel_no')}` : '',
+                  v(first, 'B_TEL_NO', 'b_tel_no') ? `${L('Tel', 'दूरभाष')} ${v(first, 'B_TEL_NO', 'b_tel_no')}` : '',
                 ]
                   .filter(Boolean)
                   .join(' — ') || '—'}
@@ -1124,74 +1166,74 @@ export default function SaleBillPrintModal({
               <table className="sale-bill-print-table">
                 <thead>
                   <tr>
-                    <th style={{ width: 40, whiteSpace: 'nowrap' }}>Sno</th>
-                    <th>Particulars</th>
-                    {printPacking ? <th style={{ width: 54, whiteSpace: 'nowrap' }}>Packing</th> : null}
-                    <th style={{ width: 76, whiteSpace: 'nowrap' }}>Hsn Code</th>
-                    <th style={{ width: 72, whiteSpace: 'nowrap' }}>Unit</th>
-                    <th className="num">Qty</th>
+                    <th style={{ width: 40, whiteSpace: 'nowrap' }}>{L('Sno', 'क्र.')}</th>
+                    <th>{L('Particulars', 'विवरण')}</th>
+                    {printPacking ? <th style={{ width: 54, whiteSpace: 'nowrap' }}>{L('Packing', 'पैकिंग')}</th> : null}
+                    <th style={{ width: 76, whiteSpace: 'nowrap' }}>{L('Hsn Code', 'एचएसएन कोड')}</th>
+                    <th style={{ width: 72, whiteSpace: 'nowrap' }}>{L('Unit', 'इकाई')}</th>
+                    <th className="num">{L('Qty', 'मात्रा')}</th>
                     {printGWeight ? (
                       <th className="num">
-                        G.Weight
+                        {L('G.Weight', 'कुल वजन')}
                         <br />
                         <small>{gWeightHeader}</small>
                       </th>
                     ) : null}
                     {printGWeight ? (
                       <th className="num">
-                        Dane
+                        {L('Dane', 'दाने')}
                         <br />
                         <small>{dWeightHeader}</small>
                       </th>
                     ) : null}
                     <th className="num">
-                      Weight
+                      {L('Weight', 'वजन')}
                       <br />
                       <small>{gWeightHeader}</small>
                     </th>
                     <th className="num">
-                      Rate
+                      {L('Rate', 'दर')}
                       <br />
                       <small>{rateHeader}</small>
                     </th>
                     <th className="num">
-                      Amount
+                      {L('Amount', 'राशि')}
                       <br />
-                      <small>In Rs.</small>
+                      <small>{L('In Rs.', 'रु. में')}</small>
                     </th>
                     {showDiscountColumn ? (
                       <th className="num">
-                        Discount
+                        {L('Discount', 'छूट')}
                         <br />
-                        <small>In Rs.</small>
+                        <small>{L('In Rs.', 'रु. में')}</small>
                       </th>
                     ) : null}
                     {!isBillOfSupplyNoTax ? (
                       <th className="num">
-                        Taxable
+                        {L('Taxable', 'कर योग्य')}
                         <br />
-                        <small>In Rs.</small>
+                        <small>{L('In Rs.', 'रु. में')}</small>
                       </th>
                     ) : null}
                     {!isBillOfSupplyNoTax ? (
                       <th className="num">
                         {cgstLabel}
                         <br />
-                        <small>In Rs.</small>
+                        <small>{L('In Rs.', 'रु. में')}</small>
                       </th>
                     ) : null}
                     {!isBillOfSupplyNoTax ? (
                       <th className="num">
                         {sgstLabel}
                         <br />
-                        <small>In Rs.</small>
+                        <small>{L('In Rs.', 'रु. में')}</small>
                       </th>
                     ) : null}
                     {!isBillOfSupplyNoTax ? (
                       <th className="num">
                         {igstLabel}
                         <br />
-                        <small>In Rs.</small>
+                        <small>{L('In Rs.', 'रु. में')}</small>
                       </th>
                     ) : null}
                   </tr>
@@ -1208,7 +1250,7 @@ export default function SaleBillPrintModal({
                       </td>
                       {printPacking ? <td>{String(v(row, 'PACKING', 'packing') || '').slice(0, 3)}</td> : null}
                       <td>{String(v(row, 'HSN_CODE', 'hsn_code') || '').slice(0, 8)}</td>
-                      <td>{saleUnitLabelForPrint(row, printItemRem)}</td>
+                      <td>{saleBillUnitLang(saleUnitLabelForPrint(row, printItemRem), printLang)}</td>
                       <td className="num">{fmtQty(row.QNTY ?? row.qnty)}</td>
                       {printGWeight ? <td className="num">{fmtQty(row.G_WEIGHT ?? row.g_weight)}</td> : null}
                       {printGWeight ? <td className="num">{fmtQty(row.D_WEIGHT ?? row.d_weight)}</td> : null}
@@ -1217,7 +1259,7 @@ export default function SaleBillPrintModal({
                         {fmtAmt(effectiveSaleBillLineRate(row))}
                         {rateCalMixed ? (
                           <div className="sale-bill-print-rate-cal">
-                            {saleBillRateCalCaption(row, compAmtCal)}
+                            {saleBillRateCalLang(saleBillRateCalCaption(row, compAmtCal), printLang)}
                           </div>
                         ) : null}
                       </td>
@@ -1244,25 +1286,25 @@ export default function SaleBillPrintModal({
                   <table className="sale-bill-print-totals">
                     <tbody>
                       <tr>
-                        <td>Total amount</td>
+                        <td>{L('Total amount', 'कुल राशि')}</td>
                         <td className="num">{fmtAmt(totals.sumAmt)}</td>
                       </tr>
                       {showSaleBillLessBrokerage(first, totals) ? (
                         <tr>
-                          <td>Less brokerage</td>
+                          <td>{L('Less brokerage', 'घटा दलाली')}</td>
                           <td className="num">{fmtAmt(totals.sumBk)}</td>
                         </tr>
                       ) : null}
                       {Math.abs(totals.sumDami) > 0.0001 ? (
                         <tr>
-                          <td>Dami</td>
+                          <td>{L('Dami', 'दामी')}</td>
                           <td className="num">{fmtAmt(totals.sumDami)}</td>
                         </tr>
                       ) : null}
                       {Math.abs(totals.disAmt) > 0.0001 ? (
                         <tr>
                           <td>
-                            Discount
+                            {L('Discount', 'छूट')}
                             {Math.abs(totals.disPerBill) > 0.0001 ? ` @ ${fmtAmt(totals.disPerBill)}%` : ''}
                           </td>
                           <td className="num">{fmtAmt(totals.disAmt)}</td>
@@ -1270,7 +1312,7 @@ export default function SaleBillPrintModal({
                       ) : null}
                       {!isBillOfSupplyNoTax && Math.abs(totals.sumTax) > 0.0001 ? (
                         <tr>
-                          <td>Total taxable</td>
+                          <td>{L('Total taxable', 'कुल कर योग्य')}</td>
                           <td className="num">{fmtAmt(totals.sumTax)}</td>
                         </tr>
                       ) : null}
@@ -1294,62 +1336,62 @@ export default function SaleBillPrintModal({
                       ) : null}
                       {Math.abs(totals.freight) > 0.0001 ? (
                         <tr>
-                          <td>Freight</td>
+                          <td>{L('Freight', 'भाड़ा')}</td>
                           <td className="num">{fmtAmt(totals.freight)}</td>
                         </tr>
                       ) : null}
                       {Math.abs(totals.labourBill) > 0.0001 ? (
                         <tr>
-                          <td>Labour</td>
+                          <td>{L('Labour', 'मजदूरी')}</td>
                           <td className="num">{fmtAmt(totals.labourBill)}</td>
                         </tr>
                       ) : null}
                       {Math.abs(totals.insuranceBill) > 0.0001 ? (
                         <tr>
-                          <td>Insurance</td>
+                          <td>{L('Insurance', 'बीमा')}</td>
                           <td className="num">{fmtAmt(totals.insuranceBill)}</td>
                         </tr>
                       ) : null}
                       {Math.abs(totals.othExpBill) > 0.0001 ? (
                         <tr>
-                          <td>{totals.othNameBill || 'Other expense'}</td>
+                          <td>{totals.othNameBill || L('Other expense', 'अन्य व्यय')}</td>
                           <td className="num">{fmtAmt(totals.othExpBill)}</td>
                         </tr>
                       ) : null}
                       {Math.abs(totals.labAmtBill) > 0.0001 ? (
                         <tr>
-                          <td>Lab amount</td>
+                          <td>{L('Lab amount', 'मजदूरी राशि')}</td>
                           <td className="num">{fmtAmt(totals.labAmtBill)}</td>
                         </tr>
                       ) : null}
                       {Math.abs(totals.bardAmtBill) > 0.0001 ? (
                         <tr>
-                          <td>Bardana</td>
+                          <td>{L('Bardana', 'बारदाना')}</td>
                           <td className="num">{fmtAmt(totals.bardAmtBill)}</td>
                         </tr>
                       ) : null}
                       {Math.abs(totals.fgtAmtBill) > 0.0001 ? (
                         <tr>
-                          <td>Freight (FGT)</td>
+                          <td>{L('Freight (FGT)', 'भाड़ा')}</td>
                           <td className="num">{fmtAmt(totals.fgtAmtBill)}</td>
                         </tr>
                       ) : null}
                       {Math.abs(totals.insAmtBill) > 0.0001 ? (
                         <tr>
-                          <td>Insurance (alloc.)</td>
+                          <td>{L('Insurance (alloc.)', 'बीमा (आवंटित)')}</td>
                           <td className="num">{fmtAmt(totals.insAmtBill)}</td>
                         </tr>
                       ) : null}
                       {Math.abs(totals.othAmtBill) > 0.0001 ? (
                         <tr>
-                          <td>Other charges</td>
+                          <td>{L('Other charges', 'अन्य शुल्क')}</td>
                           <td className="num">{fmtAmt(totals.othAmtBill)}</td>
                         </tr>
                       ) : null}
                       {Math.abs(totals.tcsAmt) > 0.0001 ? (
                         <tr>
                           <td>
-                            TCS
+                            {L('TCS', 'टीसीएस')}
                             {Math.abs(totals.tcsPerBill) > 0.0001 ? ` @ ${fmtAmt(totals.tcsPerBill)}%` : ''}
                           </td>
                           <td className="num">{fmtAmt(totals.tcsAmt)}</td>
@@ -1363,13 +1405,13 @@ export default function SaleBillPrintModal({
                       ))}
                       {Math.abs(totals.othExp5) > 0.0001 ? (
                         <tr>
-                          <td>Round off</td>
+                          <td>{L('Round off', 'राउंड ऑफ')}</td>
                           <td className="num">{fmtAmt(totals.othExp5)}</td>
                         </tr>
                       ) : null}
                       <tr>
                         <td>
-                          <strong>Net amount</strong>
+                          <strong>{L('Net amount', 'शुद्ध राशि')}</strong>
                         </td>
                         <td className="num">
                           <strong>{fmtAmt(totals.billAmt)}</strong>
@@ -1378,9 +1420,9 @@ export default function SaleBillPrintModal({
                       {Math.abs(totals.tdsAmt) > 0.0001 ? (
                         <tr>
                           <td>
-                            Less TDS
+                            {L('Less TDS', 'घटा टीडीएस')}
                             {Math.abs(totals.tdsPerBill) > 0.0001 ? ` @ ${fmtAmt(totals.tdsPerBill)}%` : ''}
-                            {Math.abs(totals.tdsOnBill) > 0.0001 ? ` on ${fmtAmt(totals.tdsOnBill)}` : ''}
+                            {Math.abs(totals.tdsOnBill) > 0.0001 ? ` ${L('on', 'पर')} ${fmtAmt(totals.tdsOnBill)}` : ''}
                           </td>
                           <td className="num">{fmtAmt(totals.tdsAmt)}</td>
                         </tr>
@@ -1388,7 +1430,7 @@ export default function SaleBillPrintModal({
                       {Math.abs(totals.tdsAmt) > 0.0001 ? (
                         <tr>
                           <td>
-                            <strong>Net amount payable</strong>
+                            <strong>{L('Net amount payable', 'देय शुद्ध राशि')}</strong>
                           </td>
                           <td className="num">
                             <strong>{fmtAmt(totals.netPayable)}</strong>
@@ -1399,11 +1441,11 @@ export default function SaleBillPrintModal({
                   </table>
                   <div className="sale-bill-print-net-words-row">
                     <div className="sale-bill-print-words-inline">
-                      <strong>Rs in words:</strong> {amountInWords}
+                      <strong>{L('Rs in words:', 'रुपये शब्दों में:')}</strong> {amountInWords}
                     </div>
                     <div className="sale-bill-print-net-amount">
                       <div>
-                        <strong>Net amount payable</strong>
+                        <strong>{L('Net amount payable', 'देय शुद्ध राशि')}</strong>
                       </div>
                       <div className="num sale-bill-print-net-figure">
                         <strong>{fmtAmt(totals.netPayable)}</strong>
@@ -1424,27 +1466,27 @@ export default function SaleBillPrintModal({
                 <div className="sale-bill-print-transport">
                   {truckNo ? (
                     <span className="sale-bill-print-transport-item">
-                      <strong>Truck no.:</strong> {truckNo}
+                      <strong>{L('Truck no.:', 'ट्रक नं.:')}</strong> {truckNo}
                     </span>
                   ) : null}
                   {tpt ? (
                     <span className="sale-bill-print-transport-item">
-                      <strong>Tpt:</strong> {tpt}
+                      <strong>{L('Tpt:', 'परिवहन:')}</strong> {tpt}
                     </span>
                   ) : null}
                   {driver ? (
                     <span className="sale-bill-print-transport-item">
-                      <strong>Driver:</strong> {driver}
+                      <strong>{L('Driver:', 'चालक:')}</strong> {driver}
                     </span>
                   ) : null}
                   {grNo ? (
                     <span className="sale-bill-print-transport-item">
-                      <strong>GR no.:</strong> {grNo}
+                      <strong>{L('GR no.:', 'जीआर नं.:')}</strong> {grNo}
                     </span>
                   ) : null}
                   {detail ? (
                     <div className="sale-bill-print-transport-detail">
-                      <strong>Remarks:</strong> {detail}
+                      <strong>{L('Remarks:', 'टिप्पणी:')}</strong> {detail}
                     </div>
                   ) : null}
                 </div>
@@ -1455,7 +1497,7 @@ export default function SaleBillPrintModal({
               <div className="sale-bill-print-bottom-row">
                 {terms.length > 0 ? (
                   <div className="sale-bill-print-terms">
-                    <div className="sale-bill-print-col-h">Terms &amp; Conditions:</div>
+                    <div className="sale-bill-print-col-h">{L('Terms & Conditions:', 'नियम एवं शर्तें:')}</div>
                     {terms.map((term, idx) => (
                       <div key={idx}>{term}</div>
                     ))}
@@ -1464,14 +1506,14 @@ export default function SaleBillPrintModal({
                   <div />
                 )}
                 <div className="sale-bill-print-sign">
-                  <div>For {compDisplayName}</div>
+                  <div>{L('For', 'कृते')} {compDisplayName}</div>
                   <div className="sale-bill-print-sign-stamp-gap" aria-hidden="true" />
                   {signatureImgSrc ? (
                     <div className="sale-bill-print-signature">
                       <img src={signatureImgSrc} alt="Authorised signature" />
                     </div>
                   ) : null}
-                  <div className="sale-bill-print-auth">Authorised signatory</div>
+                  <div className="sale-bill-print-auth">{L('Authorised signatory', 'अधिकृत हस्ताक्षरकर्ता')}</div>
                 </div>
               </div>
             </div>

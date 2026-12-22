@@ -44,6 +44,7 @@ import Slide23SalesOrder from './slides/Slide23SalesOrder';
 import Slide24PurchaseOrder from './slides/Slide24PurchaseOrder';
 import Slide25PurchaseBill from './slides/Slide25PurchaseBill';
 import Slide50PurchaseOther from './slides/Slide50PurchaseOther';
+import Slide51CompanySetting from './slides/Slide51CompanySetting';
 import Slide29Grn from './slides/Slide29Grn';
 import Slide26AccountMaster from './slides/Slide26AccountMaster';
 import Slide27ItemMaster from './slides/Slide27ItemMaster';
@@ -59,6 +60,7 @@ import './styles/windalDashboard.css';
 import { getWindalDocumentTitle } from './utils/windalBrand';
 import './saleEntryDesktop.css';
 import './purchaseBillEntry.css';
+import './companySetting.css';
 import './styles/saleListScreen.css';
 import './styles/saleListForm.css';
 import './styles/ledgerFullBleed.css';
@@ -635,6 +637,7 @@ function App() {
     else if (reportType === 'marka-master') setCurrentSlide(45);
     else if (reportType === 'sale-btype-master') setCurrentSlide(46);
     else if (reportType === 'sale-cond-master') setCurrentSlide(47);
+    else if (reportType === 'company-setting') setCurrentSlide(51);
     else if (reportType === 'voucher-entry') setCurrentSlide(28);
     else if (reportType === 'trial-balance-summary') setCurrentSlide(30);
     else if (reportType === 'trial-date-wise') setCurrentSlide(31);
@@ -882,6 +885,12 @@ function App() {
           reportType: 'sale-cond-master',
           slideNo: 47,
           title: 'Sale Bill Condition Master',
+        },
+        {
+          phrases: ['open company setting', 'company setting', 'utilities'],
+          reportType: 'company-setting',
+          slideNo: 51,
+          title: 'Company Setting',
         },
         {
           phrases: ['open voucher entry', 'voucher entry', 'cash voucher entry', 'bank voucher entry', 'journal voucher'],
@@ -1475,6 +1484,16 @@ function App() {
         )}
         {currentSlide === 50 && (
           <Slide50PurchaseOther
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
+            viewMode={viewMode}
+            onPrev={() => setCurrentSlide(3)}
+            onReset={handleReset}
+          />
+        )}
+        {currentSlide === 51 && (
+          <Slide51CompanySetting
             apiBase={API_BASE}
             formData={formData}
             userName={loginUserName}

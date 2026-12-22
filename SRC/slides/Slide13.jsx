@@ -286,7 +286,7 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
 
   const previewAllBills = () => openPreview(rows);
 
-  const runPreviewOutput = async (action, pdfMode = 'single') => {
+  const runPreviewOutput = async (action, pdfMode = 'single', lang = 'en') => {
     const paramsList = previewBills;
     if (!paramsList.length) return;
 
@@ -310,6 +310,7 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
         compUid,
         companyName: compName,
         billParamsList: paramsList,
+        lang,
         onProgress: (current, total) => setBulkActionLabel(`Loading ${current}/${total}…`),
       });
       setBulkActionLabel(actionLabel);

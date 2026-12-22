@@ -336,6 +336,104 @@ app.post('/api/upload-invoice', (req, res) => {
   }
 });
 
+function isLoopbackRequest(req) {
+  const raw = String(req.socket?.remoteAddress || '');
+  return raw === '127.0.0.1' || raw === '::1' || raw === '::ffff:127.0.0.1';
+}
+
+function whatsappAttachDir() {
+  const dir = path.join(__dirname, 'public', 'invoices', '_whatsapp');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function runWhatsAppDesktopAttach({ pdfPath, phone, message, clipboardOnly }) {
+  return new Promise((resolve, reject) => {
+    const ps = process.env.WINDIR
+      ? path.join(process.env.WINDIR, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+      : 'powershell.exe';
+    const script = path.join(__dirname, 'scripts', 'whatsapp-attach-pdf.ps1');
+    const args = [
+      '-NoLogo',
+      '-STA',
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      script,
+      '-PdfPath',
+      pdfPath,
+      '-Phone',
+      phone || '',
+      '-Message',
+      message || '',
+    ];
+    if (clipboardOnly) args.push('-ClipboardOnly');
+    const child = spawn(ps, args, { windowsHide: true });
+    let out = '';
+    let err = '';
+    const timer = setTimeout(() => {
+      try { child.kill(); } catch (_) { /* ignore */ }
+      reject(new Error('WhatsApp attach timed out'));
+    }, 70000);
+    child.stdout.on('data', (chunk) => { out += String(chunk); });
+    child.stderr.on('data', (chunk) => { err += String(chunk); });
+    child.on('error', (spawnErr) => {
+      clearTimeout(timer);
+      reject(spawnErr);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      const mode = String(out || '').trim().split(/\r?\n/).pop();
+      if (code !== 0) {
+        reject(new Error(err.trim() || `WhatsApp attach failed (${code})`));
+        return;
+      }
+      resolve(mode === 'attached' || mode === 'pasted' ? 'attached' : mode || 'failed');
+    });
+  });
+}
+
+/**
+ * Desktop WhatsApp cannot receive a file from a wa.me link.
+ * Save the PDF, copy it to the clipboard, open the chat, and paste the PDF.
+ * The user presses Send. Local Windows only.
+ */
+app.post('/api/whatsapp-attach-pdf', async (req, res) => {
+  try {
+    if (process.platform !== 'win32' || !isLoopbackRequest(req)) {
+      return res.status(400).json({ ok: false, error: 'Desktop WhatsApp attach is available on this PC only.' });
+    }
+    const phone = String(req.body?.phone ?? '').replace(/\D/g, '');
+    const message = String(req.body?.message ?? '').slice(0, 1500);
+    const filename = sanitizeInvoiceFilename(req.body?.filename ?? req.body?.file_name ?? 'sale-bill.pdf');
+    const b64 = String(req.body?.pdfBase64 ?? '')
+      .replace(/^data:application\/pdf;base64,/i, '')
+      .replace(/\s+/g, '')
+      .trim();
+    if (!b64) return res.status(400).json({ ok: false, error: 'PDF is required.' });
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length < 5 || buf[0] !== 0x25 || buf[1] !== 0x50 || buf[2] !== 0x44 || buf[3] !== 0x46) {
+      return res.status(400).json({ ok: false, error: 'Not a PDF file.' });
+    }
+    const dir = whatsappAttachDir();
+    const pdfPath = path.join(dir, `${Date.now()}_${filename}`);
+    fs.writeFileSync(pdfPath, buf);
+    const clipboardOnly = phone.length < 10 || req.body?.clipboardOnly === true;
+    const mode = await runWhatsAppDesktopAttach({
+      pdfPath,
+      phone,
+      message,
+      clipboardOnly,
+    });
+    return res.json({ ok: true, mode, filename });
+  } catch (err) {
+    console.error('whatsapp attach failed:', err?.message || err);
+    return res.status(500).json({ ok: false, error: err?.message || String(err) });
+  }
+});
+
 /** Auto-delete uploaded invoice PDFs after 15 days (mtime = upload/overwrite time). */
 const INVOICE_RETENTION_DAYS = 15;
 const INVOICE_CLEANUP_INTERVAL_MS = 6 * 60 * 60 * 1000; // every 6 hours
@@ -8259,6 +8357,253 @@ app.put('/api/sale-cond-master', async (req, res) => {
     });
   } catch (err) {
     console.error('❌ sale-cond-master PUT error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+const COMPANY_SETTING_PASSWORDS = new Set(['NEWFAS.', 'VANYA99']);
+const companySettingUnlocks = new Map();
+const COMPANY_SETTING_TOKEN_MS = 8 * 60 * 60 * 1000;
+const COMPANY_SETTING_DATE_COLS = new Set(['COMP_S_DT', 'COMP_E_DT', 'TCS_S_DATE']);
+const COMPANY_SETTING_NUM_COLS = new Set([
+  'DEF_DAYS', 'LABCD', 'INS_CODE', 'FGTCD', 'DAMI_CODE', 'PAP_D_CODE', 'OTH_CODE', 'BARD_CODE', 'ROFF_CODE',
+  'DALALI_CODE', 'BROK_CODE_IN_PUR', 'CGST_CODE', 'SGST_CODE', 'IGST_CODE', 'CD_CODE', 'INT_CODE',
+  'TCS_CODE', 'TCS_CODE_P', 'TCS_PER', 'TCS_PER2', 'TCS_ON_AMT', 'NTDS_PER', 'NTDS_CODE', 'TDS_CODE',
+  'PND_BILLS', 'ISSUE_CHLN_COMP_CODE', 'FAS_INVOYZ_DR_CODE', 'FAS_INVOYZ_OUR_BANK_CODE',
+  'FAS_INVOYZ_BANK_CHGS_CODE', 'UPLOAD_TYPE', 'BANK_VALUE_DATE_DAYS', 'TDS_ROUND_OFF_VALUE',
+]);
+const COMPANY_SETTING_COLS = [
+  'COMP_NAME', 'COMP_ADD1', 'COMP_ADD2', 'COMP_ADD3', 'COMP_TEL1', 'COMP_TEL2', 'COMP_TEL3', 'COMP_EMAIL',
+  'COMP_TIN', 'COMP_PAN', 'COMP_TDSNO', 'COMP_PROP', 'COMP_P_D', 'COMP_S_DT', 'COMP_E_DT', 'GST_NO', 'CIN_NO',
+  'STATE', 'STATE_CODE', 'BANK_AC_NO', 'AMT_CAL', 'DEF_DAYS', 'LABCD', 'INS_CODE', 'FGTCD', 'DAMI_CODE',
+  'PAP_D_CODE', 'OTH_CODE', 'BARD_CODE', 'ROFF_CODE', 'DALALI_CODE', 'GOD_CODE', 'BROK_CODE_IN_PUR',
+  'CGST_CODE', 'SGST_CODE', 'IGST_CODE', 'CD_CODE', 'INT_CODE', 'BROK_TRF', 'BROK_ON_AMT', 'P_BROK_TYPE',
+  'DANE_TRF_TYPE', 'BROK_TRF_TYPE', 'PUR_STK_G_N', 'PUR_DANE', 'DANE_IN_SALE_BILL', 'LOT_YN',
+  'PO_CODE_BROKER', 'SO_CODE_BROKER', 'MARKA_PRN', 'RATE_CHK', 'SALE_PRINT', 'SALE_PRINT_GST',
+  'SALE_PRINT_GST_BOS', 'DISPCHLN_YN', 'MARKA_CHK_IN_DISP_CHALLAN', 'COMP_MENU', 'ROUNDOFF', 'FIN_YEAR_YN',
+  'TDS_PRINT_IN_SALE', 'RECEIPT_PRN', 'RECEIPT_CONTROL', 'SALE_LOGO', 'SIGNATURE_FILE', 'QR_CODE_FILE_PATH',
+  'EINV_FILE_NAME', 'SO_MUST_IN_SALE', 'PO_MUST_IN_PUR', 'ISSUE_CHLN_COMP_CODE', 'TCS_CODE', 'TCS_CODE_P',
+  'TCS_PER', 'TCS_PER2', 'TCS_S_DATE', 'TCS_ON_AMT', 'NTDS_PER', 'NTDS_CODE', 'TDS_CODE', 'NTDS_NATURE',
+  'VOU_INT_YN', 'VOU_INT_SHOW', 'ENTRY_EXP_YN', 'PND_BILLS', 'CD_CAL', 'CD_TRF', 'INT_TRF', 'AUDIT_TRAIL',
+  'SMS_NO1', 'SMS_NO2', 'SMS_NO3', 'SMS_LINK', 'SMS_SENDER_ID', 'PKG_FOLDER', 'BACK_FOLDER', 'LPKG_FOLDER',
+  'LBACK_FOLDER', 'FTP_DATADIR', 'ITEM_REM', 'TDS_ROUND_OFF_VALUE', 'UPLOAD_TYPE', 'SERVER_NAME',
+  'TUNNEL_NAME', 'UDYAM_NO', 'MSME_NO', 'FAS_INVOYZ_API_KEY', 'FAS_INVOYZ_MID', 'FAS_INVOYZ_SALT',
+  'FAS_INVOYZ_DR_CODE', 'FAS_INVOYZ_OUR_BANK_CODE', 'FAS_INVOYZ_BANK_CHGS_CODE', 'STOP_BACKUP', 'KYC_YN',
+  'APPROVE_SO', 'DOVESOFT_URL', 'DOVESOFT_USER', 'DOVESOFT_KEY', 'DOVESOFT_SENDER_ID', 'DOVESOFT_ACCUSAGE',
+  'WA_OLD_NEW', 'SALE_BILL_INIT', 'INT_TYPE', 'BANK_AC_NO2', 'BOS_SHIP_TO_YN', 'GOOGLE_DRIVE',
+  'BANK_VALUE_DATE_DAYS', 'DEFAULT_PIC',
+];
+
+function companySettingPrune() {
+  const now = Date.now();
+  for (const [token, exp] of companySettingUnlocks.entries()) {
+    if (exp <= now) companySettingUnlocks.delete(token);
+  }
+}
+
+function requireCompanySettingUnlock(req, res) {
+  companySettingPrune();
+  const token = String(req.headers['x-company-setting-token'] || '').trim();
+  const exp = companySettingUnlocks.get(token);
+  if (!token || !exp || exp <= Date.now()) {
+    res.status(403).json({ error: 'Administrator password required' });
+    return false;
+  }
+  return true;
+}
+
+function companySettingDateOut(v) {
+  if (!v) return '';
+  const d = v instanceof Date ? v : new Date(v);
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function mapCompanySettingRow(row) {
+  const out = {
+    COMP_CODE: row.COMP_CODE ?? row.comp_code ?? '',
+    COMP_YEAR: row.COMP_YEAR ?? row.comp_year ?? '',
+    COMP_UID: row.COMP_UID ?? row.comp_uid ?? '',
+  };
+  for (const col of COMPANY_SETTING_COLS) {
+    const raw = row[col] ?? row[col.toLowerCase()];
+    if (COMPANY_SETTING_DATE_COLS.has(col)) out[col] = companySettingDateOut(raw);
+    else if (raw == null) out[col] = '';
+    else out[col] = String(raw).trim();
+  }
+  return out;
+}
+
+async function loadCompanySettingRow(comp_code, comp_year, comp_uid) {
+  const year = Number(comp_year) || 0;
+  const uid = String(comp_uid ?? '').trim();
+  const sql = year
+    ? `SELECT * FROM (
+         SELECT * FROM COMPDET
+          WHERE COMP_CODE = :comp_code AND NVL(COMP_YEAR, 0) = :comp_year
+            AND (:comp_uid IS NULL OR TRIM(COMP_UID) = :comp_uid)
+          ORDER BY COMP_UID
+       ) WHERE ROWNUM = 1`
+    : `SELECT * FROM (
+         SELECT * FROM COMPDET
+          WHERE COMP_CODE = :comp_code
+            AND (:comp_uid IS NULL OR TRIM(COMP_UID) = :comp_uid)
+          ORDER BY COMP_YEAR DESC
+       ) WHERE ROWNUM = 1`;
+  const binds = year
+    ? { comp_code, comp_year: year, comp_uid: uid || null }
+    : { comp_code, comp_uid: uid || null };
+  const rows = await runQuery(sql, binds, null);
+  return rows && rows[0] ? rows[0] : null;
+}
+
+app.post('/api/company-setting/unlock', async (req, res) => {
+  try {
+    const entered = String(req.body?.password ?? req.body?.admin_password ?? '').trim().toUpperCase();
+    if (!COMPANY_SETTING_PASSWORDS.has(entered)) {
+      return res.status(403).json({ error: 'Invalid Password' });
+    }
+    companySettingPrune();
+    const token = crypto.randomBytes(24).toString('hex');
+    companySettingUnlocks.set(token, Date.now() + COMPANY_SETTING_TOKEN_MS);
+    res.json({ ok: true, token });
+  } catch (err) {
+    console.error('❌ company-setting unlock error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/company-setting', async (req, res) => {
+  try {
+    if (!requireCompanySettingUnlock(req, res)) return;
+    const comp_code = String(req.query.comp_code ?? '').trim();
+    if (!comp_code) return res.status(400).json({ error: 'comp_code is required' });
+    const row = await loadCompanySettingRow(comp_code, req.query.comp_year, req.query.comp_uid);
+    if (!row) return res.status(404).json({ error: 'Company setting not found' });
+    res.json({ row: mapCompanySettingRow(row) });
+  } catch (err) {
+    console.error('❌ company-setting GET error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.put('/api/company-setting', async (req, res) => {
+  try {
+    if (!requireCompanySettingUnlock(req, res)) return;
+    const comp_code = String(req.body?.comp_code ?? '').trim();
+    const comp_year = Number(req.body?.comp_year) || 0;
+    const src = req.body?.row && typeof req.body.row === 'object' ? req.body.row : {};
+    if (!comp_code || !comp_year) return res.status(400).json({ error: 'comp_code and comp_year are required' });
+    const comp_uid = String(req.body?.comp_uid ?? '').trim();
+    const current = await loadCompanySettingRow(comp_code, comp_year, comp_uid);
+    if (!current) return res.status(404).json({ error: 'Company setting not found' });
+
+    const sets = [];
+    const rowUid = String(current.COMP_UID ?? current.comp_uid ?? comp_uid ?? '').trim();
+    const binds = { comp_code, comp_year, comp_uid: rowUid || null };
+    for (const col of COMPANY_SETTING_COLS) {
+      const raw = src[col];
+      if (COMPANY_SETTING_DATE_COLS.has(col)) {
+        const ymd = String(raw ?? '').trim();
+        if (!ymd) {
+          sets.push(`${col} = NULL`);
+        } else if (/^\d{4}-\d{2}-\d{2}$/.test(ymd)) {
+          sets.push(`${col} = TO_DATE(:${col}, 'YYYY-MM-DD')`);
+          binds[col] = ymd;
+        } else {
+          return res.status(400).json({ error: `Invalid date for ${col}` });
+        }
+      } else if (COMPANY_SETTING_NUM_COLS.has(col)) {
+        const text = String(raw ?? '').trim();
+        if (!text) {
+          sets.push(`${col} = NULL`);
+        } else if (!Number.isFinite(Number(text))) {
+          return res.status(400).json({ error: `Invalid number for ${col}` });
+        } else {
+          sets.push(`${col} = :${col}`);
+          binds[col] = Number(text);
+        }
+      } else {
+        sets.push(`${col} = :${col}`);
+        const text = String(raw ?? '').trim();
+        binds[col] = text === '' ? null : text;
+      }
+    }
+    await runQuery(
+      `UPDATE COMPDET SET ${sets.join(', ')}
+        WHERE COMP_CODE = :comp_code
+          AND NVL(COMP_YEAR, 0) = :comp_year
+          AND (:comp_uid IS NULL OR TRIM(COMP_UID) = :comp_uid)`,
+      binds,
+      null,
+      { autoCommit: true }
+    );
+    const row = await loadCompanySettingRow(comp_code, comp_year, rowUid);
+    res.json({ row: mapCompanySettingRow(row) });
+  } catch (err) {
+    console.error('❌ company-setting PUT error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+function mapCompanySettingYear(row) {
+  return {
+    COMP_CODE: row.COMP_CODE ?? row.comp_code ?? '',
+    COMP_YEAR: row.COMP_YEAR ?? row.comp_year ?? '',
+    COMP_UID: String(row.COMP_UID ?? row.comp_uid ?? '').trim(),
+    COMP_S_DT: companySettingDateOut(row.COMP_S_DT ?? row.comp_s_dt),
+    COMP_E_DT: companySettingDateOut(row.COMP_E_DT ?? row.comp_e_dt),
+  };
+}
+
+app.get('/api/company-setting/years', async (req, res) => {
+  try {
+    if (!requireCompanySettingUnlock(req, res)) return;
+    const comp_code = String(req.query.comp_code ?? '').trim();
+    if (!comp_code) return res.status(400).json({ error: 'comp_code is required' });
+    const rows = await runQuery(
+      `SELECT COMP_CODE, COMP_YEAR, COMP_UID, COMP_S_DT, COMP_E_DT
+         FROM COMPDET
+        WHERE COMP_CODE = :comp_code
+        ORDER BY COMP_S_DT`,
+      { comp_code },
+      null
+    );
+    res.json({ years: (rows || []).map(mapCompanySettingYear) });
+  } catch (err) {
+    console.error('❌ company-setting years error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/company-setting/accounts', async (req, res) => {
+  try {
+    if (!requireCompanySettingUnlock(req, res)) return;
+    const comp_code = String(req.query.comp_code ?? '').trim();
+    const comp_uid = String(req.query.comp_uid ?? '').trim();
+    if (!comp_code) return res.status(400).json({ error: 'comp_code is required' });
+    const sql = `SELECT NAME, CITY, CODE FROM MASTER WHERE COMP_CODE = :comp_code ORDER BY NAME, CITY`;
+    let rows = null;
+    if (comp_uid) {
+      try {
+        rows = await runQuery(sql, { comp_code }, comp_uid, { suppressDbErrorLog: true });
+      } catch (err) {
+        if (!isOracleMissingObjectError(err)) throw err;
+      }
+    }
+    if (!rows) rows = await runQuery(sql, { comp_code }, null);
+    res.json({
+      accounts: (rows || []).map((r) => ({
+        NAME: String(r.NAME ?? r.name ?? '').trim(),
+        CITY: String(r.CITY ?? r.city ?? '').trim(),
+        CODE: r.CODE ?? r.code ?? '',
+      })),
+    });
+  } catch (err) {
+    console.error('❌ company-setting accounts error:', err.message);
     res.status(500).json({ error: err.message });
   }
 });

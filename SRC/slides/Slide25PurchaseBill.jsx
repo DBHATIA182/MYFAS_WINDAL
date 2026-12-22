@@ -7,7 +7,7 @@ import PurchaseBillListScreen from './PurchaseBillListScreen';
 import SaleBillPostingModal from '../components/SaleBillPostingModal';
 import SaleEntryTopBar from '../components/SaleEntryTopBar';
 import SaleEntryScreenHeader from '../components/SaleEntryScreenHeader';
-import MasterPartyCreateModal, { PartyAddButton } from '../components/MasterPartyCreateModal';
+import MasterPartyCreateModal, { PartyAddButton, PartyEditButton, fetchMasterAccountRow } from '../components/MasterPartyCreateModal';
 import PbAccountCodePicker from '../components/PbAccountCodePicker';
 import PbPartyBrokerPickPortal from '../components/PbPartyBrokerPickPortal';
 import { resolveSaleEntryFinYear, clampYmdToFinYear, defaultDocDateInFinYear } from '../utils/saleEntryFinYear';
@@ -754,6 +754,8 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
   const [masterPartyPerm, setMasterPartyPerm] = useState(null);
   const [masterPartyOpen, setMasterPartyOpen] = useState(false);
   const [masterPartySchedule, setMasterPartySchedule] = useState(11.1);
+  const [masterPartyEditRow, setMasterPartyEditRow] = useState(null);
+  const [masterPartyEditTarget, setMasterPartyEditTarget] = useState('');
   const [ctx, setCtx] = useState(null);
   const [lookups, setLookups] = useState({ parties: [], brokers: [], items: [], plants: [], expenseCodes: [] });
   const [loading, setLoading] = useState(true);
@@ -2046,15 +2048,43 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
         alert('You Can Not Add');
         return;
       }
+      setMasterPartyEditRow(null);
+      setMasterPartyEditTarget('');
       setMasterPartySchedule(schedule);
       setMasterPartyOpen(true);
     },
     [masterPartyPerm]
   );
 
+  const tryOpenEditAccount = useCallback(
+    async (target, accountCode) => {
+      const pc = String(accountCode ?? '').trim();
+      if (!pc) return;
+      if (!masterPartyPerm?.canOpen) {
+        alert('Access Denied');
+        return;
+      }
+      if (!masterPartyPerm?.canEdit) {
+        alert('You Can Not Edit');
+        return;
+      }
+      try {
+        const editRow = await fetchMasterAccountRow(apiBase, { compCode, compUid, code: pc });
+        setMasterPartyEditRow(editRow);
+        setMasterPartyEditTarget(target);
+        setMasterPartyOpen(true);
+      } catch (e) {
+        alert(e?.response?.data?.error || e.message || 'Could not open account');
+      }
+    },
+    [apiBase, compCode, compUid, masterPartyPerm]
+  );
+
   const handleMasterPartyCreated = useCallback(
     (row) => {
       setMasterPartyOpen(false);
+      setMasterPartyEditRow(null);
+      setMasterPartyEditTarget('');
       const entry = { CODE: row.CODE ?? row.code, NAME: row.NAME ?? row.name, CITY: row.CITY ?? row.city };
       const pc = String(entry.CODE ?? '').trim();
       if (masterPartySchedule === 11.2) {
@@ -2068,6 +2098,29 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
       }
     },
     [applyPartyPick, masterPartySchedule]
+  );
+
+  const handleMasterPartyUpdated = useCallback(
+    (row) => {
+      const target = masterPartyEditTarget;
+      setMasterPartyOpen(false);
+      setMasterPartyEditRow(null);
+      setMasterPartyEditTarget('');
+      const entry = {
+        CODE: row.CODE ?? row.code,
+        NAME: row.NAME ?? row.name,
+        CITY: row.CITY ?? row.city,
+        GST_NO: row.GST_NO ?? row.gst_no,
+        PAN: row.PAN ?? row.pan,
+        L_C: row.L_C ?? row.l_c,
+      };
+      if (target === 'broker') {
+        setLookups((prev) => ({ ...prev, brokers: upsertMasterParty(prev.brokers, entry) }));
+        return;
+      }
+      setLookups((prev) => ({ ...prev, parties: upsertMasterParty(prev.parties, entry) }));
+    },
+    [masterPartyEditTarget]
   );
 
   if (loading) {
@@ -2362,6 +2415,12 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
                     >
                       Help F1
                     </button>
+                    {code ? (
+                      <PartyEditButton
+                        onClick={() => void tryOpenEditAccount('party', code)}
+                        title="Edit supplier account"
+                      />
+                    ) : null}
                     <PartyAddButton
                       onClick={() => tryOpenMasterParty(11.1)}
                       disabled={fieldsDisabled}
@@ -2517,6 +2576,12 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
                     >
                       Help F1
                     </button>
+                    {bkCode ? (
+                      <PartyEditButton
+                        onClick={() => void tryOpenEditAccount('broker', bkCode)}
+                        title="Edit broker account"
+                      />
+                    ) : null}
                     <PartyAddButton
                       onClick={() => tryOpenMasterParty(11.2)}
                       disabled={fieldsDisabled}
@@ -3769,13 +3834,20 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
 
       <MasterPartyCreateModal
         open={masterPartyOpen}
-        onClose={() => setMasterPartyOpen(false)}
+        onClose={() => {
+          setMasterPartyOpen(false);
+          setMasterPartyEditRow(null);
+          setMasterPartyEditTarget('');
+        }}
         apiBase={apiBase}
         compCode={compCode}
         compUid={compUid}
+        compYear={Number(compYear || compYearLogin) || 0}
         userName={userName}
         defaultSchedule={masterPartySchedule}
+        editRow={masterPartyEditRow}
         onCreated={handleMasterPartyCreated}
+        onUpdated={handleMasterPartyUpdated}
       />
 
       <PbSoPickModal

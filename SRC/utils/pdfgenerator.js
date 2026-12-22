@@ -15,6 +15,19 @@ import {
 import { buildBrokerOsDisplayRows, brokerOsBCodeOf, brokerOsCrFirstFromSchedule } from './brokerOsDisplay';
 import { buildSaleListDisplayRows, saleListMeas, isSaleListCn, saleListBrokerName } from './saleListDisplay';
 import { rupeesToWords } from './rupeesInWords';
+import {
+  isSaleBillHindi,
+  rupeesToWordsHindi,
+  saleBillDocTitleLang,
+  saleBillPartyNameLang,
+  saleBillAddressLang,
+  saleBillRateCalLang,
+  saleBillRateHeaderLang,
+  saleBillTaxNameLang,
+  saleBillText,
+  saleBillUnitLang,
+  saleBillWeightHeaderLang,
+} from './saleBillPrintLang';
 import { saleBillStatusUnitLabel, saleBillRateHeaderLabel, saleBillRateCalCaption, saleBillLineCal, saleBillWeightHeaderLabel, saleBillOriginalInvoiceRef } from './saleBillDocTitle';
 import { showSaleBillLessBrokerage } from './saleBillBroker';
 import {
@@ -2016,6 +2029,7 @@ function buildSaleListReportHtml(data, metadata) {
 
 const SALE_BILL_PDF_STYLES = `
   .sb-pdf { font-size: 9.5px; line-height: 1.35; }
+  .sb-pdf.sb-pdf-hi { font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", sans-serif; }
   .sb-pdf.sb-pdf-bos { font-size: 10.5px; line-height: 1.45; }
   .sb-pdf-top { display: grid; grid-template-columns: 132px 1fr 132px; align-items: flex-start; gap: 10px; margin-bottom: 10px; border-bottom: 2px solid #1e3a5f; padding-bottom: 8px; }
   .sb-pdf-logo { flex-shrink: 0; width: 132px; }
@@ -2111,6 +2125,9 @@ function buildSaleBillReportHtml(data, metadata) {
   const h = header || {};
   const f = first || {};
   const apiBase = String(metadata?.apiBase || '').trim();
+  const lang = metadata?.lang;
+  const hi = isSaleBillHindi(lang);
+  const L = (english, hindi) => saleBillText(lang, english, hindi);
   const companyRaw = String(metadata.companyName || '').trim();
   const company = escHtml(companyRaw || 'Company');
   const fv = (logical) => {
@@ -2127,9 +2144,9 @@ function buildSaleBillReportHtml(data, metadata) {
     const clean = Number.isInteger(per) ? String(per) : per.toFixed(2).replace(/\.?0+$/, '');
     return `${name} (${clean}%)`;
   };
-  const cgstLabel = taxLabel('CGST', saleBillTaxPercentForHeader(lines, f, 'cgst_per'));
-  const sgstLabel = taxLabel('SGST', saleBillTaxPercentForHeader(lines, f, 'sgst_per'));
-  const igstLabel = taxLabel('IGST', saleBillTaxPercentForHeader(lines, f, 'igst_per'));
+  const cgstLabel = taxLabel(saleBillTaxNameLang('CGST', lang), saleBillTaxPercentForHeader(lines, f, 'cgst_per'));
+  const sgstLabel = taxLabel(saleBillTaxNameLang('SGST', lang), saleBillTaxPercentForHeader(lines, f, 'sgst_per'));
+  const igstLabel = taxLabel(saleBillTaxNameLang('IGST', lang), saleBillTaxPercentForHeader(lines, f, 'igst_per'));
   const taxSumPdf = Math.abs(Number(t.sumC || 0)) + Math.abs(Number(t.sumS || 0)) + Math.abs(Number(t.sumI || 0));
   const docUpper = String(docTitle || '').toUpperCase();
   const isCreditNotePdf = docUpper === 'CREDIT NOTE' || docUpper.includes('GOODS RETURN');
@@ -2157,10 +2174,10 @@ function buildSaleBillReportHtml(data, metadata) {
   )
     .trim()
     .toUpperCase();
-  const gWeightHeaderPdf = escHtml(saleBillWeightHeaderLabel(compAmtCalPdf));
+  const gWeightHeaderPdf = escHtml(saleBillWeightHeaderLang(saleBillWeightHeaderLabel(compAmtCalPdf), lang));
   const dWeightHeaderPdf = gWeightHeaderPdf;
   const gAmtCalForRatePdf = compAmtCalPdf;
-  const rateHeaderPdf = escHtml(saleBillRateHeaderLabel(lines, gAmtCalForRatePdf));
+  const rateHeaderPdf = escHtml(saleBillRateHeaderLang(saleBillRateHeaderLabel(lines, gAmtCalForRatePdf), lang));
   const rateCalMixedPdf =
     (lines || []).some((row) => saleBillLineCal(row) === 2) &&
     (lines || []).some((row) => saleBillLineCal(row) !== 2);
@@ -2214,14 +2231,14 @@ function buildSaleBillReportHtml(data, metadata) {
               <td>${sbParticularsHtml(row, printItemRemPdf)}</td>
               ${printPackingPdf ? `<td>${escHtml(String(sbCell(row, 'PACKING', 'packing') || '').slice(0, 3))}</td>` : ''}
               <td>${escHtml(String(sbCell(row, 'HSN_CODE', 'hsn_code') || '').slice(0, 8))}</td>
-              <td style="white-space:nowrap;">${escHtml(sbUnitLabel(row, printItemRemPdf))}</td>
+              <td style="white-space:nowrap;">${escHtml(saleBillUnitLang(sbUnitLabel(row, printItemRemPdf), lang))}</td>
               <td class="num">${formatQtyPdf(row.QNTY ?? row.qnty)}</td>
               ${printGWeightPdf ? `<td class="num">${formatQtyPdf(row.G_WEIGHT ?? row.g_weight)}</td>` : ''}
               ${printGWeightPdf ? `<td class="num">${formatQtyPdf(row.D_WEIGHT ?? row.d_weight)}</td>` : ''}
               <td class="num">${formatQtyPdf(row.WEIGHT ?? row.weight)}</td>
               <td class="num">${formatAmtPdf(pdfEffectiveSaleBillRate(row))}${
                 rateCalMixedPdf
-                  ? `<div class="sb-pdf-rate-cal">${escHtml(saleBillRateCalCaption(row, gAmtCalForRatePdf))}</div>`
+                  ? `<div class="sb-pdf-rate-cal">${escHtml(saleBillRateCalLang(saleBillRateCalCaption(row, gAmtCalForRatePdf), lang))}</div>`
                   : ''
               }</td>
               <td class="num">${formatAmtPdf(row.AMOUNT ?? row.amount)}</td>
@@ -2231,13 +2248,13 @@ function buildSaleBillReportHtml(data, metadata) {
 
   const netPayPdf =
     typeof t.netPayable === 'number' ? t.netPayable : Number(t.billAmt != null ? t.billAmt : t.sumAmt || 0);
-  const words = escHtml(rupeesToWords(netPayPdf || 0));
+  const words = escHtml(hi ? rupeesToWordsHindi(netPayPdf || 0) : rupeesToWords(netPayPdf || 0));
   let brokerLine =
-    [rowFieldCI(f, 'bk_name'), rowFieldCI(f, 'b_code') || rowFieldCI(f, 'bk_code')]
+    [saleBillPartyNameLang(rowFieldCI(f, 'bk_name'), lang), rowFieldCI(f, 'b_code') || rowFieldCI(f, 'bk_code')]
       .filter(Boolean)
       .join(' — ') || '—';
   const bkTelPdf = rowFieldCI(f, 'b_tel_no');
-  if (bkTelPdf) brokerLine += (brokerLine === '—' ? '' : ' — ') + `Tel ${bkTelPdf}`;
+  if (bkTelPdf) brokerLine += (brokerLine === '—' ? '' : ' — ') + `${L('Tel', 'दूरभाष')} ${bkTelPdf}`;
   const bankAcNo = rowFieldAny(h, ['G_BANK_AC_NO', 'g_bank_ac_no', 'bank_ac_no', 'BANK_AC_NO']);
   const bankAcNo1 = rowFieldAny(h, [
     'G_BANK_AC_NO2',
@@ -2261,11 +2278,11 @@ function buildSaleBillReportHtml(data, metadata) {
   const transportHtml =
     truckNo || tptVal || grNoVal || driverVal || detailVal
       ? `<div class="sb-pdf-transport">${
-          truckNo ? `<span><strong>Truck no.:</strong> ${escHtml(truckNo)}</span>` : ''
-        }${tptVal ? `<span><strong>Tpt:</strong> ${escHtml(tptVal)}</span>` : ''}${
-          driverVal ? `<span><strong>Driver:</strong> ${escHtml(driverVal)}</span>` : ''
-        }${grNoVal ? `<span><strong>GR no.:</strong> ${escHtml(grNoVal)}</span>` : ''}${
-          detailVal ? `<div><strong>Remarks:</strong> ${escHtml(detailVal)}</div>` : ''
+          truckNo ? `<span><strong>${L('Truck no.:', 'ट्रक नं.:')}</strong> ${escHtml(truckNo)}</span>` : ''
+        }${tptVal ? `<span><strong>${L('Tpt:', 'परिवहन:')}</strong> ${escHtml(tptVal)}</span>` : ''}${
+          driverVal ? `<span><strong>${L('Driver:', 'चालक:')}</strong> ${escHtml(driverVal)}</span>` : ''
+        }${grNoVal ? `<span><strong>${L('GR no.:', 'जीआर नं.:')}</strong> ${escHtml(grNoVal)}</span>` : ''}${
+          detailVal ? `<div><strong>${L('Remarks:', 'टिप्पणी:')}</strong> ${escHtml(detailVal)}</div>` : ''
         }</div>`
       : '';
   const godAdd1 = rowFieldCI(f, 'god_add1');
@@ -2280,13 +2297,13 @@ function buildSaleBillReportHtml(data, metadata) {
   const dispatchColHtml =
     hasDispatchPdf
       ? `<td style="width:${partyColWidth}; vertical-align:top; padding:6px 8px; border-right:none;">
-          <div class="sb-pdf-h">Dispatch From</div>
-          ${godAdd1 ? `<div>${escHtml(godAdd1)}</div>` : ''}
-          ${godAdd2 ? `<div>${escHtml(godAdd2)}</div>` : ''}
-          ${godGst ? `<div>GST No.: ${escHtml(godGst)}</div>` : ''}
-          ${godState ? `<div>State: ${escHtml(godState)}</div>` : ''}
-          ${godTel1 || godTel2 ? `<div>Tel: ${escHtml([godTel1, godTel2].filter(Boolean).join(', '))}</div>` : ''}
-          ${godFssai ? `<div>Fssai No.: ${escHtml(godFssai)}</div>` : ''}
+          <div class="sb-pdf-h">${L('Dispatch From', 'प्रेषण स्थान')}</div>
+          ${godAdd1 ? `<div>${escHtml(saleBillAddressLang(godAdd1, lang))}</div>` : ''}
+          ${godAdd2 ? `<div>${escHtml(saleBillAddressLang(godAdd2, lang))}</div>` : ''}
+          ${godGst ? `<div>${L('GST No.', 'जीएसटी नं.')}: ${escHtml(godGst)}</div>` : ''}
+          ${godState ? `<div>${L('State', 'राज्य')}: ${escHtml(saleBillAddressLang(godState, lang))}</div>` : ''}
+          ${godTel1 || godTel2 ? `<div>${L('Tel', 'दूरभाष')}: ${escHtml([godTel1, godTel2].filter(Boolean).join(', '))}</div>` : ''}
+          ${godFssai ? `<div>${L('Fssai No.', 'एफएसएसएआई नं.')}: ${escHtml(godFssai)}</div>` : ''}
         </td>`
       : '';
   const terms = ['cond1', 'cond2', 'cond3', 'cond4', 'cond5', 'cond6', 'cond7']
@@ -2295,7 +2312,7 @@ function buildSaleBillReportHtml(data, metadata) {
   const termsHtml =
     terms.length > 0
       ? `<div class="sb-pdf-terms">
-          <div class="sb-pdf-h">Terms &amp; Conditions:</div>
+          <div class="sb-pdf-h">${L('Terms & Conditions:', 'नियम एवं शर्तें:')}</div>
           ${terms.map((term) => `<div>${escHtml(term)}</div>`).join('')}
         </div>`
       : '';
@@ -2318,23 +2335,23 @@ function buildSaleBillReportHtml(data, metadata) {
   const compGst = cleanPrintText(rowFieldAny(h, ['gst_no', 'gstno', 'comp_gst', 'gstin']));
   const compPan = cleanPrintText(rowFieldAny(h, ['comp_pan', 'pan', 'company_pan']));
   const headingLines = [];
-  if (compAdd1) headingLines.push(compAdd1);
-  if (compAdd2) headingLines.push(compAdd2);
-  if (compAdd3) headingLines.push(compAdd3);
+  if (compAdd1) headingLines.push(saleBillAddressLang(compAdd1, lang));
+  if (compAdd2) headingLines.push(saleBillAddressLang(compAdd2, lang));
+  if (compAdd3) headingLines.push(saleBillAddressLang(compAdd3, lang));
   const phoneLine = [compTel1, compTel2].filter(Boolean).join(' ');
-  if (phoneLine) headingLines.push(`Tel: ${phoneLine}`);
-  const gstPanLine = [compGst ? `GST: ${compGst}` : '', compPan ? `PAN: ${compPan}` : '']
+  if (phoneLine) headingLines.push(`${L('Tel', 'दूरभाष')}: ${phoneLine}`);
+  const gstPanLine = [compGst ? `${L('GST', 'जीएसटी')}: ${compGst}` : '', compPan ? `${L('PAN', 'पैन')}: ${compPan}` : '']
     .filter(Boolean)
     .join('    |    ');
   if (gstPanLine) headingLines.push(gstPanLine);
-  if (companyFssaiHeading) headingLines.push(`Fssai No.: ${companyFssaiHeading}`);
-  if (llpin) headingLines.push(`LLPIN: ${llpin}`);
-  if (udyamRegNo) headingLines.push(`Udyam No.: ${udyamRegNo}`);
+  if (companyFssaiHeading) headingLines.push(`${L('Fssai No.', 'एफएसएसएआई नं.')}: ${companyFssaiHeading}`);
+  if (llpin) headingLines.push(`${L('LLPIN', 'एलएलपीआईएन')}: ${llpin}`);
+  if (udyamRegNo) headingLines.push(`${L('Udyam No.', 'उद्यम नं.')}: ${udyamRegNo}`);
   const tailHeadingLines = [];
-  if (emailVal) tailHeadingLines.push(`Email: ${emailVal}`);
-  if (cinNo) tailHeadingLines.push(`CIN: ${cinNo}`);
-  if (msmeNo) tailHeadingLines.push(`MSME No.: ${msmeNo}`);
-  if (websiteVal) tailHeadingLines.push(`Website: ${websiteVal}`);
+  if (emailVal) tailHeadingLines.push(`${L('Email', 'ईमेल')}: ${emailVal}`);
+  if (cinNo) tailHeadingLines.push(`${L('CIN', 'सीआईएन')}: ${cinNo}`);
+  if (msmeNo) tailHeadingLines.push(`${L('MSME No.', 'एमएसएमई नं.')}: ${msmeNo}`);
+  if (websiteVal) tailHeadingLines.push(`${L('Website', 'वेबसाइट')}: ${websiteVal}`);
   const maxHeadingLines = 8;
   const keepFromMain = Math.max(0, maxHeadingLines - tailHeadingLines.length);
   const mainHeadingLines = [...headingLines.slice(0, keepFromMain), ...tailHeadingLines].slice(0, maxHeadingLines);
@@ -2348,18 +2365,18 @@ function buildSaleBillReportHtml(data, metadata) {
   const ackPdfTxt = saleBillEinvoiceText(f, ['ACK_NO', 'ack_no']);
   const ewayPdfTxt = saleBillEinvoiceText(f, ['EWAY_NO', 'eway_no']);
   const irnPdfParts = [];
-  if (irnPdfTxt) irnPdfParts.push(`<div>IRN: ${escHtml(irnPdfTxt)}</div>`);
-  if (ackPdfTxt) irnPdfParts.push(`<div>ACK: ${escHtml(ackPdfTxt)}</div>`);
-  if (ewayPdfTxt) irnPdfParts.push(`<div>E-Way: ${escHtml(ewayPdfTxt)}</div>`);
+  if (irnPdfTxt) irnPdfParts.push(`<div>${L('IRN', 'आईआरएन')}: ${escHtml(irnPdfTxt)}</div>`);
+  if (ackPdfTxt) irnPdfParts.push(`<div>${L('ACK', 'पावती')}: ${escHtml(ackPdfTxt)}</div>`);
+  if (ewayPdfTxt) irnPdfParts.push(`<div>${L('E-Way', 'ई-वे')}: ${escHtml(ewayPdfTxt)}</div>`);
   const irnPdfBlockHtml = irnPdfParts.length ? `<div class="sb-pdf-irn">${irnPdfParts.join('')}</div>` : '';
 
   return `
-    <div class="report-doc sb-pdf${isBillOfSupplyNoTax ? ' sb-pdf-bos' : ''}">
+    <div class="report-doc sb-pdf${isBillOfSupplyNoTax ? ' sb-pdf-bos' : ''}${hi ? ' sb-pdf-hi' : ''}">
       <style>${PDF_REPORT_STYLES}${SALE_BILL_PDF_STYLES}</style>
       <div class="sb-pdf-top">
         ${logoHtml}
         <div class="sb-pdf-top-main">
-          <div class="sb-pdf-title">${escHtml(docTitle || '')}</div>
+          <div class="sb-pdf-title">${escHtml(saleBillDocTitleLang(docTitle || '', lang))}</div>
           <div class="sb-pdf-co" style="font-size:${companyNameFontPx}px">${company}</div>
           ${mainHeadingLines.map((line) => `<div class="sb-pdf-addr">${escHtml(line)}</div>`).join('')}
         </div>
@@ -2369,17 +2386,17 @@ function buildSaleBillReportHtml(data, metadata) {
       ${
         isCreditNotePdf
           ? `<div class="sb-pdf-inv">
-        <span class="sb-pdf-inv-item"><strong>Credit Note no.</strong> ${cnBillNoEsc}</span>
-        <span class="sb-pdf-inv-item"><strong>Dated</strong> ${billDt}</span>
+        <span class="sb-pdf-inv-item"><strong>${L('Credit Note no.', 'क्रेडिट नोट नं.')}</strong> ${cnBillNoEsc}</span>
+        <span class="sb-pdf-inv-item"><strong>${L('Dated', 'दिनांक')}</strong> ${billDt}</span>
       </div>
       <div class="sb-pdf-inv sb-pdf-inv-cn-sub sb-pdf-inv-cn-sub--3">
-        <span class="sb-pdf-inv-item"><strong>Invoice no.</strong> ${sbNoEsc}</span>
-        <span class="sb-pdf-inv-item"><strong>Type</strong> ${sbTypeEsc}</span>
-        <span class="sb-pdf-inv-item"><strong>Invoice date</strong> ${sbDateEsc}</span>
+        <span class="sb-pdf-inv-item"><strong>${L('Invoice no.', 'खुदरा बिल नं.')}</strong> ${sbNoEsc}</span>
+        <span class="sb-pdf-inv-item"><strong>${L('Type', 'प्रकार')}</strong> ${sbTypeEsc}</span>
+        <span class="sb-pdf-inv-item"><strong>${L('Invoice date', 'खुदरा बिल दिनांक')}</strong> ${sbDateEsc}</span>
       </div>`
           : `<div class="sb-pdf-inv">
-        <span class="sb-pdf-inv-item"><strong>Invoice no.</strong> ${saleInv}</span>
-        <span class="sb-pdf-inv-item"><strong>Dated</strong> ${billDt}</span>
+        <span class="sb-pdf-inv-item"><strong>${L('Invoice no.', 'खुदरा बिल नं.')}</strong> ${saleInv}</span>
+        <span class="sb-pdf-inv-item"><strong>${L('Dated', 'दिनांक')}</strong> ${billDt}</span>
       </div>`
       }
       <hr class="sb-pdf-inv-rule" />
@@ -2388,55 +2405,63 @@ function buildSaleBillReportHtml(data, metadata) {
       <table class="sb-pdf-party-grid ${dispatchColHtml ? 'sb-pdf-party-grid--three' : ''}" style="width:100%; border-collapse:collapse; table-layout:fixed; margin-bottom:8px; border:1px solid #94a3b8;">
         <tr>
         <td style="width:${partyColWidth}; vertical-align:top; padding:6px 8px; border-right:1px solid #cbd5e1;">
-          <div class="sb-pdf-h">Buyer (billed to)</div>
-          <div class="sb-pdf-party-name">${fv('name')}</div>
-          <div>${fv('add1')}</div>
-          <div>${fv('add2')}</div>
-          <div>${fv('add3')}</div>
-          <div>${fv('city')}</div>
-          ${fv('tin') ? `<div>TIN: ${fv('tin')}</div>` : ''}
-          ${fv('tel_no_o') ? `<div>Tel: ${fv('tel_no_o')}</div>` : ''}
+          <div class="sb-pdf-h">${L('Buyer (billed to)', 'क्रेता (बिल प्राप्तकर्ता)')}</div>
+          <div class="sb-pdf-party-name">${escHtml(saleBillPartyNameLang(rowFieldCI(f, 'name'), lang))}</div>
+          <div>${escHtml(saleBillAddressLang(rowFieldCI(f, 'add1'), lang))}</div>
+          <div>${escHtml(saleBillAddressLang(rowFieldCI(f, 'add2'), lang))}</div>
+          <div>${escHtml(saleBillAddressLang(rowFieldCI(f, 'add3'), lang))}</div>
+          <div>${escHtml(saleBillAddressLang(rowFieldCI(f, 'city'), lang))}</div>
+          ${fv('tin') ? `<div>${L('TIN', 'टिन')}: ${fv('tin')}</div>` : ''}
+          ${fv('tel_no_o') ? `<div>${L('Tel', 'दूरभाष')}: ${fv('tel_no_o')}</div>` : ''}
           ${fv('bill_cond') ? `<div>${fv('bill_cond')}</div>` : ''}
-          <div>GST: ${fv('gst_no') || '—'}</div>
-          <div>PAN: ${fv('pan') || '—'}</div>
+          <div>${L('GST', 'जीएसटी')}: ${fv('gst_no') || '—'}</div>
+          <div>${L('PAN', 'पैन')}: ${fv('pan') || '—'}</div>
         </td>
         <td style="width:${partyColWidth}; vertical-align:top; padding:6px 8px; border-right:${dispatchColHtml ? '1px solid #cbd5e1' : 'none'};">
-          <div class="sb-pdf-h">Shipped to</div>
-          <div class="sb-pdf-party-name">${fv('delv_name') || '—'}</div>
-          <div>${fv('delv_add1') || '—'}</div>
-          <div>${fv('delv_add2') || '—'}</div>
-          <div>${fv('delv_add3') || ''}</div>
-          <div>${fv('delv_city') || '—'}</div>
-          ${fv('delv_state_code') || fv('delv_state') ? `<div>${fv('delv_state_code')}${fv('delv_state') ? ` — ${fv('delv_state')}` : ''}</div>` : ''}
-          ${fv('delv_tel_no_o') ? `<div>Tel: ${fv('delv_tel_no_o')}</div>` : ''}
-          ${fv('delv_fssai_no') ? `<div>FSSAI: ${fv('delv_fssai_no')}</div>` : ''}
-          <div>GST: ${fv('delv_gst_no') || '—'}</div>
-          <div>PAN: ${fv('delv_pan') || '—'}</div>
+          <div class="sb-pdf-h">${L('Shipped to', 'प्रेषित')}</div>
+          <div class="sb-pdf-party-name">${escHtml(saleBillPartyNameLang(rowFieldCI(f, 'delv_name'), lang) || '—')}</div>
+          <div>${escHtml(saleBillAddressLang(rowFieldCI(f, 'delv_add1'), lang) || '—')}</div>
+          <div>${escHtml(saleBillAddressLang(rowFieldCI(f, 'delv_add2'), lang) || '—')}</div>
+          <div>${escHtml(saleBillAddressLang(rowFieldCI(f, 'delv_add3'), lang) || '')}</div>
+          <div>${escHtml(saleBillAddressLang(rowFieldCI(f, 'delv_city'), lang) || '—')}</div>
+          ${
+            rowFieldCI(f, 'delv_state_code') || rowFieldCI(f, 'delv_state')
+              ? `<div>${escHtml(rowFieldCI(f, 'delv_state_code') || '')}${
+                  rowFieldCI(f, 'delv_state')
+                    ? ` — ${escHtml(saleBillAddressLang(rowFieldCI(f, 'delv_state'), lang))}`
+                    : ''
+                }</div>`
+              : ''
+          }
+          ${fv('delv_tel_no_o') ? `<div>${L('Tel', 'दूरभाष')}: ${fv('delv_tel_no_o')}</div>` : ''}
+          ${fv('delv_fssai_no') ? `<div>${L('FSSAI', 'एफएसएसएआई')}: ${fv('delv_fssai_no')}</div>` : ''}
+          <div>${L('GST', 'जीएसटी')}: ${fv('delv_gst_no') || '—'}</div>
+          <div>${L('PAN', 'पैन')}: ${fv('delv_pan') || '—'}</div>
         </td>
         ${dispatchColHtml}
         </tr>
       </table>
 
-      <div class="sb-pdf-broker"><strong>Broker:</strong> ${escHtml(brokerLine)}</div>
+      <div class="sb-pdf-broker"><strong>${L('Broker', 'दलाल')}:</strong> ${escHtml(brokerLine)}</div>
 
       <table class="sb-pdf-grid${isBillOfSupplyNoTax ? ' sb-pdf-grid-bos' : ''}">
         <thead>
           <tr>
-            <th>Sno</th>
-            <th>Particulars</th>
-            ${printPackingPdf ? '<th style="width:54px; white-space:nowrap;">Packing</th>' : ''}
-            <th style="width:76px; white-space:nowrap;">Hsn Code</th>
-            <th style="width:58px; white-space:nowrap;">Unit</th>
-            <th class="num">Qty</th>
-            ${printGWeightPdf ? `<th class="num">G.Wt<br><small>${gWeightHeaderPdf}</small></th>` : ''}
-            ${printGWeightPdf ? `<th class="num">Dane<br><small>${dWeightHeaderPdf}</small></th>` : ''}
-            <th class="num">Wt<br><small>${gWeightHeaderPdf}</small></th>
-            <th class="num">Rate<br><small>${rateHeaderPdf}</small></th>
-            <th class="num">Amount<br><small>In Rs.</small></th>
-            ${showDiscountColPdf ? `<th class="num">Disc<br><small>In Rs.</small></th>` : ''}
+            <th>${L('Sno', 'क्र.')}</th>
+            <th>${L('Particulars', 'विवरण')}</th>
+            ${printPackingPdf ? `<th style="width:54px; white-space:nowrap;">${L('Packing', 'पैकिंग')}</th>` : ''}
+            <th style="width:76px; white-space:nowrap;">${L('Hsn Code', 'एचएसएन कोड')}</th>
+            <th style="width:58px; white-space:nowrap;">${L('Unit', 'इकाई')}</th>
+            <th class="num">${L('Qty', 'मात्रा')}</th>
+            ${printGWeightPdf ? `<th class="num">${L('G.Wt', 'कुल वजन')}<br><small>${gWeightHeaderPdf}</small></th>` : ''}
+            ${printGWeightPdf ? `<th class="num">${L('Dane', 'दाने')}<br><small>${dWeightHeaderPdf}</small></th>` : ''}
+            <th class="num">${L('Wt', 'वजन')}<br><small>${gWeightHeaderPdf}</small></th>
+            <th class="num">${L('Rate', 'दर')}<br><small>${rateHeaderPdf}</small></th>
+            <th class="num">${L('Amount', 'राशि')}<br><small>${L('In Rs.', 'रु. में')}</small></th>
+            ${showDiscountColPdf ? `<th class="num">${L('Disc', 'छूट')}<br><small>${L('In Rs.', 'रु. में')}</small></th>` : ''}
             ${
               !isBillOfSupplyNoTax
-                ? `<th class="num">Taxable<br><small>In Rs.</small></th><th class="num">${escHtml(cgstLabel)}<br><small>In Rs.</small></th><th class="num">${escHtml(sgstLabel)}<br><small>In Rs.</small></th><th class="num">${escHtml(igstLabel)}<br><small>In Rs.</small></th>`
+                ? `<th class="num">${L('Taxable', 'कर योग्य')}<br><small>${L('In Rs.', 'रु. में')}</small></th><th class="num">${escHtml(cgstLabel)}<br><small>${L('In Rs.', 'रु. में')}</small></th><th class="num">${escHtml(sgstLabel)}<br><small>${L('In Rs.', 'रु. में')}</small></th><th class="num">${escHtml(igstLabel)}<br><small>${L('In Rs.', 'रु. में')}</small></th>`
                 : ''
             }
           </tr>
@@ -2449,44 +2474,44 @@ function buildSaleBillReportHtml(data, metadata) {
         <div class="sb-pdf-sum-main">
           <table class="sb-pdf-sum">
             <tbody>
-              <tr><td>Total amount</td><td class="num">${formatAmtPdf(t.sumAmt)}</td></tr>
-              ${showSaleBillLessBrokerage(f, t) ? `<tr><td>Less brokerage</td><td class="num">${formatAmtPdf(t.sumBk)}</td></tr>` : ''}
-              ${Math.abs(Number(t.sumDami || 0)) > 0.0001 ? `<tr><td>Dami</td><td class="num">${formatAmtPdf(t.sumDami)}</td></tr>` : ''}
-              ${Math.abs(Number(t.disAmt || 0)) > 0.0001 ? `<tr><td>Discount${Math.abs(Number(t.disPerBill || 0)) > 0.0001 ? ` @ ${formatAmtPdf(t.disPerBill)}%` : ''}</td><td class="num">${formatAmtPdf(t.disAmt)}</td></tr>` : ''}
+              <tr><td>${L('Total amount', 'कुल राशि')}</td><td class="num">${formatAmtPdf(t.sumAmt)}</td></tr>
+              ${showSaleBillLessBrokerage(f, t) ? `<tr><td>${L('Less brokerage', 'घटा दलाली')}</td><td class="num">${formatAmtPdf(t.sumBk)}</td></tr>` : ''}
+              ${Math.abs(Number(t.sumDami || 0)) > 0.0001 ? `<tr><td>${L('Dami', 'दामी')}</td><td class="num">${formatAmtPdf(t.sumDami)}</td></tr>` : ''}
+              ${Math.abs(Number(t.disAmt || 0)) > 0.0001 ? `<tr><td>${L('Discount', 'छूट')}${Math.abs(Number(t.disPerBill || 0)) > 0.0001 ? ` @ ${formatAmtPdf(t.disPerBill)}%` : ''}</td><td class="num">${formatAmtPdf(t.disAmt)}</td></tr>` : ''}
               ${
                 !isBillOfSupplyNoTax
-                  ? `${Math.abs(Number(t.sumTax || 0)) > 0.0001 ? `<tr><td>Total taxable</td><td class="num">${formatAmtPdf(t.sumTax)}</td></tr>` : ''}
+                  ? `${Math.abs(Number(t.sumTax || 0)) > 0.0001 ? `<tr><td>${L('Total taxable', 'कुल कर योग्य')}</td><td class="num">${formatAmtPdf(t.sumTax)}</td></tr>` : ''}
               ${Math.abs(Number(t.sumC || 0)) > 0.0001 ? `<tr><td>${escHtml(cgstLabel)}</td><td class="num">${formatAmtPdf(t.sumC)}</td></tr>` : ''}
               ${Math.abs(Number(t.sumS || 0)) > 0.0001 ? `<tr><td>${escHtml(sgstLabel)}</td><td class="num">${formatAmtPdf(t.sumS)}</td></tr>` : ''}
               ${Math.abs(Number(t.sumI || 0)) > 0.0001 ? `<tr><td>${escHtml(igstLabel)}</td><td class="num">${formatAmtPdf(t.sumI)}</td></tr>` : ''}`
                   : ''
               }
-              ${Math.abs(Number(t.freight || 0)) > 0.0001 ? `<tr><td>Freight</td><td class="num">${formatAmtPdf(t.freight)}</td></tr>` : ''}
-              ${Math.abs(Number(t.labourBill || 0)) > 0.0001 ? `<tr><td>Labour</td><td class="num">${formatAmtPdf(t.labourBill)}</td></tr>` : ''}
-              ${Math.abs(Number(t.insuranceBill || 0)) > 0.0001 ? `<tr><td>Insurance</td><td class="num">${formatAmtPdf(t.insuranceBill)}</td></tr>` : ''}
-              ${Math.abs(Number(t.othExpBill || 0)) > 0.0001 ? `<tr><td>${escHtml(t.othNameBill || 'Other expense')}</td><td class="num">${formatAmtPdf(t.othExpBill)}</td></tr>` : ''}
-              ${Math.abs(Number(t.labAmtBill || 0)) > 0.0001 ? `<tr><td>Lab amount</td><td class="num">${formatAmtPdf(t.labAmtBill)}</td></tr>` : ''}
-              ${Math.abs(Number(t.bardAmtBill || 0)) > 0.0001 ? `<tr><td>Bardana</td><td class="num">${formatAmtPdf(t.bardAmtBill)}</td></tr>` : ''}
-              ${Math.abs(Number(t.fgtAmtBill || 0)) > 0.0001 ? `<tr><td>Freight (FGT)</td><td class="num">${formatAmtPdf(t.fgtAmtBill)}</td></tr>` : ''}
-              ${Math.abs(Number(t.insAmtBill || 0)) > 0.0001 ? `<tr><td>Insurance (alloc.)</td><td class="num">${formatAmtPdf(t.insAmtBill)}</td></tr>` : ''}
-              ${Math.abs(Number(t.othAmtBill || 0)) > 0.0001 ? `<tr><td>Other charges</td><td class="num">${formatAmtPdf(t.othAmtBill)}</td></tr>` : ''}
-              ${Math.abs(Number(t.tcsAmt || 0)) > 0.0001 ? `<tr><td>TCS${Math.abs(Number(t.tcsPerBill || 0)) > 0.0001 ? ` @ ${formatAmtPdf(t.tcsPerBill)}%` : ''}</td><td class="num">${formatAmtPdf(t.tcsAmt)}</td></tr>` : ''}
+              ${Math.abs(Number(t.freight || 0)) > 0.0001 ? `<tr><td>${L('Freight', 'भाड़ा')}</td><td class="num">${formatAmtPdf(t.freight)}</td></tr>` : ''}
+              ${Math.abs(Number(t.labourBill || 0)) > 0.0001 ? `<tr><td>${L('Labour', 'मजदूरी')}</td><td class="num">${formatAmtPdf(t.labourBill)}</td></tr>` : ''}
+              ${Math.abs(Number(t.insuranceBill || 0)) > 0.0001 ? `<tr><td>${L('Insurance', 'बीमा')}</td><td class="num">${formatAmtPdf(t.insuranceBill)}</td></tr>` : ''}
+              ${Math.abs(Number(t.othExpBill || 0)) > 0.0001 ? `<tr><td>${escHtml(t.othNameBill || L('Other expense', 'अन्य व्यय'))}</td><td class="num">${formatAmtPdf(t.othExpBill)}</td></tr>` : ''}
+              ${Math.abs(Number(t.labAmtBill || 0)) > 0.0001 ? `<tr><td>${L('Lab amount', 'मजदूरी राशि')}</td><td class="num">${formatAmtPdf(t.labAmtBill)}</td></tr>` : ''}
+              ${Math.abs(Number(t.bardAmtBill || 0)) > 0.0001 ? `<tr><td>${L('Bardana', 'बारदाना')}</td><td class="num">${formatAmtPdf(t.bardAmtBill)}</td></tr>` : ''}
+              ${Math.abs(Number(t.fgtAmtBill || 0)) > 0.0001 ? `<tr><td>${L('Freight (FGT)', 'भाड़ा')}</td><td class="num">${formatAmtPdf(t.fgtAmtBill)}</td></tr>` : ''}
+              ${Math.abs(Number(t.insAmtBill || 0)) > 0.0001 ? `<tr><td>${L('Insurance (alloc.)', 'बीमा (आवंटित)')}</td><td class="num">${formatAmtPdf(t.insAmtBill)}</td></tr>` : ''}
+              ${Math.abs(Number(t.othAmtBill || 0)) > 0.0001 ? `<tr><td>${L('Other charges', 'अन्य शुल्क')}</td><td class="num">${formatAmtPdf(t.othAmtBill)}</td></tr>` : ''}
+              ${Math.abs(Number(t.tcsAmt || 0)) > 0.0001 ? `<tr><td>${L('TCS', 'टीसीएस')}${Math.abs(Number(t.tcsPerBill || 0)) > 0.0001 ? ` @ ${formatAmtPdf(t.tcsPerBill)}%` : ''}</td><td class="num">${formatAmtPdf(t.tcsAmt)}</td></tr>` : ''}
               ${(Array.isArray(t.expenseItems) ? t.expenseItems : [])
                 .map(
                   (item) =>
-                    `<tr><td>${escHtml(item.label || 'Other expense')}</td><td class="num">${formatAmtPdf(item.amount)}</td></tr>`
+                    `<tr><td>${escHtml(item.label || L('Other expense', 'अन्य व्यय'))}</td><td class="num">${formatAmtPdf(item.amount)}</td></tr>`
                 )
                 .join('')}
-              ${Math.abs(Number(t.othExp5 || 0)) > 0.0001 ? `<tr><td>Round off</td><td class="num">${formatAmtPdf(t.othExp5)}</td></tr>` : ''}
-              <tr><td><strong>Net amount</strong></td><td class="num"><strong>${formatAmtPdf(t.billAmt)}</strong></td></tr>
-              ${Math.abs(Number(t.tdsAmt || 0)) > 0.0001 ? `<tr><td>Less TDS${Math.abs(Number(t.tdsPerBill || 0)) > 0.0001 ? ` @ ${formatAmtPdf(t.tdsPerBill)}%` : ''}${Math.abs(Number(t.tdsOnBill || 0)) > 0.0001 ? ` on ${formatAmtPdf(t.tdsOnBill)}` : ''}</td><td class="num">${formatAmtPdf(t.tdsAmt)}</td></tr>` : ''}
-              ${Math.abs(Number(t.tdsAmt || 0)) > 0.0001 ? `<tr><td><strong>Net amount payable</strong></td><td class="num"><strong>${formatAmtPdf(t.netPayable)}</strong></td></tr>` : ''}
+              ${Math.abs(Number(t.othExp5 || 0)) > 0.0001 ? `<tr><td>${L('Round off', 'राउंड ऑफ')}</td><td class="num">${formatAmtPdf(t.othExp5)}</td></tr>` : ''}
+              <tr><td><strong>${L('Net amount', 'शुद्ध राशि')}</strong></td><td class="num"><strong>${formatAmtPdf(t.billAmt)}</strong></td></tr>
+              ${Math.abs(Number(t.tdsAmt || 0)) > 0.0001 ? `<tr><td>${L('Less TDS', 'घटा टीडीएस')}${Math.abs(Number(t.tdsPerBill || 0)) > 0.0001 ? ` @ ${formatAmtPdf(t.tdsPerBill)}%` : ''}${Math.abs(Number(t.tdsOnBill || 0)) > 0.0001 ? ` ${L('on', 'पर')} ${formatAmtPdf(t.tdsOnBill)}` : ''}</td><td class="num">${formatAmtPdf(t.tdsAmt)}</td></tr>` : ''}
+              ${Math.abs(Number(t.tdsAmt || 0)) > 0.0001 ? `<tr><td><strong>${L('Net amount payable', 'देय शुद्ध राशि')}</strong></td><td class="num"><strong>${formatAmtPdf(t.netPayable)}</strong></td></tr>` : ''}
             </tbody>
           </table>
           <div class="sb-pdf-net-words-row">
-            <div class="sb-pdf-words-inline"><strong>Rs in words:</strong> ${words}</div>
+            <div class="sb-pdf-words-inline"><strong>${L('Rs in words:', 'रुपये शब्दों में:')}</strong> ${words}</div>
             <div class="sb-pdf-net-amount">
-              <div><strong>Net amount payable</strong></div>
+              <div><strong>${L('Net amount payable', 'देय शुद्ध राशि')}</strong></div>
               <div class="num"><strong>${formatAmtPdf(t.netPayable != null ? t.netPayable : t.billAmt)}</strong></div>
             </div>
           </div>
@@ -2499,10 +2524,10 @@ function buildSaleBillReportHtml(data, metadata) {
         <div class="sb-pdf-bottom-left">${termsHtml}</div>
         <div class="sb-pdf-bottom-right">
           <div class="sb-pdf-sign">
-            <div>For ${company}</div>
+            <div>${L('For', 'कृते')} ${company}</div>
             <div class="sb-pdf-sign-stamp-gap"></div>
             ${signatureHtml}
-            <div class="sb-pdf-auth">Authorised signatory</div>
+            <div class="sb-pdf-auth">${L('Authorised signatory', 'अधिकृत हस्ताक्षरकर्ता')}</div>
           </div>
         </div>
       </div>
@@ -6880,7 +6905,7 @@ function downloadBlob(blob, filename) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 function openBlobInNewTab(blob) {
@@ -6938,10 +6963,15 @@ function buildWhatsAppWebUrl(phoneDigits, messageBody, maxUrlLength = 2000) {
 function shouldPreferNativeFileShare() {
   if (typeof navigator === 'undefined') return false;
   const ua = String(navigator.userAgent || '').toLowerCase();
-  const mobileUa = /android|iphone|ipad|ipod|windows phone|mobile/i.test(ua);
-  const touchPoints = Number(navigator.maxTouchPoints || 0);
-  const likelyMobile = mobileUa || touchPoints > 1;
-  return likelyMobile;
+  return /android|iphone|ipad|ipod|windows phone|mobile/i.test(ua);
+}
+
+/** Open WhatsApp on the sale-bill mobile number. Used when the phone cannot share the PDF file. */
+function openWhatsAppChatForPhone(phoneDigits, messageBody) {
+  if (!phoneDigits) return;
+  const text = String(messageBody ?? '');
+  const webUrl = buildWhatsAppWebUrl(phoneDigits, text);
+  window.location.href = webUrl;
 }
 
 /** Download PDF (browser save dialog). */
@@ -6951,15 +6981,31 @@ export const generatePDF = async (reportType, data, metadata) => {
   downloadBlob(blob, filename);
 };
 
+async function attachPdfOnDesktopWhatsApp(blob, filename, phoneDigits, message) {
+  try {
+    const pdfBase64 = await blobToPdfBase64(blob);
+    const { data } = await axios.post(
+      windalApiUrl('/api/whatsapp-attach-pdf'),
+      {
+        phone: phoneDigits || '',
+        message: message || '',
+        filename,
+        pdfBase64,
+      },
+      { timeout: 75000, withCredentials: true },
+    );
+    if (data?.ok) return data;
+  } catch (err) {
+    console.warn('Desktop WhatsApp PDF attach failed:', err?.response?.data || err?.message || err);
+  }
+  return null;
+}
+
 /**
  * WhatsApp + PDF:
- * - On mobile-like devices with Web Share support, shares the PDF file so WhatsApp can receive
- *   the attachment (user picks WhatsApp, then the contact). A wa.me link is included in the message
- *   text when we have partyTel / accountTel so the right chat is one tap away.
- * - On desktop, skips the OS share sheet (often no WhatsApp target), downloads the PDF, and opens
- *   wa.me (with phone when known).
- * - If mobile sharing is not available or fails: downloads the PDF and opens wa.me (with phone when known)
- *   and explains attaching from Downloads / Files (URLs cannot attach files by themselves).
+ * - Mobile: share the PDF file so WhatsApp receives the attachment.
+ * - Desktop on this PC: copy the PDF, open the WhatsApp chat, and paste the file.
+ * - Otherwise save the PDF and open the chat with the bill text. The message has no download link.
  */
 /**
  * @param {object} [options]
@@ -7054,34 +7100,7 @@ export async function sharePdfWithWhatsApp(reportType, data, metadata, shareText
   const waDigits = overridePhone.length >= 10 ? overridePhone : pickWhatsAppDigitsFromMetadata(metadata);
   const hasTargetPhone = waDigits.length >= 10;
   const skipPdfDownload = !!options?.skipPdfDownload;
-  const preferDirectNumber = !!metadata?.preferWhatsAppDirectToNumber;
-  const phoneHint = hasTargetPhone
-    ? `Send to +${waDigits}\nOpen chat: https://wa.me/${waDigits}\n\n`
-    : '';
-
-  const publicUrl = await publishInvoiceForWhatsApp(blob, filename, metadata || {});
-  const attachHintLong = publicUrl
-    ? `\n\nDownload PDF:\n${publicUrl}`
-    : hasTargetPhone
-      ? `\n\nPDF: ${filename}\nTap Attach (paperclip) and pick this PDF from Downloads/Files, then send.`
-      : `\n\nPDF: ${filename}\nIn WhatsApp, tap Attach (paperclip) and select this file from Downloads or Files.`;
-  const attachHintShort = publicUrl
-    ? `\n\nDownload: ${publicUrl}`
-    : `\n\n📎 ${filename}\nAttach via paperclip in WhatsApp.`;
-  const preferShortHint = String(text ?? '').length > 700;
-  const attachHint = preferShortHint ? attachHintShort : attachHintLong;
-  const body = text + attachHint;
-
-  /**
-   * Direct-number mode: open target chat via wa.me so WhatsApp does not ask for contact selection first.
-   * Prefer public download link when available (VFP-style); otherwise save PDF for manual attach.
-   */
-  if (hasTargetPhone && preferDirectNumber) {
-    if (!publicUrl && !skipPdfDownload) downloadBlob(blob, filename);
-    const url = buildWhatsAppWebUrl(waDigits, body);
-    window.open(url, '_blank', 'noopener,noreferrer');
-    return;
-  }
+  const body = String(text ?? '');
 
   let canShareFiles = false;
   try {
@@ -7094,12 +7113,12 @@ export async function sharePdfWithWhatsApp(reportType, data, metadata, shareText
     canShareFiles = false;
   }
 
-  if (canShareFiles && shouldPreferNativeFileShare() && !publicUrl) {
+  if (canShareFiles && shouldPreferNativeFileShare()) {
     try {
       await navigator.share({
         files: [file],
-        title: text.split('\n')[0],
-        text: phoneHint + text,
+        title: text.split('\n')[0] || filename,
+        text: body,
       });
       return;
     } catch (err) {
@@ -7107,15 +7126,29 @@ export async function sharePdfWithWhatsApp(reportType, data, metadata, shareText
     }
   }
 
-  if (shouldPreferNativeFileShare() && !publicUrl) {
-    if (!skipPdfDownload) downloadBlob(blob, filename);
-    alert(
-      `${reportLabel} PDF saved as ${filename}.\n\nOpen WhatsApp, tap Attach (paperclip), and choose this file from Downloads or Files.`
-    );
+  if (shouldPreferNativeFileShare() && hasTargetPhone) {
+    openWhatsAppChatForPhone(waDigits, body);
     return;
   }
 
-  if (!publicUrl && !skipPdfDownload) downloadBlob(blob, filename);
+  if (!shouldPreferNativeFileShare()) {
+    const attached = await attachPdfOnDesktopWhatsApp(blob, filename, hasTargetPhone ? waDigits : '', body);
+    if (attached?.ok) {
+      if (attached.mode === 'attached') {
+        alert(`${reportLabel} PDF is attached in WhatsApp.\n\nPress Send.`);
+      } else {
+        alert(`WhatsApp opened, but the PDF was not attached.\n\nPress the + button, choose Document, and select ${filename}.`);
+      }
+      return;
+    }
+  }
+
+  if (!skipPdfDownload) downloadBlob(blob, filename);
   const url = buildWhatsAppWebUrl(hasTargetPhone ? waDigits : '', body);
   window.open(url, '_blank', 'noopener,noreferrer');
+  if (!skipPdfDownload) {
+    alert(
+      `${reportLabel} PDF saved as ${filename}.\n\nIn WhatsApp, tap Attach (paperclip) and choose this PDF, then Send.`
+    );
+  }
 }

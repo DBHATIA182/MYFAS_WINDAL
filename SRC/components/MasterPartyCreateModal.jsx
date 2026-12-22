@@ -537,6 +537,21 @@ export default function MasterPartyCreateModal({
   );
 }
 
+/** Load one MASTER account with the fields the edit form needs. */
+export async function fetchMasterAccountRow(apiBase, { compCode, compUid, code }) {
+  const pc = String(code ?? '').trim();
+  if (!pc) throw new Error('Select an account first.');
+  const { data } = await axios.get(`${apiBase}/api/master-accounts`, {
+    params: { comp_code: compCode, comp_uid: compUid, q: pc },
+    withCredentials: true,
+    timeout: 120000,
+  });
+  const rows = Array.isArray(data) ? data : [];
+  const hit = rows.find((r) => String(r.CODE ?? r.code ?? '').trim() === pc);
+  if (!hit) throw new Error(`Account ${pc} not found.`);
+  return hit;
+}
+
 /** + button beside party field labels */
 export function PartyAddButton({ onClick, disabled, title = 'Add new party' }) {
   return (
@@ -549,6 +564,22 @@ export function PartyAddButton({ onClick, disabled, title = 'Add new party' }) {
       aria-label={title}
     >
       +
+    </button>
+  );
+}
+
+/** Pencil button that opens the selected account for edit. */
+export function PartyEditButton({ onClick, disabled, title = 'Edit account' }) {
+  return (
+    <button
+      type="button"
+      className="btn btn-master-party-add btn-master-party-edit"
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      aria-label={title}
+    >
+      ✎
     </button>
   );
 }

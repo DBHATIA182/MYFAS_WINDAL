@@ -378,6 +378,7 @@ export const REPORT_HELP = {
       section('Use', [
         'Search by bill no, party, type, or filters on the form.',
         'Click a row in the list → printable sale bill opens.',
+        'The bill opens in English. Hindi on the print toolbar translates the bill captions.',
       ]),
     ],
   },
@@ -689,6 +690,23 @@ export const REPORT_HELP = {
         'Edit unlocks the condition lines, then Save stores them.',
         'Condition 1 and 6 are up to 100 characters. The other lines are up to 150.',
         'Dark prints condition 6 and 7 in dark on the VFP bill.',
+      ]),
+    ],
+  },
+
+  'company-setting': {
+    title: 'Company Setting',
+    summary: 'One screen for company details from Company Setting and Company Setting 2.',
+    sections: [
+      section('Open', [
+        'Utilities → Company Setting asks for the administrator password every time.',
+        'After the password, the screen opens the current year. Choose Year lists the other years.',
+      ]),
+      section('Entry', [
+        'Edit unlocks the fields. Save stores Company Setting and Company Setting 2 together.',
+        'Enter moves to the next field. Section tabs jump down the long form.',
+        'On Codes, F1 opens the account list. On mobile, tap Help.',
+        'Y/N fields accept Y or N. Dates use the date box.',
       ]),
     ],
   },

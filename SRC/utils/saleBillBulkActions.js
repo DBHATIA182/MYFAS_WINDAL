@@ -60,7 +60,7 @@ function safeFilenamePart(name) {
 const BULK_FETCH_CONCURRENCY = 4;
 const BULK_FETCH_TIMEOUT_MS = 120000;
 
-async function fetchOneBillPayload(apiBase, compCode, compUid, header, billParams, companyName, reqOpts) {
+async function fetchOneBillPayload(apiBase, compCode, compUid, header, billParams, companyName, reqOpts, lang) {
   const lRes = await axios.get(`${apiBase}/api/sale-bill-print`, {
     params: buildSaleBillLinesApiParams(billParams, compCode, compUid),
     ...reqOpts,
@@ -69,7 +69,7 @@ async function fetchOneBillPayload(apiBase, compCode, compUid, header, billParam
   if (!lines.length) {
     throw new Error(`No lines for bill ${billParams.billNo ?? '?'}.`);
   }
-  return buildSaleBillPayload(header, lines, billParams, { apiBase, companyName });
+  return buildSaleBillPayload(header, lines, billParams, { apiBase, companyName, lang });
 }
 
 async function mapWithConcurrency(items, concurrency, worker) {
@@ -183,7 +183,7 @@ function resolveDocTitle(billParams, first, totals) {
   return 'TAX INVOICE';
 }
 
-function buildSaleBillPayload(header, lines, billParams, { apiBase, companyName }) {
+function buildSaleBillPayload(header, lines, billParams, { apiBase, companyName, lang }) {
   const first = lines[0];
   const totals = computeSaleBillTotals(lines, first);
   const docTitle = resolveDocTitle(billParams, first, totals);
@@ -208,6 +208,7 @@ function buildSaleBillPayload(header, lines, billParams, { apiBase, companyName 
     apiBase,
     printGrossDane: billParams?.printGrossDane,
     printPacking: billParams?.printPacking,
+    lang: lang || 'en',
     invoiceNo: isCreditNoteSale
       ? rowFieldCI(first, 'bill_no') || rowFieldCI(first, 'sale_inv_no') || 'bill'
       : rowFieldCI(first, 'sale_inv_no') || rowFieldCI(first, 'bill_no') || 'bill',
@@ -225,6 +226,7 @@ export async function fetchSaleBillBulkPayloads({
   compUid,
   companyName,
   billParamsList,
+  lang = 'en',
   onProgress,
 }) {
   if (!billParamsList?.length) return [];
@@ -238,7 +240,7 @@ export async function fetchSaleBillBulkPayloads({
   const total = billParamsList.length;
   let done = 0;
   return mapWithConcurrency(billParamsList, BULK_FETCH_CONCURRENCY, async (billParams) => {
-    const payload = await fetchOneBillPayload(apiBase, compCode, compUid, header, billParams, companyName, reqOpts);
+    const payload = await fetchOneBillPayload(apiBase, compCode, compUid, header, billParams, companyName, reqOpts, lang);
     done += 1;
     onProgress?.(done, total);
     return payload;
@@ -323,7 +325,9 @@ export async function bulkWhatsAppSelectedSaleBills(
         const ok = window.confirm(`Share bill ${i + 1} of ${payloads.length} on WhatsApp?\n${refNo}`);
         if (!ok) continue;
       }
-      await sharePdfWithWhatsApp('sale-bill', p.pdfData, p.pdfMeta, oneText);
+      await sharePdfWithWhatsApp('sale-bill', p.pdfData, p.pdfMeta, oneText, {
+        phoneDigits: p.pdfMeta.partyTel || p.pdfMeta.shareWhatsAppPhone || '',
+      });
     }
     return;
   }
@@ -345,5 +349,6 @@ export async function bulkWhatsAppSelectedSaleBills(
   await sharePdfWithWhatsApp('sale-bill', firstPayload.pdfData, firstPayload.pdfMeta, shareText, {
     prebuiltBlob: blob,
     prebuiltFilename: filename,
+    phoneDigits: firstPayload.pdfMeta.partyTel || firstPayload.pdfMeta.shareWhatsAppPhone || '',
   });
 }

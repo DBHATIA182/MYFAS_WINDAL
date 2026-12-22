@@ -158,6 +158,19 @@ export const REPORT_MENU = [
       { id: 'sale-cond-master', title: 'Sale Bill Condition Master', shortTitle: 'Condition', description: 'Sale bill conditions' },
     ],
   },
+  {
+    id: 'utilities-module',
+    index: 10,
+    sidebarLabel: 'Utilities',
+    sidebarIcon: '🛠️',
+    title: 'Utilities',
+    subtitle: 'Company setting',
+    tileColor: '#475569',
+    entry: true,
+    items: [
+      { id: 'company-setting', title: 'Company Setting', shortTitle: 'Company Setting', description: 'Company details and setting 2' },
+    ],
+  },
 ];
 
 export const HOME_MODULE_ID = '__home__';
