@@ -95,6 +95,7 @@ export default function LedgerMobileView({
   onExportPdf,
   onExportExcel,
   onExportWhatsApp,
+  onExportPrint,
   showPdf = true,
   showWhatsApp = true,
   helpReportId = 'ledger',
@@ -207,6 +208,19 @@ export default function LedgerMobileView({
                     }}
                   >
                     💬 WhatsApp
+                  </button>
+                ) : null}
+                {onExportPrint ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="ledger-new-mobile__menu-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onExportPrint();
+                    }}
+                  >
+                    ⎙ Print
                   </button>
                 ) : null}
               </div>

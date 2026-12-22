@@ -197,7 +197,7 @@ export const REPORT_HELP = {
         'Running balance after each line; Dr/Cr amounts and voucher references.',
         'Click a row → Voucher detail for that voucher.',
         'Sale bill print on supported lines.',
-        'Pdf / Excel / WhatsApp from toolbar.',
+        'Pdf / Excel / Print / WhatsApp from toolbar. On mobile, open the ⋮ menu.',
       ]),
     ],
     views: {
@@ -216,6 +216,7 @@ export const REPORT_HELP = {
         'Set interest rate, grace days, and interest calculation date on the form.',
         'Dr/Cr interest columns appear on the ledger grid.',
         'Click rows for voucher detail like standard ledger.',
+        'Pdf, Excel, Print, and WhatsApp are on the ⋮ menu. Mobile view has Print, PDF, and WhatsApp.',
       ]),
     ],
   },

@@ -200,6 +200,29 @@ function formatAmtPdf(n) {
   return v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+function formatLedgerDaysPdf(val) {
+  const num = parseFloat(val);
+  if (!Number.isFinite(num)) return '0';
+  return Math.max(0, Math.trunc(num)).toLocaleString('en-IN');
+}
+
+function ledgerInterestDaysPdf(row) {
+  const drAmt = parseFloat(row.DR_AMT ?? row.dr_amt ?? 0) || 0;
+  const crAmt = parseFloat(row.CR_AMT ?? row.cr_amt ?? 0) || 0;
+  if (drAmt > 0) return formatLedgerDaysPdf(row.DR_DAYS ?? row.dr_days);
+  if (crAmt > 0) return formatLedgerDaysPdf(row.CR_DAYS ?? row.cr_days);
+  return '—';
+}
+
+function ledgerInterestNote(metadata) {
+  if (!metadata?.includeInterest) return '';
+  const date = String(metadata.interestDateLabel ?? '').trim();
+  const rate = String(metadata.interestRate ?? '').trim() || '0';
+  const graceDr = String(metadata.graceDrDays ?? '').trim() || '0';
+  const graceCr = String(metadata.graceCrDays ?? '').trim() || '0';
+  return `Interest date ${date || '—'} · Rate ${rate}% · Grace DR ${graceDr} · Grace CR ${graceCr}`;
+}
+
 function formatQtyPdf(n) {
   const v = parseFloat(n);
   if (Number.isNaN(v)) return '0';
@@ -1140,26 +1163,32 @@ function buildLedgerReportHtml(data, metadata) {
       )
     )
   );
+  const includeInterest = !!metadata?.includeInterest;
   const maxDetailChars = Math.max(
     12,
     ...rows.map((r) => String(r.DETAIL ?? r.detail ?? '').replace(/\s+/g, ' ').trim().length)
   );
   let amountColW = maxAmtChars >= 14 ? 11.5 : maxAmtChars >= 12 ? 11 : 10.5;
-  const vrDateW = 7;
-  const valueDateW = 7;
-  const vrNoW = 5;
-  const vrTypeW = 4.5;
-  const typeW = 4.5;
-  const fixedW = vrDateW + valueDateW + vrNoW + vrTypeW + typeW;
-  let detailW = clamp(31 + Math.floor((maxDetailChars - 20) / 6), 31, 42);
+  const vrDateW = includeInterest ? 6.2 : 7;
+  const valueDateW = includeInterest ? 6.2 : 7;
+  const vrNoW = includeInterest ? 4.4 : 5;
+  const vrTypeW = includeInterest ? 4 : 4.5;
+  const typeW = includeInterest ? 3.8 : 4.5;
+  const daysW = includeInterest ? 4.2 : 0;
+  const intColW = includeInterest ? 7.2 : 0;
+  const fixedW = vrDateW + valueDateW + vrNoW + vrTypeW + typeW + daysW + intColW * 2;
+  let detailW = includeInterest
+    ? clamp(18 + Math.floor((maxDetailChars - 20) / 8), 16, 24)
+    : clamp(31 + Math.floor((maxDetailChars - 20) / 6), 31, 42);
+  if (includeInterest) amountColW = Math.min(amountColW, 8.4);
   let total = fixedW + detailW + amountColW * 3;
   if (total > 100) {
     const overflow = total - 100;
-    amountColW = clamp(amountColW - overflow / 3, 9.6, 12);
+    amountColW = clamp(amountColW - overflow / 3, includeInterest ? 7.2 : 9.6, 12);
     total = fixedW + detailW + amountColW * 3;
   }
   if (total < 100) {
-    detailW = clamp(detailW + (100 - total), 31, 44);
+    detailW = clamp(detailW + (100 - total), includeInterest ? 16 : 31, includeInterest ? 28 : 44);
   }
   const ledgerColgroup = `
         <colgroup>
@@ -1172,9 +1201,14 @@ function buildLedgerReportHtml(data, metadata) {
           <col style="width:${amountColW.toFixed(2)}%" />
           <col style="width:${amountColW.toFixed(2)}%" />
           <col style="width:${amountColW.toFixed(2)}%" />
+          ${includeInterest ? `<col style="width:${daysW.toFixed(2)}%" />` : ''}
+          ${includeInterest ? `<col style="width:${intColW.toFixed(2)}%" />` : ''}
+          ${includeInterest ? `<col style="width:${intColW.toFixed(2)}%" />` : ''}
         </colgroup>`;
 
   let bodyRows = '';
+  let sumDrInt = 0;
+  let sumCrInt = 0;
   rows.forEach((row) => {
     const vrType = row.VR_TYPE ?? row.vr_type ?? '';
     const opClass = vrType === 'OP' ? ' op-row' : '';
@@ -1187,6 +1221,12 @@ function buildLedgerReportHtml(data, metadata) {
     const clBal = row.CL_BALANCE ?? row.cl_balance ?? row.RUN_BAL ?? row.run_bal;
     const clNum = parseFloat(clBal) || 0;
     const clCls = clNum < 0 ? 'ledger-cl-bal-neg' : 'ledger-cl-bal-pos';
+    const drInt = parseFloat(row.DR_INTEREST ?? row.dr_interest ?? 0) || 0;
+    const crInt = parseFloat(row.CR_INTEREST ?? row.cr_interest ?? 0) || 0;
+    if (includeInterest) {
+      sumDrInt += drInt;
+      sumCrInt += crInt;
+    }
     bodyRows += `
             <tr class="${opClass.trim()}">
               <td class="col-date col-ledger-vr-date">${d}</td>
@@ -1198,6 +1238,9 @@ function buildLedgerReportHtml(data, metadata) {
               <td class="amount ledger-amt-col">${formatAmtPdf(row.DR_AMT ?? row.dr_amt)}</td>
               <td class="amount ledger-amt-col">${formatAmtPdf(row.CR_AMT ?? row.cr_amt)}</td>
               <td class="amount ledger-amt-col ${clCls}">${formatAmtPdf(clBal)}</td>
+              ${includeInterest ? `<td class="amount ledger-amt-col">${escHtml(ledgerInterestDaysPdf(row))}</td>` : ''}
+              ${includeInterest ? `<td class="amount ledger-amt-col">${formatAmtPdf(drInt)}</td>` : ''}
+              ${includeInterest ? `<td class="amount ledger-amt-col">${formatAmtPdf(crInt)}</td>` : ''}
             </tr>`;
   });
 
@@ -1206,13 +1249,14 @@ function buildLedgerReportHtml(data, metadata) {
       <style>${PDF_REPORT_STYLES}</style>
       <div class="report-topbar">
         <div class="kicker">ACCOUNTING REPORT</div>
-        <h1>LEDGER ACCOUNT STATEMENT</h1>
+        <h1>${includeInterest ? 'LEDGER WITH INTEREST' : 'LEDGER ACCOUNT STATEMENT'}</h1>
         ${companyBlock}
         ${accountBlock}
         <table class="report-grid">
           <tr><td class="lbl">Financial year</td><td class="val">${year}</td><td class="lbl">Account code</td><td class="val">${accCode}</td></tr>
         </table>
         <div class="report-period"><strong>Period: ${period}</strong> &nbsp;|&nbsp; <strong>Generated:</strong> ${generated}</div>
+        ${includeInterest ? `<div class="report-period">${escHtml(ledgerInterestNote(metadata))}</div>` : ''}
       </div>
 
       <table class="table-report table-report-ledger">
@@ -1228,6 +1272,9 @@ function buildLedgerReportHtml(data, metadata) {
             <th class="amount ledger-amt-col">Dr.Amount</th>
             <th class="amount ledger-amt-col">Cr.Amount</th>
             <th class="amount ledger-amt-col">Cl.Balance</th>
+            ${includeInterest ? '<th class="amount ledger-amt-col">Days</th>' : ''}
+            ${includeInterest ? '<th class="amount ledger-amt-col">Dr.Int</th>' : ''}
+            ${includeInterest ? '<th class="amount ledger-amt-col">Cr.Int</th>' : ''}
           </tr>
         </thead>
         <tbody>
@@ -1237,7 +1284,19 @@ function buildLedgerReportHtml(data, metadata) {
             <td class="amount ledger-amt-col">${formatAmtPdf(sumDr)}</td>
             <td class="amount ledger-amt-col">${formatAmtPdf(sumCr)}</td>
             <td class="amount ledger-amt-col ${closingBal < 0 ? 'ledger-cl-bal-neg' : ''}">${formatAmtPdf(closingBal)}</td>
+            ${includeInterest ? '<td class="amount ledger-amt-col">—</td>' : ''}
+            ${includeInterest ? `<td class="amount ledger-amt-col">${formatAmtPdf(sumDrInt)}</td>` : ''}
+            ${includeInterest ? `<td class="amount ledger-amt-col">${formatAmtPdf(sumCrInt)}</td>` : ''}
           </tr>
+          ${
+            includeInterest
+              ? `<tr class="report-grand-total">
+            <td colspan="10" class="lbl-total">NET INTEREST</td>
+            <td class="amount ledger-amt-col">${formatAmtPdf(sumDrInt - sumCrInt)}</td>
+            <td class="amount ledger-amt-col">—</td>
+          </tr>`
+              : ''
+          }
         </tbody>
       </table>
 
@@ -5913,7 +5972,10 @@ function buildTrialBalanceJsPdfBlob(data, metadata) {
 /** Ledger PDF via jsPDF (styled like trial balance; reliable on mobile). */
 function buildLedgerJsPdfBlob(data, metadata, pdfOpts = {}) {
   const rows = Array.isArray(data) ? data : [];
-  const doc = pdfOpts.doc || createJsPdfA4Portrait();
+  const includeInterest = !!metadata?.includeInterest;
+  const doc =
+    pdfOpts.doc ||
+    (includeInterest ? new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }) : createJsPdfA4Portrait());
   if (pdfOpts.doc) doc.addPage();
   const { pw, ph, lm, contentW } = pdfPageLayout(doc);
   const MIN_ROW_H = 5.8;
@@ -5930,17 +5992,32 @@ function buildLedgerJsPdfBlob(data, metadata, pdfOpts = {}) {
   const BORDER = [180, 192, 214];
 
   const cols = scalePdfCols(
-    [
-      { label: 'Vr dt', w: 17 },
-      { label: 'Val dt', w: 17 },
-      { label: 'No', w: 11 },
-      { label: 'Vr', w: 9 },
-      { label: 'Ty', w: 8 },
-      { label: 'Detail', w: 58 },
-      { label: 'Dr', w: 22, right: true, debit: true },
-      { label: 'Cr', w: 22, right: true, credit: true },
-      { label: 'Balance', w: 24, right: true },
-    ],
+    includeInterest
+      ? [
+          { label: 'Vr dt', w: 18 },
+          { label: 'Val dt', w: 18 },
+          { label: 'No', w: 12 },
+          { label: 'Vr', w: 10 },
+          { label: 'Ty', w: 8 },
+          { label: 'Detail', w: 62 },
+          { label: 'Dr', w: 24, right: true, debit: true },
+          { label: 'Cr', w: 24, right: true, credit: true },
+          { label: 'Balance', w: 26, right: true },
+          { label: 'Days', w: 12, right: true },
+          { label: 'Dr.Int', w: 22, right: true, debit: true },
+          { label: 'Cr.Int', w: 22, right: true, credit: true },
+        ]
+      : [
+          { label: 'Vr dt', w: 17 },
+          { label: 'Val dt', w: 17 },
+          { label: 'No', w: 11 },
+          { label: 'Vr', w: 9 },
+          { label: 'Ty', w: 8 },
+          { label: 'Detail', w: 58 },
+          { label: 'Dr', w: 22, right: true, debit: true },
+          { label: 'Cr', w: 22, right: true, credit: true },
+          { label: 'Balance', w: 24, right: true },
+        ],
     contentW
   );
   const { xAt, tableW } = pdfColLayout(cols, lm);
@@ -5962,7 +6039,12 @@ function buildLedgerJsPdfBlob(data, metadata, pdfOpts = {}) {
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
-  doc.text(String(metadata?.ledgerBannerTitle || 'LEDGER ACCOUNT'), lm + contentW / 2, y + 6.5, { align: 'center' });
+  doc.text(
+    String(metadata?.ledgerBannerTitle || (includeInterest ? 'LEDGER WITH INTEREST' : 'LEDGER ACCOUNT')),
+    lm + contentW / 2,
+    y + 6.5,
+    { align: 'center' }
+  );
   y += 12;
 
   const panelH = 20;
@@ -5992,6 +6074,13 @@ function buildLedgerJsPdfBlob(data, metadata, pdfOpts = {}) {
   doc.setTextColor(90, 106, 138);
   doc.text(`${metadata?.year || ''}   ${metadata?.endDate || ''}`, lm + 2, y + 19.5, { maxWidth: tableW - 4 });
   y += panelH + 2;
+  if (includeInterest) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(90, 106, 138);
+    doc.text(ledgerInterestNote(metadata), lm + 2, y + 3, { maxWidth: tableW - 4 });
+    y += 5;
+  }
 
   let opening = 0;
   let sumDr = 0;
@@ -6126,26 +6215,33 @@ function buildLedgerJsPdfBlob(data, metadata, pdfOpts = {}) {
 
   let gDr = 0;
   let gCr = 0;
+  let gDrInt = 0;
+  let gCrInt = 0;
 
   rows.forEach((row) => {
     const dr = parseFloat(row.DR_AMT ?? row.dr_amt) || 0;
     const cr = parseFloat(row.CR_AMT ?? row.cr_amt) || 0;
+    const drInt = parseFloat(row.DR_INTEREST ?? row.dr_interest ?? 0) || 0;
+    const crInt = parseFloat(row.CR_INTEREST ?? row.cr_interest ?? 0) || 0;
     gDr += dr;
     gCr += cr;
-    writeCells(
-      [
-        formatLedgerDateDisplay(row.VR_DATE ?? row.vr_date),
-        formatLedgerDateDisplay(row.V_DATE ?? row.v_date) || '—',
-        String(row.VR_NO ?? row.vr_no ?? '—'),
-        String(row.VR_TYPE ?? row.vr_type ?? ''),
-        String(row.TYPE ?? row.type ?? '—'),
-        String(row.DETAIL ?? row.detail ?? ''),
-        formatAmtPdf(dr),
-        formatAmtPdf(cr),
-        formatAmtPdf(row.CL_BALANCE ?? row.cl_balance ?? row.RUN_BAL ?? row.run_bal),
-      ],
-      'stripe'
-    );
+    gDrInt += drInt;
+    gCrInt += crInt;
+    const cells = [
+      formatLedgerDateDisplay(row.VR_DATE ?? row.vr_date),
+      formatLedgerDateDisplay(row.V_DATE ?? row.v_date) || '—',
+      String(row.VR_NO ?? row.vr_no ?? '—'),
+      String(row.VR_TYPE ?? row.vr_type ?? ''),
+      String(row.TYPE ?? row.type ?? '—'),
+      String(row.DETAIL ?? row.detail ?? ''),
+      formatAmtPdf(dr),
+      formatAmtPdf(cr),
+      formatAmtPdf(row.CL_BALANCE ?? row.cl_balance ?? row.RUN_BAL ?? row.run_bal),
+    ];
+    if (includeInterest) {
+      cells.push(ledgerInterestDaysPdf(row), formatAmtPdf(drInt), formatAmtPdf(crInt));
+    }
+    writeCells(cells, 'stripe');
   });
 
   const last = rows[rows.length - 1];
@@ -6154,10 +6250,12 @@ function buildLedgerJsPdfBlob(data, metadata, pdfOpts = {}) {
     : 0;
 
   doc.setFont('helvetica', 'bold');
-  writeCells(
-    ['', '', '', '', '', 'GRAND TOTAL', formatAmtPdf(gDr), formatAmtPdf(gCr), formatAmtPdf(closing)],
-    'grand'
-  );
+  const grandCells = ['', '', '', '', '', 'GRAND TOTAL', formatAmtPdf(gDr), formatAmtPdf(gCr), formatAmtPdf(closing)];
+  if (includeInterest) grandCells.push('—', formatAmtPdf(gDrInt), formatAmtPdf(gCrInt));
+  writeCells(grandCells, 'grand');
+  if (includeInterest) {
+    writeCells(['', '', '', '', '', '', '', '', 'NET INTEREST', '', formatAmtPdf(gDrInt - gCrInt), '—'], 'grand');
+  }
 
   if (!pdfOpts.deferPageNumbers) {
     const pageCount = doc.getNumberOfPages();

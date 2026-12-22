@@ -350,13 +350,23 @@ export default function Slide5({ apiBase, onPrev, onReset, formData, viewMode = 
 
   const ledgerPdfMeta = () => {
     const account = accounts.find((a) => String(a.CODE) === String(selectedAccount));
-    return buildLedgerStatementPdfMetadata({
+    const meta = buildLedgerStatementPdfMetadata({
       formData,
       compLedgerHeader,
       account,
       year: formData.comp_year ?? formData.COMP_YEAR,
       endDate: `${toDisplayDate(startDate)} – ${toDisplayDate(endDate)}`,
     });
+    if (!isLedgerInterest) return meta;
+    return {
+      ...meta,
+      includeInterest: true,
+      ledgerBannerTitle: 'LEDGER WITH INTEREST',
+      interestDateLabel: toDisplayDate(interestCalcDate),
+      interestRate: String(interestRate).trim() || '0',
+      graceDrDays: String(graceDrDays).trim() || '0',
+      graceCrDays: String(graceCrDays).trim() || '0',
+    };
   };
 
   const downloadPDF = async () => {
@@ -366,7 +376,7 @@ export default function Slide5({ apiBase, onPrev, onReset, formData, viewMode = 
   const shareWhatsApp = async () => {
     const account = accounts.find((a) => String(a.CODE) === String(selectedAccount));
     const shareText = [
-      `Ledger Report — ${formData.comp_name}`,
+      `${isLedgerInterest ? 'Ledger With Interest' : 'Ledger Report'} — ${formData.comp_name}`,
       `${formData.comp_year} | ${account?.NAME ?? 'Account'} (${String(account?.CODE ?? selectedAccount)})`,
       `${toDisplayDate(startDate)} → ${toDisplayDate(endDate)}`,
     ].join('\n');
@@ -458,8 +468,6 @@ export default function Slide5({ apiBase, onPrev, onReset, formData, viewMode = 
       <>
         {isDesktopLedgerView ? (
           <LedgerExportMenu
-            showPdf={!isLedgerInterest}
-            showWhatsApp={!isLedgerInterest}
             printDisabled={!reportData.length}
             onPdf={handleLedgerExportPdf}
             onWhatsApp={handleLedgerExportWhatsApp}
@@ -575,6 +583,7 @@ export default function Slide5({ apiBase, onPrev, onReset, formData, viewMode = 
               }
             }}
             onExportWhatsApp={() => shareWhatsApp().catch((e) => alert(e?.message || String(e)))}
+            onExportPrint={handleLedgerExportPrint}
             helpReportId="ledger"
             helpCompanyName={compName}
           />
@@ -606,17 +615,15 @@ export default function Slide5({ apiBase, onPrev, onReset, formData, viewMode = 
               >
                 <span aria-hidden="true">←</span>
               </button>
-              {!isLedgerInterest ? (
-                <button
-                  type="button"
-                  className="fas-tb-export-icon btn btn-export"
-                  aria-label="PDF"
-                  title="PDF"
-                  onClick={handleLedgerExportPdf}
-                >
-                  <span aria-hidden="true">📄</span>
-                </button>
-              ) : null}
+              <button
+                type="button"
+                className="fas-tb-export-icon btn btn-export"
+                aria-label="PDF"
+                title="PDF"
+                onClick={handleLedgerExportPdf}
+              >
+                <span aria-hidden="true">📄</span>
+              </button>
               <button
                 type="button"
                 className="fas-tb-export-icon btn btn-excel"
@@ -626,17 +633,24 @@ export default function Slide5({ apiBase, onPrev, onReset, formData, viewMode = 
               >
                 <span aria-hidden="true">📊</span>
               </button>
-              {!isLedgerInterest ? (
-                <button
-                  type="button"
-                  className="fas-tb-export-icon btn btn-whatsapp"
-                  aria-label="WhatsApp"
-                  title="WhatsApp"
-                  onClick={handleLedgerExportWhatsApp}
-                >
-                  <span aria-hidden="true">💬</span>
-                </button>
-              ) : null}
+              <button
+                type="button"
+                className="fas-tb-export-icon btn btn-whatsapp"
+                aria-label="WhatsApp"
+                title="WhatsApp"
+                onClick={handleLedgerExportWhatsApp}
+              >
+                <span aria-hidden="true">💬</span>
+              </button>
+              <button
+                type="button"
+                className="fas-tb-export-icon btn btn-secondary"
+                aria-label="Print"
+                title="Print"
+                onClick={handleLedgerExportPrint}
+              >
+                <span aria-hidden="true">⎙</span>
+              </button>
             </div>
           )
         }
