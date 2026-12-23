@@ -5286,6 +5286,310 @@ app.get('/api/overdue-customers', async (req, res) => {
   }
 });
 
+const MONTH_WISE_SALE_TYPES = new Set(['S', 'Y']);
+const MONTH_WISE_RETURN_TYPES = new Set(['W']);
+const MONTH_WISE_PAY_TYPES = new Set(['CV', 'BV', 'JV']);
+const MONTH_WISE_MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+function monthWiseRound2(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function monthWiseYmd(raw) {
+  const d = parseDateOnly(raw);
+  if (!d) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function monthWiseMonthKey(raw) {
+  const d = parseDateOnly(raw);
+  if (!d) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function monthWiseMonthLabel(monthKey) {
+  const [y, m] = String(monthKey || '').split('-');
+  const idx = Number(m) - 1;
+  if (!y || idx < 0 || idx > 11) return String(monthKey || '');
+  return `${MONTH_WISE_MONTH_NAMES[idx]} ${y}`;
+}
+
+function monthWisePayBucket(days) {
+  const n = Math.max(0, Number(days) || 0);
+  if (n <= 15) return 'D0_15';
+  if (n <= 30) return 'D16_30';
+  if (n <= 60) return 'D31_60';
+  if (n <= 90) return 'D61_90';
+  return 'D91_PLUS';
+}
+
+function monthWiseEmptyRow(monthKey) {
+  return {
+    MONTH_KEY: monthKey,
+    MONTH: monthWiseMonthLabel(monthKey),
+    SALES_AMT: 0,
+    PMT_RECVD: 0,
+    BALANCE: 0,
+    D0_15: 0,
+    D16_30: 0,
+    D31_60: 0,
+    D61_90: 0,
+    D91_PLUS: 0,
+  };
+}
+
+function monthWiseMonthKeys(sDate, eDate) {
+  const start = parseDateOnly(sDate);
+  const end = parseDateOnly(eDate);
+  if (!start || !end) return [];
+  const keys = [];
+  let y = start.getFullYear();
+  let m = start.getMonth();
+  const endY = end.getFullYear();
+  const endM = end.getMonth();
+  while (y < endY || (y === endY && m <= endM)) {
+    keys.push(`${y}-${String(m + 1).padStart(2, '0')}`);
+    m += 1;
+    if (m > 11) {
+      m = 0;
+      y += 1;
+    }
+  }
+  return keys;
+}
+
+function monthWiseEmptyPartyRow(code, name, city) {
+  return {
+    CODE: code,
+    NAME: name,
+    CITY: city,
+    SALES_AMT: 0,
+    PMT_RECVD: 0,
+    BALANCE: 0,
+    D0_15: 0,
+    D16_30: 0,
+    D31_60: 0,
+    D61_90: 0,
+    D91_PLUS: 0,
+  };
+}
+
+function monthWiseCollectBills(rawRows) {
+  const bills = new Map();
+  for (const row of rawRows || []) {
+    const code = String(row.CODE ?? row.code ?? '').trim();
+    const billDate = row.BILL_DATE ?? row.bill_date;
+    const billNo = String(row.BILL_NO ?? row.bill_no ?? '').trim();
+    const bType = String(row.B_TYPE ?? row.b_type ?? '').trim();
+    const billKey = `${code}|${monthWiseYmd(billDate)}|${billNo}|${bType}`;
+    let bill = bills.get(billKey);
+    if (!bill) {
+      bill = {
+        code,
+        name: String(row.NAME ?? row.name ?? '').trim(),
+        city: String(row.CITY ?? row.city ?? '').trim(),
+        billDate,
+        monthKey: monthWiseMonthKey(billDate),
+        sales: 0,
+        salesReturn: 0,
+        payments: [],
+      };
+      bills.set(billKey, bill);
+    } else {
+      if (!bill.name) bill.name = String(row.NAME ?? row.name ?? '').trim();
+      if (!bill.city) bill.city = String(row.CITY ?? row.city ?? '').trim();
+    }
+    const vrType = String(row.VR_TYPE ?? row.vr_type ?? '')
+      .trim()
+      .toUpperCase();
+    const dr = numVal(row.DR_AMT ?? row.dr_amt);
+    const cr = numVal(row.CR_AMT ?? row.cr_amt);
+    if (MONTH_WISE_SALE_TYPES.has(vrType)) {
+      bill.sales += dr;
+    } else if (MONTH_WISE_RETURN_TYPES.has(vrType)) {
+      bill.salesReturn += cr;
+    } else if (MONTH_WISE_PAY_TYPES.has(vrType)) {
+      const payAmt = cr - dr;
+      if (Math.abs(payAmt) >= 0.0001) {
+        bill.payments.push({
+          amount: payAmt,
+          vrDate: row.VR_DATE ?? row.vr_date,
+        });
+      }
+    }
+  }
+  return bills;
+}
+
+function monthWiseApplyBillToRow(target, bill) {
+  target.SALES_AMT += bill.sales - bill.salesReturn;
+  for (const pay of bill.payments) {
+    target.PMT_RECVD += pay.amount;
+    const days = diffDays(pay.vrDate, bill.billDate);
+    target[monthWisePayBucket(days)] += pay.amount;
+  }
+}
+
+function monthWiseRoundAmountRow(row) {
+  row.SALES_AMT = monthWiseRound2(row.SALES_AMT);
+  row.PMT_RECVD = monthWiseRound2(row.PMT_RECVD);
+  row.BALANCE = monthWiseRound2(row.SALES_AMT - row.PMT_RECVD);
+  row.D0_15 = monthWiseRound2(row.D0_15);
+  row.D16_30 = monthWiseRound2(row.D16_30);
+  row.D31_60 = monthWiseRound2(row.D31_60);
+  row.D61_90 = monthWiseRound2(row.D61_90);
+  row.D91_PLUS = monthWiseRound2(row.D91_PLUS);
+  return row;
+}
+
+function monthWiseSumTotals(rows, totals) {
+  for (const row of rows) {
+    totals.SALES_AMT += row.SALES_AMT;
+    totals.PMT_RECVD += row.PMT_RECVD;
+    totals.BALANCE += row.BALANCE;
+    totals.D0_15 += row.D0_15;
+    totals.D16_30 += row.D16_30;
+    totals.D31_60 += row.D31_60;
+    totals.D61_90 += row.D61_90;
+    totals.D91_PLUS += row.D91_PLUS;
+  }
+  return monthWiseRoundAmountRow(totals);
+}
+
+function buildMonthWiseSalesCollection(rawRows, sDate, eDate) {
+  const months = monthWiseMonthKeys(sDate, eDate);
+  const byMonth = new Map(months.map((key) => [key, monthWiseEmptyRow(key)]));
+  const bills = monthWiseCollectBills(rawRows);
+
+  for (const bill of bills.values()) {
+    if (Math.abs(bill.sales) < 0.0001 && Math.abs(bill.salesReturn) < 0.0001) continue;
+    const monthRow = byMonth.get(bill.monthKey);
+    if (!monthRow) continue;
+    monthWiseApplyBillToRow(monthRow, bill);
+  }
+
+  const rows = months.map((key) => monthWiseRoundAmountRow(byMonth.get(key)));
+  const totals = monthWiseEmptyRow('TOTAL');
+  totals.MONTH = 'Total';
+  monthWiseSumTotals(rows, totals);
+  return { rows, totals };
+}
+
+function buildMonthWisePartyCollection(rawRows) {
+  const bills = monthWiseCollectBills(rawRows);
+  const byParty = new Map();
+  for (const bill of bills.values()) {
+    if (!bill.code) continue;
+    if (Math.abs(bill.sales) < 0.0001 && Math.abs(bill.salesReturn) < 0.0001) continue;
+    let party = byParty.get(bill.code);
+    if (!party) {
+      party = monthWiseEmptyPartyRow(bill.code, bill.name, bill.city);
+      byParty.set(bill.code, party);
+    } else {
+      if (!party.NAME) party.NAME = bill.name;
+      if (!party.CITY) party.CITY = bill.city;
+    }
+    monthWiseApplyBillToRow(party, bill);
+  }
+
+  const rows = [...byParty.values()]
+    .map((row) => monthWiseRoundAmountRow(row))
+    .filter((row) => Math.abs(row.SALES_AMT) >= 0.005 || Math.abs(row.PMT_RECVD) >= 0.005)
+    .sort((a, b) => {
+      const byName = String(a.NAME || '')
+        .trim()
+        .toUpperCase()
+        .localeCompare(String(b.NAME || '').trim().toUpperCase(), 'en', { sensitivity: 'base' });
+      if (byName !== 0) return byName;
+      return String(a.CODE || '').localeCompare(String(b.CODE || ''), 'en', { numeric: true });
+    });
+
+  const totals = monthWiseEmptyPartyRow('', 'Total', '');
+  monthWiseSumTotals(rows, totals);
+  return { rows, totals };
+}
+
+/**
+ * Month-wise sales collection from BILLS.
+ * Sales: S/Y DR_AMT minus W CR_AMT, grouped by CODE + BILL_DATE + BILL_NO + B_TYPE.
+ * Payments: CV/BV/JV (CR_AMT − DR_AMT) against those bills, dated by VR_DATE.
+ * view=party returns the same figures party-wise for the selected bill-date range.
+ */
+app.get('/api/month-wise-sales-collection', async (req, res) => {
+  try {
+    const { comp_code, comp_uid, s_date, e_date, as_of, code, view } = req.query;
+    if (!comp_code || comp_uid == null || String(comp_uid).trim() === '') {
+      return res.status(400).json({ error: 'comp_code and comp_uid are required' });
+    }
+    if (!s_date || !e_date) {
+      return res.status(400).json({ error: 's_date and e_date (DD-MM-YYYY) are required' });
+    }
+    const asOf = String(as_of || e_date).trim();
+    const partyCode = String(code || '').trim();
+    const partyView = String(view || '').trim().toLowerCase() === 'party';
+
+    const sql = `
+      SELECT
+        TRIM(TO_CHAR(A.CODE)) AS CODE,
+        B.NAME,
+        B.CITY,
+        A.BILL_DATE,
+        A.BILL_NO,
+        A.B_TYPE,
+        UPPER(TRIM(A.VR_TYPE)) AS VR_TYPE,
+        A.VR_DATE,
+        NVL(A.DR_AMT, 0) AS DR_AMT,
+        NVL(A.CR_AMT, 0) AS CR_AMT
+      FROM BILLS A
+      LEFT JOIN MASTER B
+        ON A.COMP_CODE = B.COMP_CODE
+       AND TRIM(TO_CHAR(A.CODE)) = TRIM(TO_CHAR(B.CODE))
+      WHERE A.COMP_CODE = :comp_code
+        AND TRUNC(A.BILL_DATE) >= TRUNC(TO_DATE(:s_date, 'DD-MM-YYYY'))
+        AND TRUNC(A.BILL_DATE) <= TRUNC(TO_DATE(:e_date, 'DD-MM-YYYY'))
+        AND TRUNC(A.VR_DATE) <= TRUNC(TO_DATE(:as_of, 'DD-MM-YYYY'))
+        AND UPPER(TRIM(A.VR_TYPE)) IN ('S', 'Y', 'W', 'CV', 'BV', 'JV')
+        ${partyCode ? 'AND TRIM(TO_CHAR(A.CODE)) = TRIM(:code)' : ''}
+      ORDER BY A.BILL_DATE, A.BILL_NO, A.B_TYPE, A.VR_DATE`;
+
+    const binds = { comp_code, s_date, e_date, as_of: asOf };
+    if (partyCode) binds.code = partyCode;
+
+    const rawRows = await runQuery(sql, binds, comp_uid);
+    const built = partyView
+      ? buildMonthWisePartyCollection(rawRows)
+      : buildMonthWiseSalesCollection(rawRows, s_date, e_date);
+    res.json({
+      rows: built.rows,
+      totals: built.totals,
+      s_date,
+      e_date,
+      as_of: asOf,
+      code: partyCode,
+      view: partyView ? 'party' : 'month',
+    });
+  } catch (err) {
+    console.error('❌ month-wise-sales-collection error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.get('/api/ageing-bills-detail', async (req, res) => {
   try {
     const { comp_code, comp_uid, code, schedule, e_date } = req.query;

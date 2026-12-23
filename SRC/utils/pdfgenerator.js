@@ -1832,6 +1832,146 @@ function buildBrokerOsReportHtml(data, metadata) {
   `;
 }
 
+function buildMonthWiseSalesCollectionHtml(data, metadata) {
+  const company = escHtml(metadata.companyName);
+  const year = escHtml(metadata.year ?? '');
+  const fromDate = escHtml(metadata.fromDate ?? '');
+  const toDate = escHtml(metadata.toDate ?? '');
+  const asOfDate = escHtml(metadata.asOfDate ?? '');
+  const partyCode = escHtml(metadata.partyCode || 'All parties');
+  const generated = escHtml(new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
+  const rows = Array.isArray(data?.rows) ? data.rows : Array.isArray(data) ? data : [];
+  const totals = data?.totals || null;
+  const partyView = String(metadata.view || '').toLowerCase() === 'party' || Boolean(rows[0]?.CODE);
+  const monthLabel = escHtml(metadata.monthLabel || '');
+
+  const bodyRows = rows
+    .map((row) =>
+      partyView
+        ? `
+          <tr>
+            <td>${escHtml(row.CODE ?? row.code ?? '')}</td>
+            <td>${escHtml(row.NAME ?? row.name ?? '')}</td>
+            <td>${escHtml(row.CITY ?? row.city ?? '')}</td>
+            <td class="amount">${formatAmtPdf(row.SALES_AMT ?? row.sales_amt)}</td>
+            <td class="amount">${formatAmtPdf(row.PMT_RECVD ?? row.pmt_recvd)}</td>
+            <td class="amount"><strong>${formatAmtPdf(row.BALANCE ?? row.balance)}</strong></td>
+            <td class="amount">${formatAmtPdf(row.D0_15 ?? row.d0_15)}</td>
+            <td class="amount">${formatAmtPdf(row.D16_30 ?? row.d16_30)}</td>
+            <td class="amount">${formatAmtPdf(row.D31_60 ?? row.d31_60)}</td>
+            <td class="amount">${formatAmtPdf(row.D61_90 ?? row.d61_90)}</td>
+            <td class="amount">${formatAmtPdf(row.D91_PLUS ?? row.d91_plus)}</td>
+          </tr>`
+        : `
+          <tr>
+            <td>${escHtml(row.MONTH ?? row.month ?? '')}</td>
+            <td class="amount">${formatAmtPdf(row.SALES_AMT ?? row.sales_amt)}</td>
+            <td class="amount">${formatAmtPdf(row.PMT_RECVD ?? row.pmt_recvd)}</td>
+            <td class="amount"><strong>${formatAmtPdf(row.BALANCE ?? row.balance)}</strong></td>
+            <td class="amount">${formatAmtPdf(row.D0_15 ?? row.d0_15)}</td>
+            <td class="amount">${formatAmtPdf(row.D16_30 ?? row.d16_30)}</td>
+            <td class="amount">${formatAmtPdf(row.D31_60 ?? row.d31_60)}</td>
+            <td class="amount">${formatAmtPdf(row.D61_90 ?? row.d61_90)}</td>
+            <td class="amount">${formatAmtPdf(row.D91_PLUS ?? row.d91_plus)}</td>
+          </tr>`
+    )
+    .join('');
+
+  const totalRow = totals
+    ? partyView
+      ? `
+          <tr class="report-grand-total">
+            <td colspan="3" class="lbl-total">TOTAL</td>
+            <td class="amount">${formatAmtPdf(totals.SALES_AMT)}</td>
+            <td class="amount">${formatAmtPdf(totals.PMT_RECVD)}</td>
+            <td class="amount">${formatAmtPdf(totals.BALANCE)}</td>
+            <td class="amount">${formatAmtPdf(totals.D0_15)}</td>
+            <td class="amount">${formatAmtPdf(totals.D16_30)}</td>
+            <td class="amount">${formatAmtPdf(totals.D31_60)}</td>
+            <td class="amount">${formatAmtPdf(totals.D61_90)}</td>
+            <td class="amount">${formatAmtPdf(totals.D91_PLUS)}</td>
+          </tr>`
+      : `
+          <tr class="report-grand-total">
+            <td class="lbl-total">TOTAL</td>
+            <td class="amount">${formatAmtPdf(totals.SALES_AMT)}</td>
+            <td class="amount">${formatAmtPdf(totals.PMT_RECVD)}</td>
+            <td class="amount">${formatAmtPdf(totals.BALANCE)}</td>
+            <td class="amount">${formatAmtPdf(totals.D0_15)}</td>
+            <td class="amount">${formatAmtPdf(totals.D16_30)}</td>
+            <td class="amount">${formatAmtPdf(totals.D31_60)}</td>
+            <td class="amount">${formatAmtPdf(totals.D61_90)}</td>
+            <td class="amount">${formatAmtPdf(totals.D91_PLUS)}</td>
+          </tr>`
+    : '';
+
+  const headHtml = partyView
+    ? `
+          <tr>
+            <th rowspan="2">Code</th>
+            <th rowspan="2">Party</th>
+            <th rowspan="2">City</th>
+            <th rowspan="2" class="amount">Sales Amount</th>
+            <th rowspan="2" class="amount">Total Pmt Recvd</th>
+            <th rowspan="2" class="amount">Balance</th>
+            <th colspan="5">Pmt Recvd Status</th>
+          </tr>
+          <tr>
+            <th class="amount">0-15 days</th>
+            <th class="amount">16-30 days</th>
+            <th class="amount">31-60 days</th>
+            <th class="amount">61-90 days</th>
+            <th class="amount">91 and above</th>
+          </tr>`
+    : `
+          <tr>
+            <th rowspan="2">Month</th>
+            <th rowspan="2" class="amount">Sales Amount</th>
+            <th rowspan="2" class="amount">Total Pmt Recvd</th>
+            <th rowspan="2" class="amount">Balance</th>
+            <th colspan="5">Pmt Recvd Status</th>
+          </tr>
+          <tr>
+            <th class="amount">0-15 days</th>
+            <th class="amount">16-30 days</th>
+            <th class="amount">31-60 days</th>
+            <th class="amount">61-90 days</th>
+            <th class="amount">91 and above</th>
+          </tr>`;
+
+  return `
+    <div class="report-doc">
+      <style>${PDF_REPORT_STYLES}</style>
+      <div class="report-topbar">
+        <div class="kicker">ACCOUNTING REPORT</div>
+        <h1>${partyView ? 'MONTH PARTY WISE SALES COLLECTION' : 'MONTH WISE SALES COLLECTION'}</h1>
+        <div class="company">${company}</div>
+        <table class="report-grid">
+          <tr><td class="lbl">Financial year</td><td class="val">${year}</td><td class="lbl">Party</td><td class="val">${partyCode}</td></tr>
+          <tr><td class="lbl">Sale months</td><td class="val">${partyView && monthLabel ? monthLabel : `${fromDate} to ${toDate}`}</td><td class="lbl">Payments as of</td><td class="val">${asOfDate}</td></tr>
+        </table>
+        <div class="report-period"><strong>Generated:</strong> ${generated}</div>
+      </div>
+
+      <table class="table-report">
+        <thead>
+          ${headHtml}
+        </thead>
+        <tbody>
+          ${bodyRows}
+          ${totalRow}
+        </tbody>
+      </table>
+
+      <div class="report-foot">
+        Sales amount is S/Y debit minus W sales return. Payments are CV/BV/JV received against those month bills. Day buckets use bill date to payment voucher date.
+        <br />
+        Computer-generated report — no signature required.
+      </div>
+    </div>
+  `;
+}
+
 function buildAgeingReportHtml(data, metadata) {
   const company = escHtml(metadata.companyName);
   const year = escHtml(metadata.year ?? '');
@@ -6673,6 +6813,7 @@ export function buildReportHtml(reportType, data, metadata) {
   if (reportType === 'bill-ledger') return buildBillLedgerReportHtml(data, metadata);
   if (reportType === 'broker-os') return buildBrokerOsReportHtml(data, metadata);
   if (reportType === 'ageing') return buildAgeingReportHtml(data, metadata);
+  if (reportType === 'month-wise-sales-collection') return buildMonthWiseSalesCollectionHtml(data, metadata);
   if (reportType === 'sale-list') return buildSaleListReportHtml(data, metadata);
   if (reportType === 'sale-bill') return buildSaleBillReportHtml(data, metadata);
   if (reportType === 'stock-sum') return buildStockSumReportHtml(data, metadata);
@@ -7142,6 +7283,8 @@ export async function sharePdfWithWhatsApp(reportType, data, metadata, shareText
         ? metadata?.billLedgerTitle || 'CustomerLedger'
         : reportType === 'broker-os'
           ? 'Broker outstanding'
+        : reportType === 'month-wise-sales-collection'
+          ? 'Month Wise Sales Collection'
           : reportType === 'sale-list'
             ? 'Sale list'
             : reportType === 'sale-bill'

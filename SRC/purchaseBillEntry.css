@@ -3131,3 +3131,62 @@
 .slide-25-purchase-bill.pb-layout--mobile .pb-lines-table select.form-input {
   touch-action: pan-x pan-y;
 }
+
+/* Purchase bill mobile toolbar: wrap all actions, keep labels readable. */
+.slide-25-purchase-bill.pb-layout--mobile .sale-entry-screen-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.slide-25-purchase-bill.pb-layout--mobile .sale-bill-gfas-toolbar-row {
+  width: 100%;
+  margin: 0.4rem 0 0.15rem;
+  padding: 0.35rem;
+  touch-action: manipulation;
+}
+
+.slide-25-purchase-bill.pb-layout--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar,
+.slide-25-purchase-bill.pb-layout--mobile .sale-bill-gfas-toolbar-row .account-master-screen__toolbar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: stretch !important;
+  justify-content: flex-start !important;
+  gap: 0.32rem !important;
+  width: 100% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  touch-action: manipulation;
+}
+
+.slide-25-purchase-bill.pb-layout--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn,
+.slide-25-purchase-bill.pb-layout--mobile .sale-bill-gfas-toolbar-row .btn {
+  flex: 0 1 calc(25% - 0.32rem) !important;
+  flex-direction: column !important;
+  gap: 0.12rem !important;
+  width: auto !important;
+  min-width: 4.2rem !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 2.7rem !important;
+  max-height: none !important;
+  padding: 0.28rem 0.3rem !important;
+  border-radius: 10px !important;
+  white-space: nowrap !important;
+  touch-action: manipulation;
+}
+
+.slide-25-purchase-bill.pb-layout--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__icon,
+.slide-25-purchase-bill.pb-layout--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__icon svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+.slide-25-purchase-bill.pb-layout--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__label {
+  display: block !important;
+  font-size: 0.64rem !important;
+  line-height: 1.1 !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+}

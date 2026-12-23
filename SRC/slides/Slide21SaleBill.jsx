@@ -6,9 +6,11 @@ import SaleBillPrintModal from '../components/SaleBillPrintModal';
 import SaleBillPostingModal from '../components/SaleBillPostingModal';
 import SaleEntryTopBar from '../components/SaleEntryTopBar';
 import SaleEntryScreenHeader from '../components/SaleEntryScreenHeader';
+import SaleBillToolbar from '../components/SaleBillToolbar';
 import MasterPartyCreateModal, { PartyAddButton, PartyEditButton, fetchMasterAccountRow } from '../components/MasterPartyCreateModal';
 import { clampYmdToFinYear, defaultDocDateInFinYear } from '../utils/saleEntryFinYear';
 import { upsertMasterParty } from '../utils/upsertMasterParty';
+import '../styles/gfasToolbar.css';
 
 const reqOpts = { withCredentials: true, timeout: 120000 };
 
@@ -499,13 +501,24 @@ function selectAllOnFocus(e) {
   });
 }
 
-export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, onReset, viewMode = 'desktop', saleReturn = false }) {
+export default function Slide21SaleBill({
+  apiBase,
+  formData,
+  userName,
+  onPrev,
+  onReset,
+  viewMode = 'desktop',
+  saleReturn = false,
+  invoiceKind: invoiceKindProp = 'retail',
+  onOpenChecklist,
+}) {
   const isMobileView = viewMode === 'mobile';
   const lastPostedBillRef = useRef(null);
   /** Bumps when a new bill-slot fetch starts; stale responses must not overwrite UI (Prev vs late Next). */
   const billSlotFetchGenRef = useRef(0);
   const billNoRef = useRef('');
-  const modeRef = useRef('new');
+  const modeRef = useRef('view');
+  const newBtnRef = useRef(null);
   const brokerSearchRef = useRef(null);
   const brokerPickLockRef = useRef(false);
   const pendingBrokerFocusRef = useRef(false);
@@ -528,10 +541,11 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
-  const [invoiceKind, setInvoiceKind] = useState('retail');
+  const invoiceKind = saleReturn ? 'retail' : invoiceKindProp === 'tax' ? 'tax' : 'retail';
   const typeNum = saleReturn ? 4 : invoiceKind === 'tax' ? 3 : 1;
   const vrType = saleReturn ? 'W' : invoiceKind === 'tax' ? 'Y' : 'S';
-  const docTitle = saleReturn ? 'Goods Return Note' : 'Sale bill';
+  const docTitle = saleReturn ? 'Goods Return Note' : invoiceKind === 'tax' ? 'Tax Invoice' : 'Retail Invoice';
+  const helpReportId = saleReturn ? 'sale-return-entry' : invoiceKind === 'tax' ? 'tax-invoice-entry' : 'retail-invoice-entry';
   const billNoLabel = saleReturn ? 'C.N.No' : 'Bill no';
   const [rbNo, setRbNo] = useState('');
   const [rbDateYmd, setRbDateYmd] = useState('');
@@ -543,11 +557,14 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
 
   const [bType, setBType] = useState('N');
   const [billDateYmd, setBillDateYmd] = useState(() => toInputDateString(new Date()));
-  const [mode, setMode] = useState('new');
+  const [mode, setMode] = useState('view');
   const [billNo, setBillNo] = useState('');
   const [saleInvNo, setSaleInvNo] = useState('');
-  /** After first successful Save new bill, further saves use edit until Next bill clears the form. */
+  /** True after a saved or loaded bill is on screen, so Edit / Delete / Print / Posting can run. */
   const [postedNewBill, setPostedNewBill] = useState(false);
+  const [billLoaded, setBillLoaded] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [postingOpen, setPostingOpen] = useState(false);
 
   useEffect(() => {
@@ -911,8 +928,8 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
   );
 
   useEffect(() => {
-    if (mode === 'edit' || mode === 'delete') loadBillPick();
-  }, [loadBillPick, mode]);
+    if (listOpen) loadBillPick();
+  }, [listOpen, loadBillPick]);
 
   const applyBilledPartyPick = useCallback(
     (partyCode) => {
@@ -1242,9 +1259,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
     const accessOnlyBrowse = !!c.canOpen && !c.canAdd && !c.canEdit && !c.canDelete;
     return (
       !accessOnlyBrowse &&
-      ((mode === 'new' && !!c.canAdd) ||
-        (mode === 'edit' && !!c.canEdit) ||
-        (mode === 'delete' && !!c.canDelete))
+      ((mode === 'new' && !!c.canAdd) || (mode === 'edit' && !!c.canEdit))
     );
   }, [mode, perm]);
 
@@ -1488,6 +1503,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
   /** Clear line/header fields (not bill no) — shared by Next bill / Prev bill / Edit→New. */
   const resetEmptySaleBillForm = useCallback(() => {
     setPostedNewBill(false);
+    setBillLoaded(false);
     setCode('');
     setDelvCode('');
     setBCode('');
@@ -1699,13 +1715,9 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
           ...reqOpts,
         });
         const rows = Array.isArray(data) ? data : [];
-        const p = perm || {};
         if (rows.length === 0) {
           setPostedNewBill(false);
-          if (modeRef.current === 'edit' || modeRef.current === 'delete') {
-            skipClearOnEditToNewEffectRef.current = true;
-          }
-          setMode('new');
+          setBillLoaded(false);
           return;
         }
         const bd = rows[0].BILL_DATE ?? rows[0].bill_date;
@@ -1713,20 +1725,14 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         if (ymd) setBillDateYmd(ymd);
         setBillNo(String(rows[0].BILL_NO ?? rows[0].bill_no ?? n));
         applySaleBillRowsFromApi(rows);
-        setPostedNewBill(false);
-        if (p.canEdit) setMode('edit');
-        else if (p.canDelete) setMode('delete');
-        else if (p.canAdd) {
-          setMode('new');
-          setPostedNewBill(true);
-        } else {
-          setMode('new');
-        }
+        setPostedNewBill(true);
+        setBillLoaded(true);
+        setMode('view');
       } catch (e) {
         setErr(e?.response?.data?.error || e.message || 'Load bill failed');
       }
     },
-    [apiBase, applySaleBillRowsFromApi, bType, compCode, compUid, perm, typeNum]
+    [apiBase, applySaleBillRowsFromApi, bType, compCode, compUid, typeNum]
   );
 
   const refreshPrevBillSlot = useCallback(async () => {
@@ -1774,18 +1780,44 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
     if (pn != null) await tryLoadSaleBillByBillNoRelaxed(pn);
   }, [refreshPrevBillSlot, resetEmptySaleBillForm, tryLoadSaleBillByBillNoRelaxed]);
 
-  const prevModeRef = useRef(mode);
-  useEffect(() => {
-    const prev = prevModeRef.current;
-    if (mode === 'new' && (prev === 'edit' || prev === 'delete')) {
-      if (skipClearOnEditToNewEffectRef.current) {
-        skipClearOnEditToNewEffectRef.current = false;
-      } else {
-        void clearSaleBillFormForNewEntry();
-      }
+  const startNew = useCallback(async () => {
+    const p = perm || {};
+    if (!p.canAdd) {
+      setErr('Add permission denied.');
+      return;
     }
-    prevModeRef.current = mode;
-  }, [mode, clearSaleBillFormForNewEntry]);
+    setListOpen(false);
+    setErr('');
+    setMsg('');
+    resetEmptySaleBillForm();
+    setMode('new');
+    await refreshNextBill();
+    window.setTimeout(() => newBtnRef.current?.focus(), 40);
+  }, [perm, refreshNextBill, resetEmptySaleBillForm]);
+
+  const openedForEntryRef = useRef(false);
+  useEffect(() => {
+    if (loading || !perm || openedForEntryRef.current) return;
+    openedForEntryRef.current = true;
+    if (perm.canAdd) void startNew();
+  }, [loading, perm, startNew]);
+
+  const startEdit = useCallback(() => {
+    const p = perm || {};
+    if (!p.canEdit) {
+      setErr('Edit permission denied.');
+      return;
+    }
+    if (!billLoaded) {
+      setListOpen(true);
+      setErr('Open a bill from List, then press Edit.');
+      return;
+    }
+    setListOpen(false);
+    setMode('edit');
+    setErr('');
+  }, [billLoaded, perm]);
+
 
   const openPrintBill = () => {
     const curOracle = billDateOracle;
@@ -1819,29 +1851,36 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
   const handleSave = async (saveMode) => {
     setMsg('');
     setErr('');
+    setBusy(true);
     if (!userName) {
       showSaleBillNotice('User name missing — sign in again.');
+      setBusy(false);
       return;
     }
     if (!code) {
       showSaleBillNotice('Select billed-to party.');
+      setBusy(false);
       return;
     }
     if (!String(bCode ?? '').trim()) {
       showSaleBillNotice('Broker (B code) is required. Select broker from schedule 11.2.');
+      setBusy(false);
       return;
     }
     if (saleReturn && saveMode !== 'delete') {
       if (!String(rbNo ?? '').trim()) {
         showSaleBillNotice('Enter the original bill no.');
+        setBusy(false);
         return;
       }
       if (!rbDateYmd) {
         showSaleBillNotice('Enter the original bill date.');
+        setBusy(false);
         return;
       }
       if (!String(rbType ?? '').trim()) {
         showSaleBillNotice('Invalid B.Type for Return Bill NO.');
+        setBusy(false);
         return;
       }
     }
@@ -1849,6 +1888,7 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
       showSaleBillNotice(
         `Bill date must be between ${toDisplayDate(fyMinYmd)} and ${toDisplayDate(fyMaxYmd)} (financial year).`
       );
+      setBusy(false);
       return;
     }
     try {
@@ -1934,27 +1974,35 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         setBillNo(savedNo);
         const inv = data?.sale_inv_no != null ? String(data.sale_inv_no).trim() : '';
         if (inv) setSaleInvNo(inv);
-        if (saveMode === 'add') setPostedNewBill(true);
+        setPostedNewBill(true);
+        setBillLoaded(true);
+        setMode('view');
         if (apiNote) {
-          setMsg(`${apiNote} Use Print bill, or Prev bill / Next bill when you are ready for a new voucher.`);
+          setMsg(`${apiNote} Use Print, Posting, Edit, or New for the next bill.`);
         } else if (saveMode === 'add') {
-          setMsg('Bill saved. Use Print bill, or Prev bill / Next bill when you are ready for a new voucher.');
+          setMsg('Bill saved. Use Print, Posting, Edit, or New for the next bill.');
         } else {
-          setMsg('Bill updated. Use Print bill, or Prev bill / Next bill when you are ready for a new voucher.');
+          setMsg('Bill updated. Use Print, Posting, Edit, or New for the next bill.');
         }
       } else {
-        setPostedNewBill(false);
+        resetEmptySaleBillForm();
+        setMode('view');
+        setBillNo('');
+        setSaleInvNo('');
         setMsg(apiNote || 'Bill deleted.');
       }
       await loadBillPick();
     } catch (e) {
       setErr(e?.response?.data?.error || e.message || 'Save failed');
+    } finally {
+      setBusy(false);
     }
   };
 
   const loadExistingBill = async (row) => {
     setErr('');
     setPostedNewBill(false);
+    setBusy(true);
     try {
       const bn = row.BILL_NO ?? row.bill_no;
       const bd = row.BILL_DATE ?? row.bill_date;
@@ -1975,12 +2023,50 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
       const rows = Array.isArray(data) ? data : [];
       if (rows.length === 0) {
         setErr('No SALE lines for this bill.');
+        setBillLoaded(false);
         return;
       }
       applySaleBillRowsFromApi(rows);
+      setPostedNewBill(true);
+      setBillLoaded(true);
+      setMode('view');
+      setListOpen(false);
     } catch (e) {
       setErr(e?.response?.data?.error || e.message || 'Load bill failed');
+    } finally {
+      setBusy(false);
     }
+  };
+
+  const cancelToView = async () => {
+    setListOpen(false);
+    setErr('');
+    if (mode === 'edit' && billLoaded && String(billNo ?? '').trim()) {
+      await loadExistingBill({ BILL_NO: billNo, BILL_DATE: billDateYmd });
+      setMode('view');
+      setMsg('Changes discarded.');
+      return;
+    }
+    onPrev();
+  };
+
+  const deleteLoadedBill = async () => {
+    const p = perm || {};
+    if (!p.canDelete) {
+      setErr('Delete permission denied.');
+      return;
+    }
+    if (!billLoaded) {
+      setErr('Open a bill from List before Delete.');
+      return;
+    }
+    if (!window.confirm('Delete SALE, LEDGER, STOCK, and BILLS rows for this bill key?')) return;
+    await handleSave('delete');
+  };
+
+  const saveFromToolbar = async () => {
+    if (mode === 'new') await handleSave('add');
+    else if (mode === 'edit') await handleSave('edit');
   };
 
   if (loading) {
@@ -2007,6 +2093,31 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
     (mode === 'delete' && !!can.canDelete);
   const canPickMode = !!(can.canOpen || can.canAdd || can.canEdit || can.canDelete);
   const canEditSaleBillFields = canEditLines;
+
+  const saleBillToolbar = (
+    <div className="sale-bill-gfas-toolbar-row slide-21-sale-bill-ignore-enter">
+      <SaleBillToolbar
+        busy={busy}
+        mode={mode}
+        sbPerms={can}
+        hasBill={billLoaded}
+        editable={canEditLines}
+        newBtnRef={newBtnRef}
+        onNew={() => void startNew()}
+        onEdit={startEdit}
+        onDelete={() => void deleteLoadedBill()}
+        onSave={() => void saveFromToolbar()}
+        onClose={() => void cancelToView()}
+        onList={() => setListOpen((open) => !open)}
+        onPrint={openPrintBill}
+        onPosting={() => setPostingOpen(true)}
+        onChecklist={() => {
+          if (typeof onOpenChecklist === 'function') onOpenChecklist();
+          else onPrev();
+        }}
+      />
+    </div>
+  );
 
   return (
     <div
@@ -2047,109 +2158,21 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
             userName={userName}
             can={can}
             showPermissions={!isMobileView}
-            helpReportId={saleReturn ? 'sale-return-entry' : 'sale-bill-entry'}
+            helpReportId={helpReportId}
           />
         }
         extra={
-          !can.canOpen && !can.canAdd && !can.canEdit && !can.canDelete ? (
-            <p className="sale-bill-page__perms deploy-update-msg deploy-update-msg--err" role="status">
-              Access denied (F1)
-            </p>
-          ) : null
+          <>
+            {!can.canOpen && !can.canAdd && !can.canEdit && !can.canDelete ? (
+              <p className="sale-bill-page__perms deploy-update-msg deploy-update-msg--err" role="status">
+                Access denied (F1)
+              </p>
+            ) : null}
+            {isMobileView ? saleBillToolbar : null}
+          </>
         }
-      >
-      <footer className="sale-bill-footer slide-21-sale-bill-ignore-enter" role="toolbar" aria-label={saleReturn ? 'Goods return actions' : 'Sale bill actions'}>
-        <div className="sale-bill-footer-inner">
-        <SaleBillFooterButton className="btn btn-secondary" icon="←" onClick={onPrev} aria-label="Back" title="Back">
-          ← Back
-        </SaleBillFooterButton>
-        <SaleBillFooterButton className="btn btn-secondary" icon="⌂" onClick={onReset} aria-label="Home" title="Home">
-          Home
-        </SaleBillFooterButton>
-        <SaleBillFooterButton className="btn btn-secondary" icon="⎙" onClick={openPrintBill} aria-label="Print bill" title="Print bill">
-          Print bill
-        </SaleBillFooterButton>
-        <SaleBillFooterButton
-          className="btn btn-secondary"
-          icon="📒"
-          onClick={() => setPostingOpen(true)}
-          disabled={!String(billNo ?? '').trim() || !billDateYmd || (mode === 'new' && !postedNewBill)}
-          aria-label="Posting"
-          title="Show ledger, stock, and bills posting"
-        >
-          Posting
-        </SaleBillFooterButton>
-        {showBillSlotNav ? (
-          <SaleBillFooterButton
-            className="btn btn-secondary"
-            icon="◀"
-            aria-label="Previous bill"
-            title="Previous bill"
-            onClick={() => {
-              void clearSaleBillFormForPrevEntry();
-            }}
-          >
-            Prev bill
-          </SaleBillFooterButton>
-        ) : null}
-        {showBillSlotNav ? (
-          <SaleBillFooterButton
-            className="btn btn-secondary"
-            icon="▶"
-            aria-label="Next bill"
-            title="Next bill"
-            onClick={() => {
-              void clearSaleBillFormForNewEntry();
-            }}
-          >
-            Next bill
-          </SaleBillFooterButton>
-        ) : null}
-        {mode === 'new' && can.canAdd ? (
-          <SaleBillFooterButton
-            className="btn btn-primary sale-bill-footer-btn--primary"
-            icon="✓"
-            disabled={postedNewBill && !can.canEdit}
-            title={
-              postedNewBill && !can.canEdit
-                ? 'Use Next bill or Prev bill for a new voucher, or enable Edit (F1) to change this bill.'
-                : postedNewBill
-                  ? 'Update bill'
-                  : 'Save new bill'
-            }
-            aria-label={postedNewBill ? 'Update bill' : 'Save new bill'}
-            onClick={() => handleSave(postedNewBill ? 'edit' : 'add')}
-          >
-            {postedNewBill ? 'Update bill' : 'Save new bill'}
-          </SaleBillFooterButton>
-        ) : null}
-        {mode === 'edit' && can.canEdit ? (
-          <SaleBillFooterButton
-            className="btn btn-primary sale-bill-footer-btn--primary"
-            icon="✓"
-            aria-label="Update bill"
-            title="Update bill"
-            onClick={() => handleSave('edit')}
-          >
-            Update bill
-          </SaleBillFooterButton>
-        ) : null}
-        {mode === 'delete' && can.canDelete ? (
-          <SaleBillFooterButton
-            className="btn btn-primary sale-bill-footer-btn--primary sale-bill-footer-btn--danger"
-            icon="✕"
-            aria-label="Delete bill"
-            title="Delete bill"
-            onClick={() => {
-              if (window.confirm('Delete SALE, LEDGER, STOCK, and BILLS rows for this bill key?')) handleSave('delete');
-            }}
-          >
-            Delete bill
-          </SaleBillFooterButton>
-        ) : null}
-        </div>
-      </footer>
-      </SaleEntryScreenHeader>
+      />
+      {!isMobileView ? saleBillToolbar : null}
 
       {err ? (
         <p className="deploy-update-msg deploy-update-msg--err">{err}</p>
@@ -2161,37 +2184,16 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
       <section className="sale-bill-section sale-bill-section--toolbar sale-bill-section--card">
         <div className="sale-bill-toolbar">
           <div className="sale-bill-toolbar-inner">
-          <label className="sale-bill-field">
-            <span className="sale-bill-field__label">Mode</span>
-            <select value={mode} onChange={(e) => setMode(e.target.value)} disabled={!canPickMode}>
-              <option value="new" disabled={!can.canAdd}>
-                New (add)
-              </option>
-              <option value="edit" disabled={!can.canEdit}>
-                Edit
-              </option>
-              <option value="delete" disabled={!can.canDelete}>
-                Delete
-              </option>
-            </select>
-          </label>
           {saleReturn ? (
             <label className="sale-bill-field">
               <span className="sale-bill-field__label">Type</span>
               <input value="Goods return (TYPE 4, VR W)" readOnly disabled />
             </label>
           ) : (
-          <label className="sale-bill-field">
-            <span className="sale-bill-field__label">Invoice</span>
-            <select
-              value={invoiceKind}
-              onChange={(e) => setInvoiceKind(e.target.value)}
-              disabled={!canEditSaleBillFields || mode !== 'new'}
-            >
-              <option value="retail">Retail (TYPE 1, VR S)</option>
-              <option value="tax">Tax (TYPE 3, VR Y)</option>
-            </select>
-          </label>
+            <label className="sale-bill-field">
+              <span className="sale-bill-field__label">Invoice</span>
+              <input value={invoiceKind === 'tax' ? 'Tax (TYPE 3, VR Y)' : 'Retail (TYPE 1, VR S)'} readOnly disabled />
+            </label>
           )}
           <label className="sale-bill-field sale-bill-field--narrow">
             <span className="sale-bill-field__label">B type</span>
@@ -2292,10 +2294,10 @@ export default function Slide21SaleBill({ apiBase, formData, userName, onPrev, o
         </div>
       </section>
 
-      {(mode === 'edit' || mode === 'delete') && (
+      {listOpen && (
         <section className="sale-bill-section sale-bill-section--pick sale-bill-section--card">
-          <h3 className="sale-bill-section__title">Find bill to edit or delete</h3>
-          <p className="sale-bill-section__hint">Filter by a single date and/or bill number, then refresh. Pick a row from the list.</p>
+          <h3 className="sale-bill-section__title">Find bill</h3>
+          <p className="sale-bill-section__hint">Filter by a single date and/or bill number, then refresh. Pick a row, then Edit or Delete.</p>
           <div className="sale-bill-filter-row">
             <label className="sale-bill-field">
               <span className="sale-bill-field__label">Bills on date</span>

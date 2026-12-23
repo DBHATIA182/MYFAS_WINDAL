@@ -12,14 +12,16 @@ export default function SaleEntryScreenHeader({ title, topBar, nav, children, ex
         <div className="sale-entry-screen-header__title-wrap">
           <h2 className="sale-entry-screen-header__title">{title}</h2>
         </div>
-        <div className="sale-entry-screen-header__actions" role="toolbar" aria-label={`${title} actions`}>
-          {nav ? (
-            <span className="sale-entry-screen-header__nav" role="group">
-              {nav}
-            </span>
-          ) : null}
-          <span className="sale-entry-screen-header__btns">{children}</span>
-        </div>
+        {nav || children ? (
+          <div className="sale-entry-screen-header__actions" role="toolbar" aria-label={`${title} actions`}>
+            {nav ? (
+              <span className="sale-entry-screen-header__nav" role="group">
+                {nav}
+              </span>
+            ) : null}
+            {children ? <span className="sale-entry-screen-header__btns">{children}</span> : null}
+          </div>
+        ) : null}
       </div>
       {extra}
     </header>

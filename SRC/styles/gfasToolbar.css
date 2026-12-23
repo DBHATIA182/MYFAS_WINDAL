@@ -1,0 +1,237 @@
+/**
+ * Compact sale-bill toolbar — 28px height, icon + label.
+ * Scoped to .gfas-toolbar so other Windal screens keep their current layout.
+ */
+
+.gfas-toolbar,
+.account-master-screen__toolbar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 28px;
+  max-height: 28px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.gfas-toolbar-divider {
+  flex: 0 0 1px;
+  align-self: stretch;
+  width: 1px;
+  min-width: 1px;
+  margin: 0 0.15rem;
+  background: #cbd5e1;
+  pointer-events: none;
+}
+
+.gfas-toolbar-btn,
+.gfas-toolbar .btn,
+.account-master-screen__toolbar .btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
+  padding: 0 0.42rem !important;
+  margin: 0;
+  border-radius: 5px !important;
+  font-size: 0.68rem !important;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  min-width: 0 !important;
+  max-width: none;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+}
+
+.gfas-toolbar-btn--icon-only {
+  padding: 0 0.38rem;
+  min-width: 28px;
+}
+
+.gfas-toolbar-btn__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.gfas-toolbar-btn__icon svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.gfas-toolbar-btn__label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.gfas-toolbar-btn--secondary,
+.gfas-toolbar .btn-secondary,
+.account-master-screen__toolbar .btn-secondary {
+  background: #edf2f7 !important;
+  color: #2d3748 !important;
+  border-color: #cbd5e1 !important;
+}
+
+.gfas-toolbar-btn--primary,
+.gfas-toolbar .btn-primary,
+.account-master-screen__toolbar .btn-primary {
+  background: #4c51bf !important;
+  color: #fff !important;
+  border-color: #434190 !important;
+}
+
+.gfas-toolbar-btn--danger,
+.gfas-toolbar .btn-danger,
+.account-master-screen__toolbar .btn-danger {
+  background: #e53e3e !important;
+  color: #fff !important;
+  border-color: #c53030 !important;
+}
+
+.gfas-toolbar-btn--export,
+.gfas-toolbar .btn-export {
+  background: #2b6cb0 !important;
+  color: #fff !important;
+  border-color: #2c5282 !important;
+}
+
+.gfas-toolbar-btn--excel,
+.gfas-toolbar .btn-excel {
+  background: #217346 !important;
+  color: #fff !important;
+  border-color: #1a5c38 !important;
+}
+
+.gfas-toolbar-btn--whatsapp,
+.gfas-toolbar .btn-whatsapp {
+  background: #25d366 !important;
+  color: #fff !important;
+  border-color: #1da851 !important;
+}
+
+.gfas-toolbar-btn:disabled,
+.gfas-toolbar .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pb-entry-toolbar--single {
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+  max-height: none;
+  min-height: 30px;
+  gap: 0.28rem;
+}
+
+.pb-entry-toolbar__save.gfas-toolbar-btn--primary {
+  background: #ea580c !important;
+  border-color: #c2410c !important;
+  color: #fff !important;
+}
+
+.pb-entry-toolbar__save.gfas-toolbar-btn--primary:hover:not(:disabled) {
+  background: #f97316 !important;
+  border-color: #ea580c !important;
+}
+
+.sale-bill-gfas-toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.35rem 0 0.55rem;
+  padding: 0.28rem 0.35rem;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+}
+
+.app--mobile .slide-21-sale-bill .sale-entry-screen-header,
+.slide-21-sale-bill--mobile .sale-entry-screen-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
+.app--mobile .sale-bill-gfas-toolbar-row,
+.slide-21-sale-bill--mobile .sale-bill-gfas-toolbar-row {
+  width: 100%;
+  margin: 0.35rem 0 0.15rem;
+  touch-action: pan-x pan-y;
+}
+
+.app--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar,
+.slide-21-sale-bill--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar,
+.app--mobile .slide-25-purchase-bill .sale-bill-gfas-toolbar-row .gfas-toolbar,
+.slide-25-purchase-bill.pb-layout--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0.32rem;
+  width: 100%;
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  touch-action: manipulation;
+}
+
+.app--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn,
+.slide-21-sale-bill--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn,
+.app--mobile .slide-25-purchase-bill .sale-bill-gfas-toolbar-row .gfas-toolbar-btn,
+.slide-25-purchase-bill.pb-layout--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn {
+  flex: 0 1 calc(25% - 0.32rem);
+  flex-direction: column;
+  gap: 0.12rem;
+  width: auto;
+  min-width: 4.35rem !important;
+  max-width: none;
+  height: auto !important;
+  min-height: 2.7rem !important;
+  max-height: none !important;
+  padding: 0.28rem 0.35rem !important;
+  border-radius: 10px !important;
+  touch-action: manipulation;
+}
+
+.app--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__icon,
+.slide-21-sale-bill--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__icon,
+.app--mobile .slide-25-purchase-bill .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__icon,
+.slide-25-purchase-bill.pb-layout--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__icon,
+.app--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__icon svg,
+.slide-21-sale-bill--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__icon svg,
+.app--mobile .slide-25-purchase-bill .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__icon svg,
+.slide-25-purchase-bill.pb-layout--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.app--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__label,
+.slide-21-sale-bill--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__label,
+.app--mobile .slide-25-purchase-bill .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__label,
+.slide-25-purchase-bill.pb-layout--mobile .sale-bill-gfas-toolbar-row .gfas-toolbar-btn__label {
+  font-size: 0.64rem;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .sale-bill-gfas-toolbar-row .account-master-screen__toolbar .btn {
+    flex: 0 1 calc(25% - 0.32rem);
+    min-width: 4.35rem !important;
+  }
+}

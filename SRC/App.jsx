@@ -51,9 +51,11 @@ import Slide27ItemMaster from './slides/Slide27ItemMaster';
 import Slide28VoucherEntry from './slides/Slide28VoucherEntry';
 import Slide33SaleGraph from './slides/Slide33SaleGraph';
 import Slide34OverdueCustomers from './slides/Slide34OverdueCustomers';
+import Slide52MonthWiseSalesCollection from './slides/Slide52MonthWiseSalesCollection';
 import { exitApp, performExitWindow } from './utils/exitApp';
 import connectionConfig from '../connection.config.json';
 import './App.css';
+import './styles/gfasToolbar.css';
 import './styles/fasFlowTheme.css';
 import './styles/windalInitialFlow.css';
 import './styles/windalDashboard.css';
@@ -592,6 +594,12 @@ function App() {
     setFormData((prev) => ({
       ...prev,
       ...data,
+      saleInvoiceKind:
+        reportType === 'tax-invoice-entry'
+          ? 'tax'
+          : reportType === 'retail-invoice-entry' || reportType === 'sale-bill-entry'
+            ? 'retail'
+            : prev.saleInvoiceKind,
       saleListPtype:
         reportType === 'sale-return-checklist' || reportType === 'sale-return-printing'
           ? '4'
@@ -620,7 +628,7 @@ function App() {
     else if (reportType === 'trading-ac') setCurrentSlide(18);
     else if (reportType === 'pl-profit-loss') setCurrentSlide(19);
     else if (reportType === 'balance-sheet') setCurrentSlide(20);
-    else if (reportType === 'sale-bill-entry') setCurrentSlide(21);
+    else if (reportType === 'sale-bill-entry' || reportType === 'retail-invoice-entry' || reportType === 'tax-invoice-entry') setCurrentSlide(21);
     else if (reportType === 'sale-return-entry') setCurrentSlide(48);
     else if (reportType === 'dispatch-challan-entry') setCurrentSlide(22);
     else if (reportType === 'sales-order-entry') setCurrentSlide(23);
@@ -644,6 +652,7 @@ function App() {
     else if (reportType === 'production-entry') setCurrentSlide(32);
     else if (reportType === 'sale-chart' || reportType === 'sale-graph') setCurrentSlide(33);
     else if (reportType === 'overdue-customers') setCurrentSlide(34);
+    else if (reportType === 'month-wise-sales-collection') setCurrentSlide(52);
     else setCurrentSlide(4);
   };
 
@@ -665,6 +674,29 @@ function App() {
     setCurrentSlide(6);
   };
 
+  const openCustomerLedgerFromMonthSales = (payload) => {
+    setFormData((prev) => ({
+      ...prev,
+      reportType: 'customer-ledger',
+      monthWiseSalesDrilldown: payload.monthState || prev.monthWiseSalesDrilldown || null,
+      customerLedgerDrilldown: {
+        code: payload.code,
+        name: payload.name || '',
+        city: payload.city || '',
+        asOfDate: payload.asOfDate,
+        billStart: payload.billStart,
+        billEnd: payload.billEnd,
+        payEndDate: payload.asOfDate,
+        mco: 'A',
+        returnReport: 'month-wise-sales-collection',
+        returnSlide: 52,
+        autoRun: true,
+        at: Date.now(),
+      },
+    }));
+    setCurrentSlide(6);
+  };
+
   const backFromCustomerLedger = () => {
     if (formData.customerLedgerDrilldown?.returnReport === 'overdue-customers') {
       setFormData((prev) => {
@@ -672,6 +704,14 @@ function App() {
         return { ...rest, reportType: 'overdue-customers' };
       });
       setCurrentSlide(34);
+      return;
+    }
+    if (formData.customerLedgerDrilldown?.returnReport === 'month-wise-sales-collection') {
+      setFormData((prev) => {
+        const { customerLedgerDrilldown, ...rest } = prev;
+        return { ...rest, reportType: 'month-wise-sales-collection' };
+      });
+      setCurrentSlide(52);
       return;
     }
     setCurrentSlide(3);
@@ -759,6 +799,8 @@ function App() {
           if (reportType === 'ledger' || reportType === 'ledger-interest') {
             next.ledgerReturnSlide = currentSlide;
           }
+          if (reportType === 'tax-invoice-entry') next.saleInvoiceKind = 'tax';
+          else if (reportType === 'retail-invoice-entry' || reportType === 'sale-bill-entry') next.saleInvoiceKind = 'retail';
           return next;
         });
         setCurrentSlide(slideNo);
@@ -771,19 +813,28 @@ function App() {
         { phrases: ['open complete ledger', 'complete ledger'], reportType: 'complete-ledger', slideNo: 40, title: 'Complete Ledger' },
         { phrases: ['open ledger', 'ledger'], reportType: 'ledger', slideNo: 5, title: 'Ledger' },
         { phrases: ['open customer ledger', 'customer ledger'], reportType: 'customer-ledger', slideNo: 6, title: 'Customer Ledger' },
+        { phrases: ['open month wise sales collection', 'month wise sales collection', 'month sales collection'], reportType: 'month-wise-sales-collection', slideNo: 52, title: 'Month Wise Sales Collection' },
         { phrases: ['open supplier ledger', 'supplier ledger'], reportType: 'supplier-ledger', slideNo: 6, title: 'Supplier Ledger' },
         { phrases: ['open broker wise outstanding', 'broker wise outstanding', 'open broker outstanding', 'broker outstanding'], reportType: 'broker-os', slideNo: 7, title: 'Broker Wise Outstanding' },
         {
           phrases: [
+            'open retail invoice',
+            'retail invoice',
             'open sale bill entry',
             'sale bill entry',
             'sale bill entry screen',
             'new sale bill',
             'sale bill add',
           ],
-          reportType: 'sale-bill-entry',
+          reportType: 'retail-invoice-entry',
           slideNo: 21,
-          title: 'Sale bill entry',
+          title: 'Retail invoice',
+        },
+        {
+          phrases: ['open tax invoice', 'tax invoice', 'gst invoice', 'new tax invoice'],
+          reportType: 'tax-invoice-entry',
+          slideNo: 21,
+          title: 'Tax invoice',
         },
         {
           phrases: ['open dispatch challan', 'dispatch challan', 'dispatch challan entry'],
@@ -1334,10 +1385,13 @@ function App() {
         )}
         {currentSlide === 21 && (
           <Slide21SaleBill
+            key={formData.saleInvoiceKind === 'tax' ? 'tax' : 'retail'}
             apiBase={API_BASE}
             formData={formData}
             userName={loginUserName}
             viewMode={viewMode}
+            invoiceKind={formData.saleInvoiceKind === 'tax' ? 'tax' : 'retail'}
+            onOpenChecklist={() => handleSlide3Next({ reportType: 'sale-list' })}
             onPrev={() => setCurrentSlide(3)}
             onReset={handleReset}
           />
@@ -1375,6 +1429,7 @@ function App() {
             formData={formData}
             userName={loginUserName}
             viewMode={viewMode}
+            onOpenChecklist={() => handleSlide3Next({ reportType: 'purchase-list' })}
             onPrev={() => setCurrentSlide(3)}
             onReset={handleReset}
           />
@@ -1467,6 +1522,7 @@ function App() {
             userName={loginUserName}
             viewMode={viewMode}
             saleReturn
+            onOpenChecklist={() => handleSlide3Next({ reportType: 'sale-return-checklist' })}
             onPrev={() => setCurrentSlide(3)}
             onReset={handleReset}
           />
@@ -1478,6 +1534,7 @@ function App() {
             userName={loginUserName}
             viewMode={viewMode}
             debitNote
+            onOpenChecklist={() => handleSlide3Next({ reportType: 'purchase-list' })}
             onPrev={() => setCurrentSlide(3)}
             onReset={handleReset}
           />
@@ -1544,6 +1601,30 @@ function App() {
             onPrev={() => setCurrentSlide(3)}
             onReset={handleReset}
             onOpenCustomerLedger={openCustomerLedgerFromOverdue}
+          />
+        )}
+        {currentSlide === 52 && (
+          <Slide52MonthWiseSalesCollection
+            apiBase={API_BASE}
+            formData={formData}
+            onPrev={() => {
+              setFormData((prev) => {
+                const { monthWiseSalesDrilldown, ...rest } = prev;
+                return rest;
+              });
+              setCurrentSlide(3);
+            }}
+            onReset={handleReset}
+            onOpenPartyLedger={openCustomerLedgerFromMonthSales}
+            onSaveMonthDrill={(monthState) => {
+              setFormData((prev) => ({ ...prev, monthWiseSalesDrilldown: monthState }));
+            }}
+            onClearMonthDrill={() => {
+              setFormData((prev) => {
+                const { monthWiseSalesDrilldown, ...rest } = prev;
+                return rest;
+              });
+            }}
           />
         )}
       </main>

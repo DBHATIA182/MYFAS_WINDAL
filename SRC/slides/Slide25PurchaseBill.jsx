@@ -7,6 +7,8 @@ import PurchaseBillListScreen from './PurchaseBillListScreen';
 import SaleBillPostingModal from '../components/SaleBillPostingModal';
 import SaleEntryTopBar from '../components/SaleEntryTopBar';
 import SaleEntryScreenHeader from '../components/SaleEntryScreenHeader';
+import PurchaseBillToolbar from '../components/PurchaseBillToolbar';
+import '../styles/gfasToolbar.css';
 import MasterPartyCreateModal, { PartyAddButton, PartyEditButton, fetchMasterAccountRow } from '../components/MasterPartyCreateModal';
 import PbAccountCodePicker from '../components/PbAccountCodePicker';
 import PbPartyBrokerPickPortal from '../components/PbPartyBrokerPickPortal';
@@ -738,7 +740,16 @@ function purchaseCompactMobile(viewMode) {
   return window.matchMedia('(max-width: 768px)').matches;
 }
 
-export default function Slide25PurchaseBill({ apiBase, formData, userName, viewMode, onPrev, debitNote = false }) {
+export default function Slide25PurchaseBill({
+  apiBase,
+  formData,
+  userName,
+  viewMode,
+  onPrev,
+  debitNote = false,
+  onOpenChecklist,
+}) {
+  const newBtnRef = useRef(null);
   const PU_TYPE = debitNote ? 'DN' : 'PU';
   const docTitle = debitNote ? 'Debit Note' : 'Purchase bill';
   const docNoun = debitNote ? 'debit note' : 'purchase bill';
@@ -761,7 +772,9 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-  const [mode, setMode] = useState('new');
+  const [mode, setMode] = useState('view');
+  const [billLoaded, setBillLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [rNo, setRNo] = useState('');
   const [rDateYmd, setRDateYmd] = useState(() => toInputDateString(new Date()));
   const [billDateYmd, setBillDateYmd] = useState(() => toInputDateString(new Date()));
@@ -1064,10 +1077,14 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
 
   const can = perm || {};
   const accessOnlyBrowse = !!can.canOpen && !can.canAdd && !can.canEdit && !can.canDelete;
-  const fieldsDisabled = !can.canOpen || accessOnlyBrowse || mode === 'delete';
+  const fieldsDisabled =
+    !can.canOpen ||
+    accessOnlyBrowse ||
+    mode === 'view' ||
+    (mode === 'new' && !can.canAdd) ||
+    (mode === 'edit' && !can.canEdit);
   const canEditLines = useMemo(
-    () =>
-      !fieldsDisabled && ((mode === 'new' && !!can.canAdd) || (mode === 'edit' && !!can.canEdit)),
+    () => !fieldsDisabled && ((mode === 'new' && !!can.canAdd) || (mode === 'edit' && !!can.canEdit)),
     [fieldsDisabled, mode, can.canAdd, can.canEdit]
   );
 
@@ -1678,10 +1695,16 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
         const rows = Array.isArray(data) ? data : [];
         if (rows.length === 0) {
           setRNo(String(targetRNo));
-          setMode('new');
+          setBillLoaded(false);
           setPostedNew(false);
           setLines([emptyLine(defaultPlantCode || String(plantCode ?? '').trim(), dateYmd || rDateYmd)]);
-          showNotice(`No ${docNoun} at this slot — ready for new entry.`);
+          if (can.canAdd) {
+            setMode('new');
+            showNotice(`No ${docNoun} at this slot — ready for new entry.`);
+          } else {
+            setMode('view');
+            showNotice(`No ${docNoun} at this slot.`);
+          }
           return;
         }
         const rd = rows[0].R_DATE ?? rows[0].r_date;
@@ -1689,13 +1712,14 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
         setRDateYmd(loadedYmd);
         setRNo(String(targetRNo));
         applyRowsFromApi(rows);
-        if (can.canEdit) setMode('edit');
-        else if (can.canDelete) setMode('delete');
+        setPostedNew(true);
+        setBillLoaded(true);
+        setMode('view');
       } catch (e) {
         setErr(e?.response?.data?.error || e.message || 'Load failed');
       }
     },
-    [apiBase, compCode, compUid, PU_TYPE, applyRowsFromApi, can.canEdit, can.canDelete, rDateYmd, showNotice, defaultPlantCode, plantCode]
+    [apiBase, compCode, compUid, PU_TYPE, applyRowsFromApi, can.canAdd, rDateYmd, showNotice, defaultPlantCode, plantCode, docNoun]
   );
 
   const openBillFromList = useCallback(
@@ -1708,7 +1732,6 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
       }
       setListScreenOpen(false);
       setRDateYmd(ymd);
-      setMode('edit');
       await loadBySlot(rn, ymd);
     },
     [loadBySlot, showNotice]
@@ -1735,8 +1758,53 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
     setPlantCode(pc);
     setLines([emptyLine(pc, docYmd)]);
     setPostedNew(false);
+    setBillLoaded(false);
     void fetchNextRNo();
   }, [fetchNextRNo, defaultPlantCode, plantCode, rDateYmd, fyMinYmd, fyMaxYmd]);
+
+  const startNew = useCallback(() => {
+    if (!can.canAdd) {
+      showNotice('Add permission denied.');
+      return;
+    }
+    setErr('');
+    setMsg('');
+    clearForNew();
+    setMode('new');
+    window.setTimeout(() => rDateInputRef.current?.focus(), 60);
+  }, [can.canAdd, clearForNew, showNotice]);
+
+  const openedForEntryRef = useRef(false);
+  useEffect(() => {
+    if (loading || !perm || openedForEntryRef.current) return;
+    openedForEntryRef.current = true;
+    if (perm.canAdd) startNew();
+  }, [loading, perm, startNew]);
+
+  const startEdit = useCallback(() => {
+    if (!can.canEdit) {
+      showNotice('Edit permission denied.');
+      return;
+    }
+    if (!billLoaded) {
+      setListScreenOpen(true);
+      showNotice(`Open a ${docNoun} from List, then press Edit.`);
+      return;
+    }
+    setMode('edit');
+    setErr('');
+  }, [billLoaded, can.canEdit, docNoun, showNotice]);
+
+  const cancelToView = useCallback(async () => {
+    setErr('');
+    if (mode === 'edit' && billLoaded && String(rNo ?? '').trim()) {
+      await loadBySlot(String(rNo).trim(), rDateYmd);
+      setMode('view');
+      setMsg('Changes discarded.');
+      return;
+    }
+    onPrev();
+  }, [billLoaded, loadBySlot, mode, onPrev, rDateYmd, rNo]);
 
   const fillNtdsOnAmtFromLines = useCallback(() => {
     const sum = lineTotals.amount;
@@ -1781,34 +1849,42 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
   const handleSave = async (saveMode) => {
     setMsg('');
     setErr('');
+    setBusy(true);
     if (!userName) {
       showNotice('User name missing — sign in again.');
+      setBusy(false);
       return;
     }
     if (!code) {
       showNotice('Select party.');
+      setBusy(false);
       return;
     }
     if (debitNote && saveMode !== 'delete' && (!String(puRNo ?? '').trim() || !puRDateYmd)) {
       showNotice('Select the original purchase R date and R no.');
       setOrigPromptOpen(true);
+      setBusy(false);
       return;
     }
     if (saveMode !== 'delete' && !effectivePlantCode) {
       showNotice('Plant code is required (set plant_code in company setup).');
+      setBusy(false);
       return;
     }
     if (saveMode !== 'delete' && effectivePlantCode && !plantCodeValid(effectivePlantCode)) {
       showNotice(`Invalid plant code: ${normalizePlantCode(effectivePlantCode)}.`);
+      setBusy(false);
       return;
     }
     if (fyMinYmd && fyMaxYmd && rDateYmd && (rDateYmd < fyMinYmd || rDateYmd > fyMaxYmd)) {
       showNotice(`R date must be between ${toDisplayDate(fyMinYmd)} and ${toDisplayDate(fyMaxYmd)}.`);
+      setBusy(false);
       return;
     }
     const validLines = lines.filter((L) => String(L.item_code ?? '').trim());
     if (saveMode !== 'delete' && validLines.length === 0) {
       showNotice('Add at least one line with item.');
+      setBusy(false);
       return;
     }
     if (saveMode !== 'delete') {
@@ -1829,6 +1905,7 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
       });
       if (expenseErr) {
         showNotice(expenseErr);
+        setBusy(false);
         return;
       }
       for (let i = 0; i < validLines.length; i++) {
@@ -1836,11 +1913,13 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
         const ic = normalizeItemCode(L.item_code);
         if (!itemByCode(ic)) {
           showNotice(`Line ${i + 1}: invalid item code "${ic}". Select a valid item from the list.`);
+          setBusy(false);
           return;
         }
         const typedSt = String(L.status ?? '').trim().toUpperCase().slice(0, 1) || 'B';
         if (!PB_STATUS_VALID.has(typedSt)) {
           showNotice(`Line ${i + 1}: status must be B, K, or H.`);
+          setBusy(false);
           return;
         }
       }
@@ -1916,12 +1995,13 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
       const { data } = await axios.post(`${apiBase}/api/purchase-bill-save`, payload, reqOpts);
       if (saveMode === 'delete') {
         setMsg(debitNote ? 'Debit note deleted.' : 'Purchase bill deleted.');
-        setMode('new');
         clearForNew();
+        setMode(can.canAdd ? 'new' : 'view');
       } else {
         setRNo(String(data?.r_no ?? rNo));
-        setPostedNew(saveMode === 'add');
-        setMode('edit');
+        setPostedNew(true);
+        setBillLoaded(true);
+        setMode('view');
         setMsg(
           saveMode === 'add'
             ? debitNote
@@ -1934,7 +2014,27 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
       }
     } catch (e) {
       showError(e?.response?.data?.error || e.message || 'Save failed');
+    } finally {
+      setBusy(false);
     }
+  };
+
+  const deleteLoadedBill = async () => {
+    if (!can.canDelete) {
+      showNotice('Delete permission denied.');
+      return;
+    }
+    if (!billLoaded) {
+      showNotice(`Open a ${docNoun} from List before Delete.`);
+      return;
+    }
+    if (!window.confirm(`Delete this ${docNoun}?`)) return;
+    await handleSave('delete');
+  };
+
+  const saveFromToolbar = async () => {
+    if (mode === 'new') await handleSave('add');
+    else if (mode === 'edit') await handleSave('edit');
   };
 
   const openPrint = () => {
@@ -2161,6 +2261,31 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
     );
   }
 
+  const purchaseBillToolbar = (
+    <div className="sale-bill-gfas-toolbar-row slide-25-purchase-bill-ignore-enter">
+      <PurchaseBillToolbar
+        busy={busy}
+        mode={mode}
+        pbPerms={can}
+        hasBill={billLoaded}
+        editable={canEditLines}
+        newBtnRef={newBtnRef}
+        onNew={startNew}
+        onEdit={startEdit}
+        onDelete={() => void deleteLoadedBill()}
+        onSave={() => void saveFromToolbar()}
+        onClose={() => void cancelToView()}
+        onList={() => setListScreenOpen(true)}
+        onPrint={openPrint}
+        onPosting={() => setPostingOpen(true)}
+        onChecklist={() => {
+          if (typeof onOpenChecklist === 'function') onOpenChecklist();
+          else onPrev();
+        }}
+      />
+    </div>
+  );
+
   return (
     <div
       className={`slide slide-25-purchase-bill sale-bill-page${isCompactMobile ? ' pb-layout--mobile' : ' sale-entry-desktop'}${isCompactMobile && (partySheetOpen || brokerSheetOpen || itemSheetOpen) ? ' pb-pick-open' : ''}`}
@@ -2195,68 +2320,21 @@ export default function Slide25PurchaseBill({ apiBase, formData, userName, viewM
           />
         }
         extra={
-          <p className="pb-header-payable">
-            Net payable <strong>{fmtRs(netPayable)}</strong>
-            <span>Net amount {fmtRs(billAmt)}</span>
-          </p>
+          <>
+            <p className="pb-header-payable">
+              Net payable <strong>{fmtRs(netPayable)}</strong>
+              <span>Net amount {fmtRs(billAmt)}</span>
+            </p>
+            {isCompactMobile ? purchaseBillToolbar : null}
+          </>
         }
-      >
-        <button type="button" className="btn btn-secondary" onClick={onPrev}>
-          ← Back
-        </button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setListScreenOpen(true)}>
-          List
-        </button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={openPrint}>
-          Print
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={() => setPostingOpen(true)}
-          disabled={!String(rNo ?? '').trim() || !rDateYmd || (mode === 'new' && !postedNew)}
-          title="Show ledger, stock, and bills posting"
-        >
-          Posting
-        </button>
-        {mode === 'delete' && can.canDelete ? (
-          <button type="button" className="btn btn-primary" onClick={() => void handleSave('delete')}>
-            Delete
-          </button>
-        ) : null}
-        {mode === 'new' && can.canAdd ? (
-          <button type="button" className="btn btn-primary" onClick={() => void handleSave('add')}>
-            {debitNote ? 'Save debit note' : 'Save bill'}
-          </button>
-        ) : null}
-        {mode === 'edit' && can.canEdit ? (
-          <button type="button" className="btn btn-primary" onClick={() => void handleSave('edit')}>
-            Update
-          </button>
-        ) : null}
-      </SaleEntryScreenHeader>
+      />
+      {!isCompactMobile ? purchaseBillToolbar : null}
 
       <div className={isCompactMobile ? 'pb-mobile-shell' : 'pb-entry-card'}>
       <div className={isCompactMobile ? 'pb-mobile-body' : 'sale-entry-desktop__body'}>
         <section className="sale-bill-section sale-bill-section--card dc-header-card sale-entry-desktop__form pb-header-compact">
           <div className="dc-header-row dc-header-row--top pb-header-compact__row1">
-            <label className="dc-header-field dc-header-field--mode">
-              <span className="dc-header-k">Mode</span>
-              <select
-                className="form-input dc-header-control"
-                value={mode}
-                disabled={accessOnlyBrowse}
-                onChange={(e) => {
-                  const m = e.target.value;
-                  setMode(m);
-                  if (m === 'new') clearForNew();
-                }}
-              >
-                <option value="new">New</option>
-                <option value="edit">Edit</option>
-                <option value="delete">Delete</option>
-              </select>
-            </label>
             {isCompactMobile ? (
               <div className="pb-header-dates-row">
                 <label className="dc-header-field dc-header-field--rdate">

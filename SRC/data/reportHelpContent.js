@@ -56,7 +56,7 @@ export const CLIENT_GUIDE_INTRO_SECTIONS = [
     '← Back and 🏠 Home — navigation.',
   ]),
   section('Data entry modules (summary)', [
-    'Sales Order → Dispatch Challan → Sale Bill → Sale Return (sales workflow).',
+    'Sales Order → Dispatch Challan → Retail Invoice / Tax Invoice → Sale Return (sales workflow).',
     'Purchase Order → GRN → Purchase Bill (purchase workflow).',
     'Cash / Bank / Journal Entry — CV, BV, JV vouchers.',
     'Production Entry — milling and production lines (posts stock TYPE PR).',
@@ -241,6 +241,27 @@ export const REPORT_HELP = {
         'Lists customers (schedule 8.x) where at least one bill is overdue beyond the minimum days.',
         'Change as-of date, minimum days, or minimum overdue amount (e.g. 2000 hides customers below that total), then Refresh.',
         'Tap a customer row to open Customer Ledger for that account (outstanding bills).',
+      ]),
+    ],
+  },
+
+  'month-wise-sales-collection': {
+    title: 'Month Wise Sales Collection',
+    summary: 'Month-wise sales, payments received against those months, balance, and collection-day status from BILLS.',
+    sections: [
+      section('Figures', [
+        'Sales Amount is S/Y debit minus W sales-return credit for bills whose bill date falls in that month.',
+        'Bills are grouped by party, bill date, bill number, and bill type.',
+        'Total Pmt Recvd is CV/BV/JV (credit − debit) against those same sale bills, using payment voucher date.',
+        'Balance is Sales Amount minus Total Pmt Recvd.',
+        'Pmt Recvd Status splits each receipt by days from bill date to payment date: 0-15, 16-30, 31-60, 61-90, and 91 and above.',
+      ]),
+      section('Use', [
+        'From and To dates choose the sale months. Payment as-of includes receipts up to that date, including later months.',
+        'Party code is optional. Leave it blank for all parties, then Refresh.',
+        'Tap a month to see every party of that month with party-wise sales, collection, balance, and day buckets.',
+        'Tap a party to open that party bill-wise ledger for the month. Back returns to the party list, then to the month list.',
+        'Pdf, Excel, and WhatsApp are on the report after it loads.',
       ]),
     ],
   },
@@ -488,7 +509,7 @@ export const REPORT_HELP = {
         'F2 permissions: Access Denied / You Can Not Add / Edit / Delete from DAL.USERS F2 positions 1–4.',
         'R date & R no (voucher), bill no (supplier invoice), party (search by code, name, or city), broker 11.20, plant.',
         'Lines: qty, B/K/H status, gross/dane/net weight, GST, market fee, labour, freight, TDS.',
-        'Toolbar is in the title bar: Back, Home, List, Print, Posting, Prev, Next, Save.',
+        'Toolbar: New, Edit, Delete, Save, Close, List, Print, Posting, Checklist.',
         'Save posts PURCHASE, STOCK (receipt), LEDGER, and BILLS. Posting shows those rows after save.',
       ]),
     ],
@@ -512,6 +533,7 @@ export const REPORT_HELP = {
     summary: 'Debit note entry (PURCHASE type DN), same form as purchase bill.',
     sections: [
       section('Use', [
+        'Toolbar: New, Edit, Delete, Save, Close, List, Print, Posting, Checklist.',
         'Select the supplier before the bill date. The party purchase bills then open.',
         'Choose a bill. Bill date, bill no, broker, plant, and every line are copied from that purchase bill.',
         'Save posts debit note no, party debit, purchase credit, stock as negative receipt, and bills debit against the original purchase R date and R no.',
@@ -558,12 +580,38 @@ export const REPORT_HELP = {
   },
 
   'sale-bill-entry': {
-    title: 'Sale Bill Entry',
-    summary: 'Sale bills posting SALE, LEDGER, STOCK, BILLS.',
+    title: 'Retail Invoice',
+    summary: 'Retail sale bills (TYPE 1, VR S) posting SALE, LEDGER, STOCK, BILLS.',
     sections: [
       section('Use', [
-        'Add/edit/delete per permissions.',
-        'Manual bill no on add; print after save from entry or list.',
+        'Toolbar: New, Edit, Delete, Save, Close, List, Print, Posting, Checklist.',
+        'New starts a blank retail bill. List opens a saved bill. Edit and Delete work on the open bill.',
+        'Posting shows LEDGER, STOCK, and BILLS rows for the saved bill.',
+      ]),
+    ],
+  },
+
+  'retail-invoice-entry': {
+    title: 'Retail Invoice',
+    summary: 'Retail sale bills (TYPE 1, VR S) posting SALE, LEDGER, STOCK, BILLS.',
+    sections: [
+      section('Use', [
+        'Open Retail Invoice from the Sales menu.',
+        'Toolbar: New, Edit, Delete, Save, Close, List, Print, Posting, Checklist.',
+        'New starts a blank retail bill. List opens a saved bill. Edit and Delete work on the open bill.',
+        'Posting shows LEDGER, STOCK, and BILLS rows for the saved bill.',
+      ]),
+    ],
+  },
+
+  'tax-invoice-entry': {
+    title: 'Tax Invoice',
+    summary: 'Tax sale bills (TYPE 3, VR Y) posting SALE, LEDGER, STOCK, BILLS.',
+    sections: [
+      section('Use', [
+        'Open Tax Invoice from the Sales menu.',
+        'Toolbar: New, Edit, Delete, Save, Close, List, Print, Posting, Checklist.',
+        'New starts a blank tax bill. List opens a saved tax bill. Edit and Delete work on the open bill.',
         'Posting shows LEDGER, STOCK, and BILLS rows for the saved bill.',
       ]),
     ],
@@ -574,6 +622,7 @@ export const REPORT_HELP = {
     summary: 'Goods return note (SALE.TYPE 4, voucher W). Same entry as sale bill, with the original bill.',
     sections: [
       section('Use', [
+        'Toolbar: New, Edit, Delete, Save, Close, List, Print, Posting, Checklist.',
         'Select the party. The screen then asks for original bill date, bill no, and B type.',
         'Pick a retail or tax sale bill for that party, or type the three fields and Use bill.',
         'Save posts credit note no, party credit, sales debit, stock as negative issue, and bills credit against the original bill.',
@@ -786,6 +835,7 @@ const PDF_ORDER = [
   'ledger',
   'ledger-interest',
   'customer-ledger',
+  'month-wise-sales-collection',
   'supplier-ledger',
   'broker-os',
   'ageing',
@@ -809,7 +859,8 @@ const PDF_ORDER = [
   'debit-note-entry',
   'dispatch-challan-entry',
   'production-entry',
-  'sale-bill-entry',
+  'retail-invoice-entry',
+  'tax-invoice-entry',
   'sale-return-entry',
   'sale-return-checklist',
   'sale-return-printing',
@@ -949,7 +1000,14 @@ export function buildClientUserGuideHtml(opts) {
 
 export function getPdfReportIdsForApp({ includeSalesEntry = true, includeStockLot = false } = {}) {
   return PDF_ORDER.filter((id) => {
-    if (!includeSalesEntry && (id === 'sales-order-entry' || id === 'dispatch-challan-entry' || id === 'sale-bill-entry')) {
+    if (
+      !includeSalesEntry &&
+      (id === 'sales-order-entry' ||
+        id === 'dispatch-challan-entry' ||
+        id === 'sale-bill-entry' ||
+        id === 'retail-invoice-entry' ||
+        id === 'tax-invoice-entry')
+    ) {
       return false;
     }
     if (!includeStockLot && id === 'stock-lot') return false;
